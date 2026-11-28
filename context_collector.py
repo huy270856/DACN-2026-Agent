@@ -148,6 +148,8 @@ _NON_PE_MAGICS = (
 # Formats the CURRENTLY CONFIGURED analyzer scope covers. Separate from observed
 # format: an UNSUPPORTED result is about this scope, not about Ghidra/REA.
 ANALYZER_SUPPORTED_FORMATS = frozenset({"PE"})
+# TASK 08: magic of a staged EMBER feature record (must equal investigation_v4.feature_record.MAGIC).
+EMBER_RECORD_MAGIC = b'{"dacn_record_format":"EMBER_FEATURE_RECORD_V1",'
 
 
 def classify_format(prefix, file_size, pe_facet):
@@ -193,6 +195,15 @@ def classify_format(prefix, file_size, pe_facet):
                           "not a claim that Ghidra/REA cannot analyze it",
                 "detection": "magic_bytes",
             })
+    if prefix.startswith(EMBER_RECORD_MAGIC):
+        # TASK 08 (FEATURE_RECORD_REPLAY): a staged EMBER feature record, NOT a PE. No PE metadata is
+        # derived from it; the record's own sha256 field is only a claim (see investigation_v4.feature_record).
+        return facet({
+            "format": "EMBER_FEATURE_RECORD", "detected": "EMBER_FEATURE_RECORD",
+            "analyzer_supported": False, "structural_valid": None, "architecture": None,
+            "detail": "staged EMBER2018 feature record (track FEATURE_RECORD_REPLAY); not a PE image",
+            "detection": "magic_bytes",
+        })
     return facet({
         "format": "UNKNOWN", "detected": None, "analyzer_supported": False,
         "structural_valid": None, "architecture": None,

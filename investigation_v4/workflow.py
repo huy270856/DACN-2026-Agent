@@ -137,7 +137,8 @@ def run(case_path, cfg, v4: V4Config, registry, orch, policy, *, question: str, 
                                    turns_left=turns_left, available_actions=available or ["FINAL_ANSWER"],
                                    retrieval_mode=v4.retrieval_mode, max_context_chars=v4.max_context_chars,
                                    last_result=last_result, repair_error=feedback, extra=extra)
-            shown |= {e["handle"] for e in proj["facts"]["evidence"]} | {x["handle"] for x in proj["facts"]["viewed_imports"]}
+            shown |= ({e["handle"] for e in proj["facts"]["evidence"]} | {x["handle"] for x in proj["facts"]["viewed_imports"]}
+                      | {x["handle"] for x in proj["facts"].get("structure_facts", [])})
             system = contract.SYSTEM + (({"F1": contract.STAGE_F1, "F2": contract.STAGE_F2}[f_step]) if (v43 and final_stage)
                                         else contract.SYSTEM_42 if v42 else contract.SYSTEM_41 if v41 else "") + (contract.STAGE_FORCED if forced else contract.STAGE_FINAL if finalizing
                                         else contract.STAGE_ACTION)
@@ -271,7 +272,9 @@ def run(case_path, cfg, v4: V4Config, registry, orch, policy, *, question: str, 
                                 "new_evidence_ids": sorted({e["evidence_id"] for e in state["evidence"]} - before_ids)})
                 turn["post_execution"] = copy.deepcopy(history[-1])
                 last_result = {"action": "RUN_ANALYZER", "outcome": record.outcome,
-                               "note": "analyzer committed; use LIST_IMPORT_INDEX/QUERY_IMPORTS" if record.outcome == "SUCCESS"
+                               "note": ("analyzer committed; structure facts are shown as F handles"
+                                        if spec["tool_id"] == projector.STRUCTURE_FACET else
+                                        "analyzer committed; use LIST_IMPORT_INDEX/QUERY_IMPORTS") if record.outcome == "SUCCESS"
                                else "analyzer did not produce evidence; answer with what is shown"}
                 continue
             try:

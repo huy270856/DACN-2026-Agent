@@ -15,7 +15,7 @@ from jsonschema import Draft202012Validator
 VERSION = "investigation-v4.0"
 VERSION_42 = "investigation-v4.2"  # TASK 07C rev 2: structured final, trusted renderer
 VERSION_41 = "investigation-v4.1"  # TASK 07C: structured absence_claims bound to the coverage ledger
-HANDLE_PATTERN = r"^(E[1-9][0-9]{0,2}|I(0|[1-9][0-9]{0,3}))$"
+HANDLE_PATTERN = r"^(E[1-9][0-9]{0,2}|I(0|[1-9][0-9]{0,3})|F[1-9][0-9]?)$"  # F: TASK 08 structure facts
 ANALYSIS = {"type": "string", "minLength": 1, "maxLength": 1500,
             "description": "Before choosing, reason step by step: what the question asks, what visible "
                            "evidence answers it, what is still missing, and whether a listed action can obtain it."}

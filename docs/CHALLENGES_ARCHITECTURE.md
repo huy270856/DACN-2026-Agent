@@ -48,3 +48,12 @@ Mỗi mục: Task · Vấn đề · Bằng chứng · Quyết định/hướng x
 - **07C v4.3:** tách F1 (presence) và F2 (quyết định + absence + unresolved) giúp M1b phục hồi về 7/8, 6/8, nhưng
   latency vượt ngân sách (1.65× ở s42) và F1 vẫn viết phủ định ở 15–16/20 run.
 - **Trạng thái:** PARTIAL — nguyên nhân chất lượng đã xử lý bằng cách mỗi lần gọi một ràng buộc; còn mở chi phí latency.
+
+## A6. Track FEATURE_RECORD_REPLAY không có PE, trong khi D1–D9 bind theo file
+- **Task:** 08
+- **Vấn đề:** mọi tool chạy qua D5 trên một FILE đã verify SHA. Record EMBER không có binary, SHA của PE chỉ là giá trị dataset khai báo; còn 05C thì bỏ qua D5 hoàn toàn.
+- **Quyết định (Owner, phương án A):**
+  - Stage record feature-only làm target FILE. Node B nhận diện bằng magic là `EMBER_FEATURE_RECORD`, không tạo PE metadata giả.
+  - SHA được bind là SHA của file record; `claimed_pe_sha256` chỉ nằm trong payload; `identity_strength = PARTIAL`.
+  - Adapter do trusted backend chọn theo format facet. D4/D5/D7/D9 và shared contract giữ nguyên.
+- **Trạng thái:** RESOLVED cho S1–S3. Giới hạn identity được ghi trong mọi trace và sẽ có trong REPORT.

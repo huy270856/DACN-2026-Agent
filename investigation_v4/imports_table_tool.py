@@ -167,3 +167,29 @@ def from_execution(output, call, spec, *, artifact_root):
     reader = make_artifact_reader(artifact_root)
     payload = _read_stdout_payload(output, reader) if output.receipt["outcome"] == "SUCCESS" else None
     return normalize(payload, output.receipt, call, spec, error=wire_error(output.error), artifact_reader=reader)
+
+
+# ----------------------------------------------------------------------------- TASK 08 (FEATURE_RECORD_REPLAY)
+RECORD_PROVIDER = "dacn_pe_imports_table_record"
+
+
+def install_record(registry, installation):
+    """Same tool/contract as `install`, provider = the EMBER_FEATURE_RECORD adapter (chosen by trusted backend)."""
+    from orchestrator.executor import PinnedAdapter
+    here = Path(__file__).resolve().parent
+    script = here / "imports_table_record_adapter.py"
+    interpreter = Path(getattr(sys, "_base_executable", sys.executable)).resolve()
+    paths = (interpreter, script, Path(adapter_mod.__file__).resolve(), here / "feature_record.py",
+             adapter_mod.TABLE_PATH.resolve())
+    adapter = PinnedAdapter(RECORD_PROVIDER, VERSION, RECORD_PROVIDER + "_adapter", (str(interpreter), "-I", str(script)),
+                            tuple((str(p), file_sha(p)) for p in paths))
+    spec = {"schema_version": "d0-v1", "tool_id": TOOL_ID, "tool_version": VERSION, "capability": FACET,
+            "description": "Read the declared DLL/API/ordinal import table (compact, with library index) from a staged EMBER feature record",
+            "input_schema_id": INPUT_SCHEMA, "output_schema_id": OUTPUT_SCHEMA, "provider": adapter.provider(),
+            "effects": {"reads_target": True, "executes_foreign_code": False, "writes_filesystem": False,
+                        "mutates_target": False, "requires_human_approval": False, "cleanup_required": False},
+            "limits": dict(LIMITS), "supported_targets": ["FILE"], "enabled": True}
+    registry.register_tool(spec)
+    installation.install(provider_id=RECORD_PROVIDER, version=VERSION, adapter_id=RECORD_PROVIDER + "_adapter",
+                         command=adapter.command, pins=list(adapter.pins))
+    return spec

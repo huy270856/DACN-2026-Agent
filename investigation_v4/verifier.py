@@ -5,6 +5,7 @@ valid reference does not prove the evidence entails the claim (semantic groundin
 """
 from __future__ import annotations
 
+import json
 import re
 from typing import Any, Dict, Iterable, List, Optional
 
@@ -34,6 +35,10 @@ def resolve(handle: str, handles, table_value: Optional[Dict[str, Any]]) -> Opti
         v = query.entry_view(table_value, r["index"])
         return {"handle": handle, "kind": "IMPORT_ENTRY", "index": r["index"], "literal": query.literal(v),
                 "resolved_symbol": v["resolved_symbol"]}
+    if r["kind"] == "STRUCTURE_FACT":   # TASK 08: literal = rule id + measured value (trusted copy)
+        fct = r["fact"]
+        return {"handle": handle, "kind": "STRUCTURE_FACT", "fact_id": fct["id"], "rule_id": fct["rule_id"],
+                "literal": fct["rule_id"] + " " + json.dumps(fct["observed"], sort_keys=True)}
     return {"handle": handle, **r}
 
 

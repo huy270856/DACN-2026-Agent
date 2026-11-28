@@ -15,6 +15,10 @@ from typing import Any, Dict, List, Optional
 from . import query
 from .imports_table_tool import FACET as TABLE_FACET
 
+STRUCTURE_FACET = "static.pe_structure"   # TASK 08: deterministic structure facts -> handles F1..Fn
+STRUCTURE_NOTE = ("Deterministic structural observations (rules pe-structure-rules-v1). Each is an indicator, "
+                  "not a verdict; benign software often has several.")
+
 PREDICTION_FACET = "static.pe_malware_prediction"
 COMPACT_FACETS = {"pe_header": ("pe_kind", "architecture", "is_dll", "executable_image_flag", "classification"),
                   "format": ("format", "pe_kind", "architecture", "is_dll", "structural_valid")}
@@ -27,6 +31,7 @@ class HandleMap:
 
     def __init__(self):
         self.e: Dict[str, str] = {}
+        self.f: Dict[str, Dict[str, Any]] = {}   # TASK 08: F-handle -> committed structure fact (trusted copy)
 
     def e_handle(self, evidence_id: str) -> str:
         if evidence_id not in self.e:
@@ -43,6 +48,8 @@ class HandleMap:
                 if h == handle:
                     return {"kind": "EVIDENCE", "evidence_id": eid}
             return None
+        if handle.startswith("F") and handle in self.f:
+            return {"kind": "STRUCTURE_FACT", "fact": dict(self.f[handle])}
         if handle.startswith("I") and handle[1:].isdigit() and str(int(handle[1:])) == handle[1:]:
             return {"kind": "IMPORT_ENTRY", "index": int(handle[1:])}
         return None
@@ -86,13 +93,15 @@ def build(state: Dict[str, Any], *, question: str, handles: HandleMap, viewed: D
           last_result: Optional[Dict[str, Any]] = None, repair_error: Optional[str] = None,
           extra: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     evidence, omitted = [], 0
-    table = None
+    table = structure = None
     for ev in state.get("evidence", []):
         f = ev.get("facet")
         if f in COMPACT_FACETS and ev.get("status") == "SUCCESS":
             evidence.append({"handle": handles.e_handle(ev["evidence_id"]), "kind": f, "value": _compact(ev)})
         elif f == TABLE_FACET and ev.get("status") == "SUCCESS":
             table = ev
+        elif f == STRUCTURE_FACET and ev.get("status") == "SUCCESS":
+            structure = ev
         elif f != PREDICTION_FACET:
             omitted += 1
     facts: Dict[str, Any] = {"contract": "investigation-v4.0", "question": question,
@@ -113,6 +122,16 @@ def build(state: Dict[str, Any], *, question: str, handles: HandleMap, viewed: D
             cov["viewed_entries"] = len(seen)
             cov["table_entries"] = v["returned_entries"]
             cov["reads_run"] = [q["offset"] for q in queries_run]
+    if structure is not None:
+        sv = structure["value"]
+        evidence.append({"handle": handles.e_handle(structure["evidence_id"]), "kind": "pe_structure",
+                         "value": {"source": sv["track"], "profile": sv["profile"], "fact_count": len(sv["facts"])}})
+        for fct in sv["facts"]:
+            handles.f[fct["id"]] = fct
+        facts["structure_facts"] = [{"handle": x["id"], "rule": x["rule_id"], "observed": x["observed"],
+                                     "meaning": x["description"]} for x in sv["facts"]]
+        facts["structure_note"] = STRUCTURE_NOTE
+        cov["structure_analyzer_run"] = True
     facts["evidence"] = evidence
     facts["omitted"] = f"{omitted} collector facets omitted as not relevant" if omitted else None
     facts["viewed_imports"] = [_entry(handles.i_handle(i), x) for i, x in sorted(viewed.items())]
