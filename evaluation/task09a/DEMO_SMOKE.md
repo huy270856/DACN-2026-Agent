@@ -59,3 +59,46 @@ python -m dacn --home .\dacn_data\task09a_smoke_1 investigate --file "<PE>" --ag
 10. `C:\Program Files\Git\mingw64\bin\git.exe` (không phải Microsoft)
 
 **Tập đã thấy (5 file của smoke trước), chạy lại sau và báo riêng:** cmd.exe, notepad.exe, calc.exe, explorer.exe, taskmgr.exe.
+
+## Kết quả validation (rules v1.2, commit `a089a5f`; chạy 1 lần mỗi file, không chỉnh sau khi thấy kết quả)
+
+Mọi file có verdict detector BENIGN. Cột "Fact được trích" là các rule_id F# được resolve trong final.
+
+| # | File | Trạng thái | Verdict (raw score) | Relation | Fact được trích | Đề xuất | Tool | Latency (s) |
+|---|---|---|---|---|---|---|---|---|
+| 1 | powershell.exe | FINISHED_FLAGGED | BENIGN (0.0101) | **CONFLICTS** | GEN_NO_SIGNATURE, HDR_TIMESTAMP_UNUSUAL, IMP_DYNAMIC_RESOLVE, SEC_NAME_UNUSUAL, STR_EMBEDDED_MZ, STR_URLS | MANUAL_REVIEW | 2 | 43.7 |
+| 2 | svchost.exe | FINISHED_FLAGGED | BENIGN (0.0009) | AGREES | — (chỉ trích E/I) | MANUAL_REVIEW | 1 | 41.0 |
+| 3 | conhost.exe | FINISHED_FLAGGED | BENIGN (0.0024) | NOT_INFORMATIVE | GEN_NO_SIGNATURE, GEN_TLS, IMP_DYNAMIC_RESOLVE, SEC_NAME_UNUSUAL, STR_EMBEDDED_MZ | MANUAL_REVIEW | 2 | 48.8 |
+| 4 | mmc.exe | FINISHED_FLAGGED | BENIGN (0.0023) | NOT_INFORMATIVE | GEN_NO_SIGNATURE, GEN_TLS, IMP_DYNAMIC_RESOLVE, SEC_NAME_UNUSUAL | MANUAL_REVIEW | 1 | 34.5 |
+| 5 | msiexec.exe | FINISHED_FLAGGED | BENIGN (0.1880) | NOT_INFORMATIVE | GEN_NO_SIGNATURE, IMP_DYNAMIC_RESOLVE, SEC_NAME_UNUSUAL, STR_EMBEDDED_MZ, STR_URLS | MANUAL_REVIEW | 2 | 48.1 |
+| 6 | certutil.exe | FINISHED_FLAGGED | BENIGN (0.0036) | NOT_INFORMATIVE | GEN_NO_SIGNATURE, HDR_TIMESTAMP_UNUSUAL, IMP_DYNAMIC_RESOLVE, STR_EMBEDDED_MZ, STR_PATHS | MANUAL_REVIEW | 2 | 51.8 |
+| 7 | robocopy.exe | FINISHED_FLAGGED | BENIGN (0.0067) | NOT_INFORMATIVE | GEN_NO_SIGNATURE, IMP_DYNAMIC_RESOLVE | MANUAL_REVIEW | 2 | 48.6 |
+| 8 | regedit.exe | FINISHED_FLAGGED | BENIGN (0.0136) | NOT_INFORMATIVE | GEN_NO_SIGNATURE, IMP_DYNAMIC_RESOLVE, SEC_NAME_UNUSUAL, SEC_VSIZE_RATIO, STR_EMBEDDED_MZ | MANUAL_REVIEW | 2 | 50.0 |
+| 9 | python.exe (Python 3.12) | FINISHED_FLAGGED | BENIGN (0.0010) | AGREES | — (chỉ trích I) | MANUAL_REVIEW | 1 | 38.3 |
+| 10 | git.exe | FINISHED_FLAGGED | BENIGN (0.0037) | NOT_INFORMATIVE | IMP_DYNAMIC_RESOLVE, STR_EMBEDDED_MZ, STR_URLS | MANUAL_REVIEW | 2 | 62.5 |
+
+**Tập validation (10 file mới):**
+- 10/10 COMPLETED, 0 INCOMPLETE.
+- Relation: CONFLICTS 1/10 (powershell), AGREES 2/10, NOT_INFORMATIVE 7/10.
+- Đề xuất MANUAL_REVIEW 10/10, do cờ verifier.
+- Latency 34–63 s.
+
+**Tập đã thấy trước đó** (5 file của smoke trước, dùng làm bối cảnh cho v1.2; **không** phải validation độc lập):
+
+| File | Trạng thái | Verdict | Relation (v1.1 → v1.2) | Fact được trích | Đề xuất | Latency (s) |
+|---|---|---|---|---|---|---|
+| cmd.exe | FINISHED_FLAGGED | BENIGN (0.0021) | CONFLICTS → **CONFLICTS** | GEN_NO_SIGNATURE, IMP_DYNAMIC_RESOLVE, SEC_NAME_UNUSUAL, SEC_VSIZE_RATIO, STR_EMBEDDED_MZ, STR_URLS | MANUAL_REVIEW | 63.7 |
+| notepad.exe | FINISHED_FLAGGED | BENIGN (0.0030) | NOT_INFORMATIVE → NOT_INFORMATIVE | GEN_NO_SIGNATURE, SEC_NAME_UNUSUAL, STR_EMBEDDED_MZ | MANUAL_REVIEW | 63.7 |
+| calc.exe | FINISHED_FLAGGED | BENIGN (0.0743) | CONFLICTS → **CONFLICTS** | GEN_NO_SIGNATURE, HDR_TIMESTAMP_UNUSUAL | MANUAL_REVIEW | 69.9 |
+| explorer.exe | FINISHED | BENIGN (0.0008) | CONFLICTS → NOT_INFORMATIVE | GEN_TLS, HDR_TIMESTAMP_UNUSUAL, IMP_DYNAMIC_RESOLVE, SEC_NAME_UNUSUAL, STR_EMBEDDED_MZ, STR_URLS | MANUAL_REVIEW | 67.1 |
+| taskmgr.exe | FINISHED_FLAGGED | BENIGN (0.0006) | CONFLICTS → **CONFLICTS** | IMP_DYNAMIC_RESOLVE, STR_EMBEDDED_MZ, STR_URLS | MANUAL_REVIEW | 59.0 |
+
+**Tập đã thấy:**
+- 5/5 COMPLETED; CONFLICTS 3/5 (v1.1: 4/5).
+- Mỗi file chỉ chạy 1 lần, và Qwen có dao động giữa các lần chạy, nên mức giảm này **không** chứng minh v1.2 làm giảm báo động giả.
+- Latency cao hơn lần trước (59–70 s). Nguyên nhân chưa xác định; có thể do tải máy.
+
+**Nhận xét trung thực:**
+- v1.2 không loại được báo động giả. Ở cả 3 file CONFLICTS của tập đã thấy và ở powershell, Agent vẫn dùng fact yếu (GEN_NO_SIGNATURE, HDR_TIMESTAMP_UNUSUAL, đã ghi rõ là yếu) và fact phổ biến ở binary lành tính (IMP_DYNAMIC_RESOLVE, STR_EMBEDDED_MZ) làm basis.
+- Giới hạn đã biết vẫn còn: `fothk`/`.imrsiv` không có nguồn tài liệu nên vẫn bị tính là "lạ"; catalog signing không được kiểm.
+- Toàn bộ là DEV smoke n=15 trên file lành tính. Không đo được catch rate với malware.
