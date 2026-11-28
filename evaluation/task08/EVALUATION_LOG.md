@@ -49,3 +49,11 @@
 - Re-review phần High (`7736cd1`): PASS.
 - Chuỗi uỷ quyền live run S5 đã được Owner duyệt: `DACN_OWNER_08_EVAL_GO`.
 - Commit này là **pre-run freeze**. Sau freeze không sửa code, metric hay rule (PROTOCOL §6). Owner chạy `run_s5.ps1 -FreezeCommit <SHA>` ngoài session.
+
+## 2026-11-28 — S5 (Owner) và S6
+- S5: Owner chạy `run_s5.ps1 -FreezeCommit 3e0ab20…`, ALL_DONE 13:37:43. 80/80 run có final, isolation 80/80. Planner đã kiểm HEAD và tree sạch.
+- S6: `task08-metrics-v1` (không đổi sau freeze) → `results/metrics_v1.json`.
+  - catch 0.30 / 0.20 (RULES 0.15); false alarm 0.30 / 0.15 (RULES 0.25).
+  - AGENT không hơn RULES (nằm trong nhiễu).
+  - grounding_literal 40/40 và 40/40; self-corroboration (rule screen) 4/40 và 6/40; median latency khoảng 33 s.
+- **Theo PROTOCOL: negative result**, không tiêu chí nào đạt. Đã thêm A7 và T4. Kết quả ở `REPORT.md`.

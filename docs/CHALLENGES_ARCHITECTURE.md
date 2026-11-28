@@ -57,3 +57,10 @@ Mỗi mục: Task · Vấn đề · Bằng chứng · Quyết định/hướng x
   - SHA được bind là SHA của file record; `claimed_pe_sha256` chỉ nằm trong payload; `identity_strength = PARTIAL`.
   - Adapter do trusted backend chọn theo format facet. D4/D5/D7/D9 và shared contract giữ nguyên.
 - **Trạng thái:** RESOLVED cho S1–S3. Giới hạn identity được ghi trong mọi trace và sẽ có trong REPORT.
+
+## A7. SLM 4B không hơn rule tất định trong việc phản bác detector
+- **Task:** 08
+- **Vấn đề:** khi có fact cấu trúc tất định (F#), Agent v4.3 bắt được một phần FN nhưng gần như không bắt được FP. Báo động giả ở TN là 30–50%, ngang hoặc cao hơn RULES v1 (không LLM). Chênh lệch với RULES nằm trong nhiễu giữa hai seed.
+- **Bằng chứng:** `evaluation/task08/REPORT.md`: catch 0.30/0.20 so với RULES 0.15; false alarm 0.30/0.15 so với RULES 0.25.
+- **Hướng xử lý (đề xuất, chưa làm):** đưa RULES tất định vào sản phẩm (TASK 09); Agent chỉ giải thích và trích dẫn, không tự quyết CONFLICTS. Bổ sung fact phản chứng cho file lành tính.
+- **Trạng thái:** OPEN (negative result trên DEV `FEATURE_RECORD_REPLAY`).

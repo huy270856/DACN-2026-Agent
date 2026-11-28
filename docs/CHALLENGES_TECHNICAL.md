@@ -23,3 +23,10 @@ Mỗi mục: Task · Vấn đề · Nguyên nhân · Cách xử lý · Bài họ
 - **Task:** 07A, 07B
 - **Vấn đề:** thời gian máy chạy S8 chỉ khoảng 48 phút, nhưng cả chuỗi freeze → review (3 vòng) → run → báo cáo kéo dài nhiều giờ.
 - **Cách xử lý:** từ 07C, review chỉ chặn ở lỗi core (High/Critical); lỗi nhỏ ghi lại, không chặn.
+
+## T4. Record dataset bị commit vào Git, phải viết lại lịch sử
+- **Task:** 08
+- **Vấn đề:** 44 feature record EMBER của cohort bị commit (S2). Review chặn (High, CLAUDE.md §3 và điều kiện a). Session dev không được phép chạy tag/reset vì classifier chặn, nên Owner phải tự viết lại lịch sử local.
+- **Cách xử lý:** record chỉ còn được sinh vào runtime gitignored qua `cohort materialize`, có kiểm SHA so với manifest; có test kiểm Git không track record. Lịch sử branch được viết lại trước khi push.
+- **Bài học:** dữ liệu dẫn xuất từ dataset được coi như sample-bearing; chỉ commit manifest và SHA.
+- **Trạng thái:** RESOLVED.

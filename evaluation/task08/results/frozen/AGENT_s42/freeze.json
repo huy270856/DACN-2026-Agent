@@ -1,0 +1,158 @@
+{
+  "harness_version": "task08-harness-v1",
+  "arm": "AGENT",
+  "seed": 42,
+  "set": "COHORT",
+  "kind": "DEV_EVALUATION_FRESH_COHORT",
+  "track": "FEATURE_RECORD_REPLAY",
+  "identity_strength": "PARTIAL",
+  "question": "Does the available static evidence about this file support, conflict with, or say nothing about the static detector's prediction? State what is observed, what is not, and what remains unknown.",
+  "agent_config": {
+    "max_iterations": 9,
+    "max_tool_calls": 2,
+    "max_context_chars": 24000,
+    "num_predict": 3072,
+    "inference_timeout_s": 90,
+    "wall_clock_s": 480,
+    "max_tokens": 180000
+  },
+  "arm_spec": {
+    "agent": {
+      "max_iterations": 9,
+      "max_tool_calls": 2,
+      "max_context_chars": 24000,
+      "num_predict": 3072,
+      "inference_timeout_s": 90,
+      "wall_clock_s": 480,
+      "max_tokens": 180000
+    },
+    "decoding": {
+      "num_ctx": 12288
+    },
+    "v4": {
+      "retrieval_mode": "QUERY",
+      "contract_version": "4.3"
+    }
+  },
+  "cohort_manifest_sha256": "c87e4bef40ed336a2620da38406b2730e2bc19402c6e3f694a79e836ed6f0553",
+  "source_hashes": {
+    "context_collector.py": "6b23b5b0c4d37f3e5653f9ddc021d0325c89c30d1199cda6eeec6310ace5485a",
+    "d0/schemas/pe-imports-table-output-v1.schema.json": "959f42187394ebd7ba2a676a2870e2b88469def52c620f699bd49c6a97ddb695",
+    "d0/schemas/pe-structure-input-v1.schema.json": "8f75d1732ed7e1c39f7a799be8c8badb2bced365171d203aec5816c8e9a57efe",
+    "d0/schemas/pe-structure-output-v1.schema.json": "693623baa5208639c3ea53a8bfc51a0a14b229ef0f9ef42c251d5e9654615b6c",
+    "dacn/investigation.py": "697f2b493eca05db63b717a092e2500951651d3217d65e0a0477e80e5a5fd4f7",
+    "evaluation/task08/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "evaluation/task08/cohort.py": "7f81c79848b608aa04a663f9087517b09e9bf1fa3da245013a0c3fd511093db4",
+    "evaluation/task08/harness.py": "a28b3d07e29f7bfcbd3dd9ff68ea4741b5491187b75c0286f3b43a2db04a2aaa",
+    "evaluation/task08/metrics.py": "0363bc5a7733cd96a1569fc116f84b451714c7b3be79c8507a0f38f36c6bed27",
+    "evaluation/task08/rules_arm.py": "71d4f9439c01c283868712582b843784045f5eb12e86bc303dd14a721f2bc867",
+    "investigation_v4/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "investigation_v4/build_ordinal_table.py": "6fb9675b6f6555469fceb68bc8e69f025b72589a0b9c1654d0e1300e1fd9a2e5",
+    "investigation_v4/config.py": "20a5ca6f81142122b06be284e97bb032138f59515d8f1d649ef4b7e29c98739d",
+    "investigation_v4/contract.py": "c8256936a18579595697c5ad3cc67fda88e6c7df4433954d047fa4a2ff4ac4f0",
+    "investigation_v4/controller.py": "616ad95b2df62ef478eeff44ed3fd64b63f6933d1ecca3a4399a9f09b970cadf",
+    "investigation_v4/feature_record.py": "07d6ed711a63e2434d29bd63bf9d2804b8043085b0e39bb6704faa523a42e077",
+    "investigation_v4/imports_table_adapter.py": "6b62208cf7b66507f4d4ade3c162d10086a8c0c5cfef3a49692c0d5b9409d8fb",
+    "investigation_v4/imports_table_record_adapter.py": "a0dce400c0a1b4639f995c0666398a447b8f6fed4bf2d057e7f865d00daa2f18",
+    "investigation_v4/imports_table_tool.py": "262b9395ec08c755ca346cfb3b09d11756fe865c1045afd1773860406dc61a79",
+    "investigation_v4/ledger.py": "84d06ec51520324f22739dd7a656a5a1b726f27ab7300e157773288ce8a93bba",
+    "investigation_v4/ordinal_table.json": "5e2f5954c9efcbe952cea25015eea512b3d96a7ad13053277767d407d6dfee5e",
+    "investigation_v4/projector.py": "b8d146474b4eed21074b945a11c12839427f6e048389630e8c35190d549f822a",
+    "investigation_v4/query.py": "1bf616443660b5ec77b0585f8bd9cd1805499b65a59304aeb81166eb122331b2",
+    "investigation_v4/recommendation.py": "9d51213fdf6a56221316713f33bb102435ed50375f6b30cd4d62a9305a689ab5",
+    "investigation_v4/record_predict_adapter.py": "0b1bca3492ca68f4f26d4d78c2aa985c92f4c3b07bc13a24b5d38e59c6eaf060",
+    "investigation_v4/renderer.py": "a16e3c71bac67ca3396f5b56ed22369cc181cd2a3b558562f6cf0de3ac8016ec",
+    "investigation_v4/structure_adapter.py": "d2ac70c6724dc1a3a8161a4605398d8dc5f90359ba1136589f41adbf67784815",
+    "investigation_v4/structure_rules.py": "b5b8b036a9f9e27b3f50810523ac5d7afe68959d2baeeefc6d57a27fdeed6639",
+    "investigation_v4/structure_tool.py": "9483596c5d418fc0176851d6f56cc1aec9833a5ed8ab2ff6e4ebb69d28c14933",
+    "investigation_v4/verifier.py": "e6a61cdda6fd2760d7339934487daca7a8070fd8f97637b7f5b16952f959e54b",
+    "investigation_v4/workflow.py": "9f0eaba3eca17ad9cf2404260456aa90ac11eb1ceab82035bb650b3fa87dc685"
+  },
+  "git": {
+    "head": "3e0ab2039d7e6f4b9a0fb7d9bda195ecfe4c5861",
+    "tracked_dirty": false,
+    "dirty_paths": []
+  },
+  "ollama": {
+    "status": "AVAILABLE",
+    "model": {
+      "name": "qwen3.5:4b",
+      "model": "qwen3.5:4b",
+      "modified_at": "2026-11-08T15:26:04.9220646+07:00",
+      "size": 3324173934,
+      "digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+      "details": {
+        "parent_model": "model.gguf",
+        "format": "gguf",
+        "family": "qwen35",
+        "families": [
+          "qwen35"
+        ],
+        "parameter_size": "4.2B",
+        "quantization_level": "Q4_K_M",
+        "context_length": 262144,
+        "embedding_length": 2560,
+        "runner": "llamacpp"
+      },
+      "capabilities": [
+        "completion",
+        "vision",
+        "tools",
+        "thinking"
+      ]
+    },
+    "version": {
+      "version": "0.40.16"
+    }
+  },
+  "expected_qwen": {
+    "model": "qwen3.5:4b",
+    "digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+    "version": "0.40.16"
+  },
+  "model_sha256": "5db192ec1bda850d0e1873af705b57d05aad414aa35e8520c8315ece1c509609",
+  "threshold": 0.8321860386013389,
+  "initial_hashes": {
+    "sample_0001_initial_state.json": "8faf8eb81002ed60b7442e5e05f03480da97dc21297c7a2843ee445a743828a7",
+    "sample_0002_initial_state.json": "cd0ff37502913f96f26375797e65ded89c21ca192d8d74a3aa0f4fa8691becf0",
+    "sample_0003_initial_state.json": "833e9f98d2e46a48545591a72cbd528857aafc6df9bce70421f180d11d222975",
+    "sample_0004_initial_state.json": "59a495a161ac8c8711cf7bd9d84abd3dc5f88db78d1b1e1d725beab26148bb8f",
+    "sample_0005_initial_state.json": "64a453ac43891e55deaf2eb2ea022767e2ec76ef9da3153f7b49d2bdd2855dec",
+    "sample_0006_initial_state.json": "a63a0d739b40b26b1e263cfeaac404ec2534960f11a9a486fb4a2f0d007c738e",
+    "sample_0007_initial_state.json": "6bf7e04ea128e3c2683c30886afba2aabfb4b6d7c5c44b9faecd99db48a3a1b4",
+    "sample_0008_initial_state.json": "8272918324227e3734f83f430aa70c2c8c6dbf0b51dd770e564ed75c15717205",
+    "sample_0009_initial_state.json": "4c1dcca1d8f4882eb13ae2ecc30093d2bae16b8a89053ad006ee37b8c8a2e8b2",
+    "sample_0010_initial_state.json": "8a05f051f4ba51ed250dc4e92c59f1e797375578b16c68aaa7c242bd1dd7bc4e",
+    "sample_0011_initial_state.json": "ecf18cd109df3703cea4ec4e64abb964452d88bd719d9ba360e68c7fa7aa35ce",
+    "sample_0012_initial_state.json": "8077f0bbb66cdab4e0407fefdea36fb717a3156754f224907e2016bdc418e460",
+    "sample_0013_initial_state.json": "560a45e5e313bdaa3fbf0c5562ad9de3d4111c378b0390796e5d4536e7c9f9ff",
+    "sample_0014_initial_state.json": "dca3df5ab7bba37a7be9b2a4ffa4879555c7c61faabf3b393eb5f306f7291175",
+    "sample_0015_initial_state.json": "db471a37f295407983d8828e345be15a1ffd1a1e12f8031ef03069862030b4ef",
+    "sample_0016_initial_state.json": "ed8695966e5195cb23fc10280da7769f397d30b239059bcb91d5b8ac17873038",
+    "sample_0017_initial_state.json": "b6a644a671a491b08c9736cdb1917fc6f574c60b7049731665cff3c9ce70878d",
+    "sample_0018_initial_state.json": "38747e81799af2b0179f1e9ad33911a6a8ab2154eb3af0e044a5b6460052caa5",
+    "sample_0019_initial_state.json": "e58b71558a0f145d683be2895aefbb62bc3972c367d724dbfc6c5b2debe40e12",
+    "sample_0020_initial_state.json": "778fde7494447ca615bdf0f4ee04bbad48a784d6919aef578fddef31514af125",
+    "sample_0021_initial_state.json": "bfd859763f9c631745dc470483685650b7970e616e5f874fde3dfe6fe09c3890",
+    "sample_0022_initial_state.json": "4f4ff6884c54bb12069d1217a956a39368d9a2d8505b51209da60c410cd1863c",
+    "sample_0023_initial_state.json": "7b3f0f0a101df864d0c379af61eca5c44af1664c2fee835f026c5363882f8796",
+    "sample_0024_initial_state.json": "3fed6ecf8b2b70b89806c44f56e6d225728e8b19d7746464f98b88af7a96ef0a",
+    "sample_0025_initial_state.json": "3c9ef56a6d10de3423b0fc5d1f3d5d4390594ec723d554780708a7659bf8cade",
+    "sample_0026_initial_state.json": "bb5cfcf0c46be5bca07103714f12f05b0beeaa8d6c973354e1bfa423d2560f21",
+    "sample_0027_initial_state.json": "d2d650dd4a6426ada1b1cdb4b7c3613f90ee910def9ca568d928fff92a755168",
+    "sample_0028_initial_state.json": "9d30153f51c42adb78cca317f1d9d9c6798a84ae48fcd9c60c2973f258d96feb",
+    "sample_0029_initial_state.json": "7fa863cd5004d873b2d1175b267d424a7435412c56c26a90a15f5aae8bd55563",
+    "sample_0030_initial_state.json": "0174c049f10e1e82612dcf2c2b99f354000306dac5f7d9336b00b4f1a3fa5535",
+    "sample_0031_initial_state.json": "ad4de4040ec9a3ed53566778f2ab76ac2f9fa967e5c7330d5cff8a3f652e1044",
+    "sample_0032_initial_state.json": "46a0479c7e2826992cabf5718b3e28e1a568c1a246718c023f5cc47f3e92c78b",
+    "sample_0033_initial_state.json": "3f5d02b074af41085971faa69f3d95e5a96bf59dd877fe1e76f4eeab492bfad0",
+    "sample_0034_initial_state.json": "ab2316f02e68201aa992a0f42cb5954c1800c92b989b0385d7c791e5b5fdae85",
+    "sample_0035_initial_state.json": "8a4fd1ec814354fa893c6759c9d771ff46c79e9064c43eed64c9e09bdb490019",
+    "sample_0036_initial_state.json": "cfba57836506cc7d0dd1f13346d8bf5aefa5740913f288a7d3d6f072f64cac51",
+    "sample_0037_initial_state.json": "fe0be2e5d89569ce377b117e8c43a8e9e9fa1f52c5d94e1cfeb9d7f83d6e07f8",
+    "sample_0038_initial_state.json": "e07e60c21091af489d1b6ed40027be41a7731010139724fc77f079d46dcfeb7b",
+    "sample_0039_initial_state.json": "f79c4f93dbaace203ea4d6035e5b782b808fbdc04d032747b607ec5d3a4f3ccb",
+    "sample_0040_initial_state.json": "93f1497e0fca34ba9c3461aebbb637f1ad18ccebb19394291f8397153a91be57"
+  },
+  "prediction_source": "replay adapter: LightGBM on the vector built from the EMBER record (TASK 05C method)"
+}
