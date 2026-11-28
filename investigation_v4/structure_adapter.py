@@ -36,6 +36,9 @@ def _raw_pe(data):
     return res.raw, None, "LIEF " + pe_extractor.lief_version()
 
 
+RULES_FOR = {"RAW_PE": structure_rules.RULES_VERSION_11, feature_record.FORMAT: structure_rules.RULES_VERSION}
+
+
 def build(data, source_format):
     sha = hashlib.sha256(data).hexdigest()
     if source_format == "RAW_PE":
@@ -52,8 +55,8 @@ def build(data, source_format):
         raise ValueError("unknown source format")
     return {"schema_version": SCHEMA, "target_sha256": sha, "source_format": source_format, "track": track,
             "identity_strength": strength, "claimed_pe_sha256": claimed, "parser": parser,
-            "rules_version": structure_rules.RULES_VERSION, "profile": structure_rules.profile(raw),
-            "facts": structure_rules.facts(raw), "limitations": LIMITATIONS + extra}
+            "rules_version": RULES_FOR[source_format], "profile": structure_rules.profile(raw),
+            "facts": structure_rules.facts(raw, RULES_FOR[source_format]), "limitations": LIMITATIONS + extra}
 
 
 def main():
@@ -63,7 +66,7 @@ def main():
     ap.add_argument("--arguments-json", required=True)
     a = ap.parse_args()
     try:
-        if json.loads(a.arguments_json) != {"rules_version": structure_rules.RULES_VERSION}:
+        if json.loads(a.arguments_json) != {"rules_version": RULES_FOR[a.source_format]}:
             raise ValueError("Invalid structure arguments")
         with open(a.target, "rb") as f:
             data = f.read(MAX_PE_BYTES + 1)

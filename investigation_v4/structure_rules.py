@@ -9,7 +9,9 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
-RULES_VERSION = "pe-structure-rules-v1"
+RULES_VERSION = "pe-structure-rules-v1"        # TASK 08 replay (frozen results use this)
+RULES_VERSION_11 = "pe-structure-rules-v1.1"   # TASK 09A: RAW_PE; timestamp rule fixed (see HDR_TIMESTAMP_UNUSUAL)
+VERSIONS = (RULES_VERSION, RULES_VERSION_11)
 HIGH_ENTROPY = 7.2
 VSIZE_RATIO = 10.0
 FEW_FUNCTIONS = 10
@@ -38,6 +40,15 @@ DESCRIPTIONS = {
     "EXP_PRESENT": "declares exported functions (count)",
 }
 RULE_IDS = tuple(DESCRIPTIONS)
+# v1.1 (core fix, TASK 09A): v1's upper bound 2019-01-01 fired on every PE built after 2019. For a real PE
+# the timestamp is unusual only when it is 0 or later than the analysis time.
+DESCRIPTIONS_11 = dict(DESCRIPTIONS, HDR_TIMESTAMP_UNUSUAL="COFF timestamp is 0 or later than the analysis time")
+
+
+def descriptions(version: str = RULES_VERSION):
+    if version not in VERSIONS:
+        raise ValueError("unknown rules version")
+    return DESCRIPTIONS_11 if version == RULES_VERSION_11 else DESCRIPTIONS
 
 
 def _functions(imports: Dict[str, List[str]]) -> List[str]:
@@ -56,11 +67,15 @@ def profile(raw: Dict[str, Any]) -> Dict[str, Any]:
             "machine": raw["header"]["coff"].get("machine"), "subsystem": raw["header"]["optional"].get("subsystem")}
 
 
-def facts(raw: Dict[str, Any]) -> List[Dict[str, Any]]:
+def facts(raw: Dict[str, Any], version: str = RULES_VERSION, now_ts: int = None) -> List[Dict[str, Any]]:
     out: List[Dict[str, Any]] = []
+    desc = descriptions(version)
+    if version == RULES_VERSION_11 and now_ts is None:
+        import time
+        now_ts = int(time.time())
 
     def add(rule, observed):
-        out.append({"rule_id": rule, "kind": "INDICATOR", "observed": observed, "description": DESCRIPTIONS[rule]})
+        out.append({"rule_id": rule, "kind": "INDICATOR", "observed": observed, "description": desc[rule]})
 
     secs = raw["section"]["sections"]
     for s in secs:
@@ -100,7 +115,7 @@ def facts(raw: Dict[str, Any]) -> List[Dict[str, Any]]:
     if "RELOCS_STRIPPED" in (coff.get("characteristics") or []):
         add("HDR_RELOCS_STRIPPED", {"characteristic": "RELOCS_STRIPPED"})
     ts = int(coff.get("timestamp") or 0)
-    if ts == 0 or ts < TS_MIN or ts > TS_MAX:
+    if (ts == 0 or ts > now_ts) if version == RULES_VERSION_11 else (ts == 0 or ts < TS_MIN or ts > TS_MAX):
         add("HDR_TIMESTAMP_UNUSUAL", {"timestamp": ts})
     st = raw["strings"]
     for rule, key in (("STR_URLS", "urls"), ("STR_REGISTRY", "registry"), ("STR_PATHS", "paths")):

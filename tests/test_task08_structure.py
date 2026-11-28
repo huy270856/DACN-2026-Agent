@@ -125,7 +125,7 @@ def test_e2e_replay_through_d1_d9(raw, tmp_path):
     assert tab["total_entries"] == sum(len(v) for v in raw["imports"].values())
     # The RAW_PE adapter refuses a record (and the D4 allowlist differs per trusted source format).
     reg2, orch2 = inv.build_detector_backend(cfg, include_structure=True, source_format="RAW_PE")
-    assert orch2.run_tool_call(_call(path, ST.TOOL_ID, ST.provider_id("RAW_PE"), ST.ARGUMENTS), path).outcome != "SUCCESS"
+    assert orch2.run_tool_call(_call(path, ST.TOOL_ID, ST.provider_id("RAW_PE"), ST.ARGUMENTS_RAW), path).outcome != "SUCCESS"
 
 
 def test_e2e_raw_pe_structure(tmp_path):
@@ -138,7 +138,7 @@ def test_e2e_raw_pe_structure(tmp_path):
     sf = inv.source_format_of(cm.read_json(path))
     assert sf == "RAW_PE"
     reg, orch = inv.build_detector_backend(cfg, include_structure=True, source_format=sf)
-    assert orch.run_tool_call(_call(path, ST.TOOL_ID, ST.provider_id(sf), ST.ARGUMENTS), path).outcome == "SUCCESS"
+    assert orch.run_tool_call(_call(path, ST.TOOL_ID, ST.provider_id(sf), ST.ARGUMENTS_RAW), path).outcome == "SUCCESS"
     st = next(e["value"] for e in cm.read_json(path)["evidence"] if e["facet"] == "static.pe_structure")
     assert st["identity_strength"] == "STRONG" and st["claimed_pe_sha256"] is None and st["track"] == "RAW_PE_E2E"
 
@@ -170,3 +170,33 @@ def test_cohort_records_feature_only():
         obj = FR.parse_bytes(CO.load_record(c))   # SHA-verified, strict: only feature keys
         assert not any(k in obj for k in FR.EVALUATOR_ONLY_KEYS)
     assert all(set(c) == {"alias", "set", "record_file", "record_sha256", "claimed_pe_sha256"} for c in m["cases"])
+
+
+def test_rules_v11_timestamp_fix(raw):
+    r = copy.deepcopy(raw)
+    r["header"]["coff"]["timestamp"] = 1700000000          # 2023: v1 flags it, v1.1 must not
+    assert "HDR_TIMESTAMP_UNUSUAL" in [f["rule_id"] for f in R.facts(r, R.RULES_VERSION)]
+    assert "HDR_TIMESTAMP_UNUSUAL" not in [f["rule_id"] for f in R.facts(r, R.RULES_VERSION_11, now_ts=1800000000)]
+    for ts in (0, 1900000000):
+        r["header"]["coff"]["timestamp"] = ts
+        assert "HDR_TIMESTAMP_UNUSUAL" in [f["rule_id"] for f in R.facts(r, R.RULES_VERSION_11, now_ts=1800000000)]
+
+
+def test_replay_v1_output_unchanged_vs_task08_frozen():
+    """TASK 08 frozen traces were produced with rules v1; the replay path must reproduce them exactly."""
+    from evaluation.task08 import cohort as CO
+    from investigation_v4 import structure_adapter as SA
+    root = Path(__file__).resolve().parents[1] / "evaluation/task08/results/frozen/AGENT_s42"
+    if not CO.RECORDS.exists() or not root.exists():
+        pytest.skip("records not materialized or frozen results absent")
+    man = {c["alias"]: c for c in json.loads((CO.ROOT / "evaluation/task08/cohort_v1/cohort_manifest.json").read_text(encoding="utf-8"))["cases"]}
+    n = 0
+    for p in sorted(root.glob("sample_*_AGENT.json"))[:10]:
+        r = json.loads(p.read_text(encoding="utf-8"))
+        ev = next((e["value"] for e in r["final_state"]["evidence"] if e["facet"] == "static.pe_structure"), None)
+        if ev is None:
+            continue
+        now = SA.build(CO.load_record(man[r["alias"]]), FR.FORMAT)
+        assert now["facts"] == ev["facts"] and now["rules_version"] == ev["rules_version"] == R.RULES_VERSION
+        n += 1
+    assert n > 0

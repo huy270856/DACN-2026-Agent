@@ -16,7 +16,12 @@ from .imports_table_tool import file_sha
 
 TOOL_ID = FACET = "static.pe_structure"
 VERSION = "0.1.0"
-ARGUMENTS = {"rules_version": structure_rules.RULES_VERSION}
+ARGUMENTS = {"rules_version": structure_rules.RULES_VERSION}          # EMBER_FEATURE_RECORD replay (TASK 08)
+ARGUMENTS_RAW = {"rules_version": structure_rules.RULES_VERSION_11}  # RAW_PE (TASK 09A)
+
+
+def arguments_for(source_format):
+    return dict(ARGUMENTS_RAW if source_format == "RAW_PE" else ARGUMENTS)
 INPUT_SCHEMA, OUTPUT_SCHEMA = "pe-structure-input-v1", "pe-structure-output-v1"
 LIMITS = {"timeout_ms": 30000, "max_output_bytes": 65536, "max_artifact_bytes": 131072, "max_concurrency": 1}
 SOURCE_FORMATS = ("RAW_PE", feature_record.FORMAT)
@@ -61,12 +66,15 @@ def check_payload(payload, source_format):
         raise ValueError("structure payload source_format differs from the installed adapter")
     if (payload["track"], payload["identity_strength"]) != EXPECTED[source_format]:
         raise ValueError("track/identity_strength inconsistent with source format")
+    if payload["rules_version"] != arguments_for(source_format)["rules_version"]:
+        raise ValueError("rules_version differs from the version pinned for this source format")
     if (payload["claimed_pe_sha256"] is None) != (source_format == "RAW_PE"):
         raise ValueError("claimed_pe_sha256 present exactly for feature records")
     for i, f in enumerate(payload["facts"], 1):
         if f["id"] != f"F{i}":
             raise ValueError("fact ids must be F1..Fn in order")
-        if f["rule_id"] not in structure_rules.RULE_IDS or f["description"] != structure_rules.DESCRIPTIONS[f["rule_id"]]:
+        if (f["rule_id"] not in structure_rules.RULE_IDS
+                or f["description"] != structure_rules.descriptions(payload["rules_version"])[f["rule_id"]]):
             raise ValueError("unknown rule or description")
 
 
@@ -83,6 +91,8 @@ def normalize(payload, receipt, call, spec, *, source_format, error=None, artifa
         if spec["provider"]["id"] != provider_id(source_format):
             raise ValueError("Structure provider differs from the trusted source format")
         validate(INPUT_SCHEMA, call["arguments"])
+        if call["arguments"] != arguments_for(source_format):
+            raise ValueError("Structure arguments differ from the trusted rules version for this source")
     except ValueError as exc:
         reject("RESULT_INVALID", str(exc))
     status = receipt["outcome"]

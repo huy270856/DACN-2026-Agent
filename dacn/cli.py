@@ -17,7 +17,11 @@ from . import application as app
 
 
 def _print(result: Dict[str, Any]) -> None:
-    print(json.dumps(result, ensure_ascii=False, indent=2))
+    text = json.dumps(result, ensure_ascii=False, indent=2)
+    try:
+        print(text)
+    except UnicodeEncodeError:  # legacy Windows console code page (e.g. cp1252): keep output, escape non-ASCII
+        print(json.dumps(result, ensure_ascii=True, indent=2))
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -53,8 +57,9 @@ def build_parser() -> argparse.ArgumentParser:
     pv.add_argument("--think", action="store_true", help="Enable Qwen thinking mode")
     pv.add_argument("--no-agent", action="store_true",
                     help="Run detector + report only, skip the SLM assessment")
-    pv.add_argument("--agent-mode", choices=("v1", "multistep", "multistep-repair"), default="v1",
-                    help="Opt in to versioned imports-driven multi-step investigation")
+    pv.add_argument("--agent-mode", choices=("v1", "multistep", "multistep-repair", "v4.3"), default="v1",
+                    help="Opt in to versioned imports-driven multi-step investigation; "
+                         "v4.3 = imports query + PE structure facts + two-step final (TASK 09A)")
 
     return parser
 
@@ -101,7 +106,11 @@ def main(argv=None) -> int:
                 acfg = replace(acfg, max_iterations=args.max_iters)
             if args.think:
                 acfg = replace(acfg, think=True)
-            if args.agent_mode in {"multistep", "multistep-repair"} and not args.no_agent:
+            if args.agent_mode == "v4.3" and not args.no_agent:
+                from investigation_v4 import application as v43
+                result = v43.investigate(config, file=args.file, case_id=args.case_id,
+                                         agent_config_=v43.agent_config(acfg, args.max_iters))
+            elif args.agent_mode in {"multistep", "multistep-repair"} and not args.no_agent:
                 from investigation_v3.application import investigate
                 repaired = args.agent_mode == "multistep-repair"
                 acfg = replace(acfg, max_iterations=args.max_iters or (5 if repaired else 3), max_context_chars=24000)
