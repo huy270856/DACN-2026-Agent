@@ -43,3 +43,9 @@
   - Lịch sử commit `f1bb43f` VẪN chứa các record. Owner đã duyệt viết lại lịch sử local, nhưng lệnh tag/reset bị classifier auto mode của session dev chặn, nên Owner tự chạy (xem lệnh trong báo cáo cho Planner).
 - **[Medium]** `rules_arm.py` v1 nằm CÙNG commit với cohort (S2), nên thứ tự commit KHÔNG chứng minh RULES được freeze trước cohort. Theo ghi nhận của dev: rule được viết trước khi tính bất kỳ relation hay fact nào trên cohort (lúc đó chỉ kiểm số dòng), nhưng điều này không kiểm chứng được qua Git.
 - **[Low]** Comment trong `run_s5.ps1` đã sửa: chuỗi `DACN_OWNER_08_EVAL_GO` đã được Owner duyệt (2026-11-28, qua Planner).
+
+## 2026-11-28 — Lịch sử được viết lại, re-review PASS, pre-run freeze
+- Owner tự viết lại lịch sử local: HEAD `7736cd1` nằm trên `4518d88`, tree giống `b7d29f1`, không còn `cohort_v1/records` trong lịch sử branch. Tag backup local `backup/task08-pre-rewrite`, Owner sẽ xóa sau khi push.
+- Re-review phần High (`7736cd1`): PASS.
+- Chuỗi uỷ quyền live run S5 đã được Owner duyệt: `DACN_OWNER_08_EVAL_GO`.
+- Commit này là **pre-run freeze**. Sau freeze không sửa code, metric hay rule (PROTOCOL §6). Owner chạy `run_s5.ps1 -FreezeCommit <SHA>` ngoài session.
