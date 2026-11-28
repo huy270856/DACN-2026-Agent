@@ -200,3 +200,19 @@ def test_replay_v1_output_unchanged_vs_task08_frozen():
         assert now["facts"] == ev["facts"] and now["rules_version"] == ev["rules_version"] == R.RULES_VERSION
         n += 1
     assert n > 0
+
+
+def test_rules_v12_raw_pe(raw):
+    r = copy.deepcopy(raw)
+    r["section"]["sections"] = [dict(r["section"]["sections"][0], name=n) for n in (".sdata", "fothk", ".imrsiv")]
+    r["header"]["coff"]["timestamp"] = 2936530605
+    r["general"]["has_signature"] = 0
+    f12 = R.facts(r, R.RULES_VERSION_12, now_ts=1800000000)
+    unusual = [f["observed"]["section"] for f in f12 if f["rule_id"] == "SEC_NAME_UNUSUAL"]
+    assert unusual == ["fothk", ".imrsiv"]                        # PE-spec name accepted; undocumented stay unusual
+    ts = next(f for f in f12 if f["rule_id"] == "HDR_TIMESTAMP_UNUSUAL")
+    assert ts["observed"] == {"timestamp": 2936530605, "now_ts": 1800000000} and "reproducible-build" in ts["description"]
+    assert "HDR_TIMESTAMP_UNUSUAL" not in R.STRONG_V12
+    sig = next(f for f in f12 if f["rule_id"] == "GEN_NO_SIGNATURE")
+    assert "catalog" in sig["description"] and "not checked" in sig["description"]
+    assert ".sdata" in [f["observed"]["section"] for f in R.facts(r, R.RULES_VERSION) if f["rule_id"] == "SEC_NAME_UNUSUAL"]

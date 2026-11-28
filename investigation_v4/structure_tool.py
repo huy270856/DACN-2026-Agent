@@ -17,7 +17,7 @@ from .imports_table_tool import file_sha
 TOOL_ID = FACET = "static.pe_structure"
 VERSION = "0.1.0"
 ARGUMENTS = {"rules_version": structure_rules.RULES_VERSION}          # EMBER_FEATURE_RECORD replay (TASK 08)
-ARGUMENTS_RAW = {"rules_version": structure_rules.RULES_VERSION_11}  # RAW_PE (TASK 09A)
+ARGUMENTS_RAW = {"rules_version": structure_rules.RULES_VERSION_12}  # RAW_PE (TASK 09A; v1.1 history only)
 
 
 def arguments_for(source_format):

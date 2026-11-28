@@ -11,7 +11,8 @@ from typing import Any, Dict, List
 
 RULES_VERSION = "pe-structure-rules-v1"        # TASK 08 replay (frozen results use this)
 RULES_VERSION_11 = "pe-structure-rules-v1.1"   # TASK 09A: RAW_PE; timestamp rule fixed (see HDR_TIMESTAMP_UNUSUAL)
-VERSIONS = (RULES_VERSION, RULES_VERSION_11)
+RULES_VERSION_12 = "pe-structure-rules-v1.2"   # TASK 09A (Owner): RAW_PE; sourced section names, weak timestamp
+VERSIONS = (RULES_VERSION, RULES_VERSION_11, RULES_VERSION_12)
 HIGH_ENTROPY = 7.2
 VSIZE_RATIO = 10.0
 FEW_FUNCTIONS = 10
@@ -45,10 +46,35 @@ RULE_IDS = tuple(DESCRIPTIONS)
 DESCRIPTIONS_11 = dict(DESCRIPTIONS, HDR_TIMESTAMP_UNUSUAL="COFF timestamp is 0 or later than the analysis time")
 
 
+# v1.2 (TASK 09A, Owner decision 2026-11-28; RAW_PE only):
+# * SEC_NAME_UNUSUAL: adds ONLY names listed in Microsoft "PE Format" documentation, section "Special Sections"
+#   (https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#special-sections): .bss .cormeta .data
+#   .debug$F .debug$P .debug$S .debug$T .drective .edata .idata .idlsym .pdata .rdata .reloc .rsrc .sbss .sdata
+#   .srdata .sxdata .text .tls .tls$ .vsdata .xdata. Names merely seen in smoke files are NOT added. Known
+#   limitation: Windows sections such as `fothk` and `.imrsiv` have no citable public documentation here, so
+#   they still count as unusual.
+# * HDR_TIMESTAMP_UNUSUAL: kept as a fact but WEAK: Windows reproducible builds store a hash in this field;
+#   observed records now_ts so the decision is reproducible. Not part of STRONG_V12.
+# * GEN_NO_SIGNATURE: wording only; catalog signing is not checked (and never assumed).
+PE_SPEC_SECTIONS = frozenset({".bss", ".cormeta", ".data", ".debug$f", ".debug$p", ".debug$s", ".debug$t",
+                              ".drective", ".edata", ".idata", ".idlsym", ".pdata", ".rdata", ".reloc", ".rsrc",
+                              ".sbss", ".sdata", ".srdata", ".sxdata", ".text", ".tls", ".tls$", ".vsdata", ".xdata"})
+STANDARD_SECTIONS_12 = STANDARD_SECTIONS | PE_SPEC_SECTIONS
+DESCRIPTIONS_12 = dict(
+    DESCRIPTIONS,
+    SEC_NAME_UNUSUAL="section name is empty or not in the v1 list / Microsoft PE Format special sections",
+    HDR_TIMESTAMP_UNUSUAL=("COFF timestamp is 0 or later than the analysis time (weak indicator: may be a "
+                           "reproducible-build hash, not a date)"),
+    GEN_NO_SIGNATURE=("no embedded Authenticode signature; system files may be catalog-signed "
+                      "(catalog signing not checked in v1.2)"))
+STRONG_V12 = frozenset({"SEC_WX", "SEC_HIGH_ENTROPY", "SEC_VSIZE_RATIO", "ENTRY_NOT_CODE", "IMP_NONE", "IMP_FEW",
+                        "IMP_DYNAMIC_RESOLVE", "STR_EMBEDDED_MZ"})   # informational; no product decision uses it yet
+
+
 def descriptions(version: str = RULES_VERSION):
     if version not in VERSIONS:
         raise ValueError("unknown rules version")
-    return DESCRIPTIONS_11 if version == RULES_VERSION_11 else DESCRIPTIONS
+    return {RULES_VERSION_11: DESCRIPTIONS_11, RULES_VERSION_12: DESCRIPTIONS_12}.get(version, DESCRIPTIONS)
 
 
 def _functions(imports: Dict[str, List[str]]) -> List[str]:
@@ -70,7 +96,7 @@ def profile(raw: Dict[str, Any]) -> Dict[str, Any]:
 def facts(raw: Dict[str, Any], version: str = RULES_VERSION, now_ts: int = None) -> List[Dict[str, Any]]:
     out: List[Dict[str, Any]] = []
     desc = descriptions(version)
-    if version == RULES_VERSION_11 and now_ts is None:
+    if version in (RULES_VERSION_11, RULES_VERSION_12) and now_ts is None:
         import time
         now_ts = int(time.time())
 
@@ -87,7 +113,8 @@ def facts(raw: Dict[str, Any], version: str = RULES_VERSION, now_ts: int = None)
             add("SEC_HIGH_ENTROPY", {"section": s.get("name") or "", "entropy": round(float(s["entropy"]), 3)})
     for s in secs:
         name = s.get("name") or ""
-        if not name.strip() or name.strip().lower() not in STANDARD_SECTIONS:
+        std = STANDARD_SECTIONS_12 if version == RULES_VERSION_12 else STANDARD_SECTIONS
+        if not name.strip() or name.strip().lower() not in std:
             add("SEC_NAME_UNUSUAL", {"section": name})
     for s in secs:
         size, vsize = int(s.get("size", 0)), int(s.get("vsize", 0))
@@ -115,8 +142,8 @@ def facts(raw: Dict[str, Any], version: str = RULES_VERSION, now_ts: int = None)
     if "RELOCS_STRIPPED" in (coff.get("characteristics") or []):
         add("HDR_RELOCS_STRIPPED", {"characteristic": "RELOCS_STRIPPED"})
     ts = int(coff.get("timestamp") or 0)
-    if (ts == 0 or ts > now_ts) if version == RULES_VERSION_11 else (ts == 0 or ts < TS_MIN or ts > TS_MAX):
-        add("HDR_TIMESTAMP_UNUSUAL", {"timestamp": ts})
+    if (ts == 0 or ts > now_ts) if version in (RULES_VERSION_11, RULES_VERSION_12) else (ts == 0 or ts < TS_MIN or ts > TS_MAX):
+        add("HDR_TIMESTAMP_UNUSUAL", {"timestamp": ts, "now_ts": now_ts} if version == RULES_VERSION_12 else {"timestamp": ts})
     st = raw["strings"]
     for rule, key in (("STR_URLS", "urls"), ("STR_REGISTRY", "registry"), ("STR_PATHS", "paths")):
         if int(st.get(key, 0)) > 0:
