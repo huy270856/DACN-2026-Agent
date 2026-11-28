@@ -37,3 +37,25 @@ python -m dacn --home .\dacn_data\task09a_smoke_1 investigate --file "<PE>" --ag
 ## Completion
 - **Engineering: PASS.** CLI mode v4.3, header verdict, rules v1.1; unit tests, MOCK_LLM và full regression 919 passed / 0 failed / 4 skipped.
 - **Research:** NOT_APPLICABLE. Đây là smoke cho demo, không phải eval.
+
+---
+
+# Validation rules v1.2 — danh sách đăng ký TRƯỚC khi chạy (2026-11-28)
+
+> **DEV smoke, không phải eval.** Code: commit `a089a5f` (rules `pe-structure-rules-v1.2`). Mỗi file chạy đúng 1 lần qua
+> `python -m dacn --home .\dacn_data\task09a_validation_1 investigate --file <PE> --agent-mode v4.3`. Chỉ đọc tĩnh.
+> Sau khi thấy kết quả thì KHÔNG chỉnh gì thêm.
+
+**Tập validation (10 PE lành tính, chưa dùng ở smoke trước):**
+1. `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`
+2. `C:\Windows\System32\svchost.exe`
+3. `C:\Windows\System32\conhost.exe`
+4. `C:\Windows\System32\mmc.exe`
+5. `C:\Windows\System32\msiexec.exe`
+6. `C:\Windows\System32\certutil.exe`
+7. `C:\Windows\System32\robocopy.exe`
+8. `C:\Windows\regedit.exe`
+9. `C:\Users\Admin\AppData\Local\Programs\Python\Python312\python.exe` (không phải Microsoft; repo không có `.venv` nên dùng Python 3.12 đã cài)
+10. `C:\Program Files\Git\mingw64\bin\git.exe` (không phải Microsoft)
+
+**Tập đã thấy (5 file của smoke trước), chạy lại sau và báo riêng:** cmd.exe, notepad.exe, calc.exe, explorer.exe, taskmgr.exe.
