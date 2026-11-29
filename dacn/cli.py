@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from pathlib import Path
 import sys
 from dataclasses import replace
 from typing import Any, Dict
@@ -61,6 +62,33 @@ def build_parser() -> argparse.ArgumentParser:
                     help="Opt in to versioned imports-driven multi-step investigation; "
                          "v4.3 = imports query + PE structure facts + two-step final (TASK 09A); "
                          "v5 = evidence-first: 09B tools + per-group k-vote judgments + action-policy-v1 (TASK 09C)")
+
+    # TASK 09D MVP (scan -> Agent v5.2 -> D8 approval -> prevention MOCK/dry-run). Never executes targets.
+    sc = sub.add_parser("scan", help="Scan PE file(s) with Node B + Agent v5.2; --dir ranks results (read-only)")
+    sct = sc.add_mutually_exclusive_group(required=True)
+    sct.add_argument("--file", help="PE file to scan (never executed)")
+    sct.add_argument("--dir", help="Folder: scan every .exe/.dll (non-recursive) and print a ranked summary")
+    sc.add_argument("--lab-root", default=None, help="Lab root for prevention requests (default <home>/mvp-lab)")
+    sc.add_argument("--max-files", type=int, default=50)
+    w = sub.add_parser("watch", help="Watch a folder; new PE files go to Node B + Agent v5.2")
+    w.add_argument("--dir", required=True)
+    w.add_argument("--lab-root", default=None)
+    w.add_argument("--duration", type=float, default=120.0, help="Seconds to watch (bounded)")
+    pr = sub.add_parser("prevention", help="Execution-block requests: list / request / approve / rollback")
+    prs = pr.add_subparsers(dest="pcmd", required=True)
+    prs.add_parser("list")
+    rq = prs.add_parser("request", help="USER-initiated block request for a scanned case (D8 approval still required)")
+    rq.add_argument("--case", required=True)
+    rq.add_argument("--lab-root", default=None)
+    rq.add_argument("--reason", default=None)
+    ap = prs.add_parser("approve", help="Approve as the authenticated local OS account (D8); one-time; needs --confirm")
+    ap.add_argument("--request", required=True)
+    ap.add_argument("--confirm", required=True, help="First 8 hex chars of the action digest shown by list/request")
+    ap.add_argument("--mode", choices=("mock", "dry-run", "live"), default="mock",
+                    help="mock = simulated persistent rule (no Windows change); dry-run = plan only; live = DISABLED")
+    rb = prs.add_parser("rollback")
+    rb.add_argument("--request", required=True)
+    rb.add_argument("--confirm", required=True)
 
     return parser
 
@@ -130,11 +158,65 @@ def main(argv=None) -> int:
                 return 3
             return 0 if result.get("overall_status") == "COMPLETED" else 4
 
+        if args.command in ("scan", "watch", "prevention"):
+            return _mvp(args, config)
+
     except app.ApplicationError as exc:
         print(f"dacn error: {exc}", file=sys.stderr)
         return 5
     parser.error("no command")  # unreachable (required=True)
     return 1
+
+
+def _mvp(args, config) -> int:
+    from dacn import mvp
+    try:
+        if args.command == "scan":
+            if args.file:
+                _print(mvp.scan_file(config, args.file, lab_root=args.lab_root))
+                return 0
+            res = mvp.scan_dir(config, args.dir, lab_root=args.lab_root, max_files=args.max_files)
+            print(f"Ranked triage of {res['n_files']} file(s) in {res['folder']} (trusted action, then model risk):")
+            print(f"{'#':>2}  {'effective':<26} {'risk':<6} {'detector':<9} {'agent proposed':<26} file")
+            for i, r in enumerate(res["ranked"], 1):
+                print(f"{i:>2}  {str(r.get('effective_action')):<26} {str(r.get('risk_assessment')):<6} "
+                      f"{str(r.get('detector_verdict')):<9} {str(r.get('agent_proposed_action')):<26} {Path(r['path']).name}")
+            _print({"ranked": res["ranked"]})
+            return 0
+        if args.command == "watch":
+            import time as _t
+            from monitoring.pipeline import MonitoringPipeline
+            from monitoring.schemas import MonitorConfig
+            sink = mvp.InvestigateSink(config, lab_root=args.lab_root,
+                                       on_result=lambda r: _print({k: r.get(k) for k in (
+                                           "path", "case_id", "detector_verdict", "agent_proposed_action",
+                                           "effective_action", "prevention_request", "latency_s", "watch_latency_ms")}))
+            pipe = MonitoringPipeline(MonitorConfig(watch_dirs=[str(Path(args.dir).resolve())],
+                                                    enable_process_monitor=False), sink=sink)
+            pipe.start()
+            print(f"watching {args.dir} for {args.duration:.0f} s (Ctrl+C to stop)", flush=True)
+            try:
+                end = _t.monotonic() + args.duration
+                while _t.monotonic() < end:
+                    _t.sleep(0.2)
+            except KeyboardInterrupt:
+                pass
+            finally:
+                pipe.stop()
+            _print({"scanned": len(sink.results)})
+            return 0
+        if args.pcmd == "list":
+            _print({"requests": mvp.list_requests(config)})
+        elif args.pcmd == "request":
+            _print(mvp.request_block(config, args.case, requester="USER", lab_root=args.lab_root, reason=args.reason))
+        elif args.pcmd == "approve":
+            _print(mvp.approve(config, args.request, confirm=args.confirm, mode=args.mode))
+        else:
+            _print(mvp.rollback(config, args.request, confirm=args.confirm))
+        return 0
+    except mvp.MvpError as exc:
+        print(f"dacn prevention error: {exc}", file=sys.stderr)
+        return 6
 
 
 if __name__ == "__main__":

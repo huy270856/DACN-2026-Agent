@@ -1,0 +1,267 @@
+"""TASK 09D MVP flow (trusted): scan / watch -> Node B intake -> Agent v5.2 -> action-policy-v2.1 ->
+D8 approval (ApprovalService, authenticated OS subject) -> response.prevention (MOCK / dry-run) + journal + rollback.
+
+Security invariants kept here:
+* The model never supplies a path, an approval, an approver or an action. Requests are created by trusted code only:
+  requester=AGENT when the TRUSTED policy output is BLOCK_EXECUTION_PROPOSED, requester=USER from the CLI.
+* Approval = D8 `record_decision` with an AnalystAuthenticator (LocalOsAuthenticator in the CLI). Any approval /
+  approver / human_approved field found in a stored request, case or report is ignored. `--confirm` must equal the
+  first 8 hex characters of the action digest; one-time use; D8 expiry.
+* Prevention only on a target INSIDE the configured lab root, bound to case_id + revision + SHA-256 (re-hashed by
+  response.prevention). Modes: "mock" (persistent simulated rule, no Windows change) and "dry-run" (plan only).
+  LIVE NTFS is NOT available in this build (owner policy pending); requesting it fails closed.
+* The target is never executed.
+"""
+from __future__ import annotations
+
+import json
+import os
+import time
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional
+
+import case_manager as cm
+from d0.validate import digest
+from orchestrator.trust import ApprovalService, InMemoryKeyProvider, LocalOsAuthenticator, TrustError
+
+MODES = ("mock", "dry-run")
+ACTION_RANK = {"BLOCK_EXECUTION_PROPOSED": 0, "MANUAL_REVIEW": 1, "MONITOR": 2, "ALLOW": 3}
+RISK_RANK = {"HIGH": 0, "MEDIUM": 1, "LOW": 2}
+APPROVAL_TTL_S = 600
+SAME_SUBJECT_LIMITATION = "single-user host: requester and approver are the same OS account (no separation of duties)"
+
+
+class MvpError(ValueError):
+    pass
+
+
+def _now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _dir(config, *parts) -> Path:
+    d = Path(config.home).joinpath("mvp", *parts)
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _write_new(path: Path, obj) -> None:
+    with open(path, "x", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False, indent=2, default=str)
+
+
+def _journal(config, entry: Dict[str, Any]) -> None:
+    with open(_dir(config) / "journal.jsonl", "a", encoding="utf-8") as f:
+        f.write(json.dumps(dict(entry, at=_now()), ensure_ascii=False, default=str) + "\n")
+
+
+# ----------------------------------------------------------------------------------------------- scan
+def scan_file(config, path: str, *, investigate: Optional[Callable] = None, lab_root: Optional[str] = None,
+              source: str = "CLI") -> Dict[str, Any]:
+    """Node B intake + Agent v5.2 on one PE; persists a scan record; AGENT request only from TRUSTED policy output."""
+    from investigation_v4 import application_v5 as v5
+    t0 = time.monotonic()
+    res = (investigate or v5.investigate)(config, file=str(path))
+    rec = {"scan_id": "SCAN-" + uuid.uuid4().hex[:16], "source": source, "path": str(path), "scanned_at": _now(),
+           "case_id": res.get("case_id"), "overall_status": res.get("overall_status"),
+           "detector_verdict": res.get("detector_verdict"), "agent_proposed_action": res.get("agent_proposed_action"),
+           "effective_action": res.get("recommendation_action"), "risk_assessment": res.get("risk_assessment"),
+           "group_labels": res.get("group_labels"), "report_paths": res.get("report_paths"),
+           "latency_s": round(time.monotonic() - t0, 2)}
+    _write_new(_dir(config, "scans") / f"{rec['scan_id']}.json", rec)
+    if rec["effective_action"] == "BLOCK_EXECUTION_PROPOSED" and rec["case_id"]:
+        try:
+            rec["prevention_request"] = request_block(config, rec["case_id"], requester="AGENT", lab_root=lab_root)["request_id"]
+        except MvpError as exc:
+            rec["prevention_request"] = f"NOT_CREATED: {exc}"
+    return rec
+
+
+def rank(records: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Deterministic triage order: trusted effective action, then model risk, then path. Not a probability."""
+    return sorted(records, key=lambda r: (ACTION_RANK.get(r.get("effective_action"), 9),
+                                          RISK_RANK.get(r.get("risk_assessment"), 9), str(r.get("path"))))
+
+
+def scan_dir(config, folder: str, *, investigate=None, lab_root=None, max_files: int = 50) -> Dict[str, Any]:
+    files = sorted(p for p in Path(folder).iterdir() if p.is_file() and p.suffix.lower() in (".exe", ".dll"))[:max_files]
+    out = []
+    for p in files:
+        try:
+            out.append(scan_file(config, str(p), investigate=investigate, lab_root=lab_root, source="SCAN_DIR"))
+        except Exception as exc:   # recorded, never hidden
+            out.append({"path": str(p), "overall_status": "SCAN_ERROR", "error": f"{type(exc).__name__}: {exc}"})
+    return {"folder": str(folder), "n_files": len(files), "ranked": rank(out)}
+
+
+class InvestigateSink:
+    """monitoring NodeBSink adapter: a ScanCandidate path goes to the REAL Node B intake + Agent v5.2."""
+
+    def __init__(self, config, *, investigate=None, lab_root=None, on_result=None):
+        self.config, self.investigate, self.lab_root, self.on_result = config, investigate, lab_root, on_result
+        self.results: List[Dict[str, Any]] = []
+
+    def submit_candidate(self, candidate) -> None:
+        path = (candidate.target_ref or {}).get("observed", {}).get("path")
+        if candidate.target_kind != "FILE" or not path:
+            return
+        r = scan_file(self.config, path, investigate=self.investigate, lab_root=self.lab_root, source="WATCH")
+        r["candidate_id"], r["watch_latency_ms"] = candidate.candidate_id, candidate.latency_ms
+        self.results.append(r)
+        if self.on_result:
+            self.on_result(r)
+
+
+# ----------------------------------------------------------------------------------------------- prevention
+def _lab(config, lab_root) -> Path:
+    root = Path(lab_root) if lab_root else Path(config.home) / "mvp-lab"
+    root.mkdir(parents=True, exist_ok=True)
+    return root.resolve()
+
+
+def _engine(config, lab_root, mode, authorize):
+    from response.prevention.journal import PersistentMockPrevention
+    from response.prevention.prototype import Prevention
+    if mode == "live":
+        raise MvpError("LIVE_NTFS_DISABLED: owner policy (CLAUDE.md §4) not in place; mock / dry-run only")
+    if mode not in MODES:
+        raise MvpError("MODE_UNSUPPORTED")
+    lab = _lab(config, lab_root)
+    return PersistentMockPrevention(lab, authorize=authorize) if mode == "mock" else \
+        Prevention(lab, mode="dry-run", authorize=authorize)
+
+
+def _req_path(config, request_id) -> Path:
+    if not request_id.startswith("APR-") or any(c in request_id for c in "/\\:."):
+        raise MvpError("BAD_REQUEST_ID")
+    return _dir(config, "requests") / f"{request_id}.json"
+
+
+def _load(config, request_id) -> Dict[str, Any]:
+    p = _req_path(config, request_id)
+    if not p.exists():
+        raise MvpError("UNKNOWN_REQUEST")
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def _save(config, rec) -> None:
+    _req_path(config, rec["request"]["request_id"]).write_text(json.dumps(rec, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _block_request(rec):
+    from response.prevention.prototype import BlockRequest
+    b = rec["block"]
+    return BlockRequest(request_id=rec["request"]["request_id"], case_id=b["case_id"], case_revision=b["case_revision"],
+                        target_ref=b["lab_relative_path"], target_sha256=b["target_sha256"])
+
+
+def request_block(config, case_id: str, *, requester: str, lab_root=None, reason: Optional[str] = None,
+                  requester_subject: Optional[str] = None) -> Dict[str, Any]:
+    """Create a PENDING D8 approval request for blocking execution of the case target (trusted code only)."""
+    if requester not in ("AGENT", "USER"):
+        raise MvpError("REQUESTER_UNSUPPORTED")
+    state = cm.validate_case(cm.read_json(cm.case_path(config.cases_dir, case_id)))
+    tr = state["target_ref"]
+    if tr.get("kind") != "FILE" or not (tr.get("verified_digest") or {}).get("value"):
+        raise MvpError("CASE_TARGET_NOT_A_VERIFIED_FILE")
+    path = Path(tr["observed"]["path"]).resolve()
+    lab = _lab(config, lab_root)
+    if not path.is_relative_to(lab):
+        raise MvpError("TARGET_OUTSIDE_LAB: prevention is limited to the configured lab root")
+    svc = ApprovalService(ttl_seconds=APPROVAL_TTL_S)
+    action_id = "ACT-block-" + uuid.uuid4().hex[:12]
+    req = svc.create_request(state, action_id=action_id, action_type="BLOCK_FILE_EXECUTION", target_ref=tr,
+                             effect_summary=f"Deny execution of {path.name} (sha256 {tr['verified_digest']['value'][:16]}…) "
+                                            "inside the lab root; reversible; nothing is executed or deleted",
+                             risk="MEDIUM", reason=reason or f"requested by {requester}")
+    rec = {"request": req, "action_digest": digest(svc.canonical_action(req)), "requester": requester,
+           "requester_subject": "agent:investigation-v5.2" if requester == "AGENT" else
+           (requester_subject or LocalOsAuthenticator().authenticate()[0]),
+           "block": {"case_id": state["case_id"], "case_revision": int(state["revision"]),
+                     "target_sha256": tr["verified_digest"]["value"], "lab_root": str(lab),
+                     "lab_relative_path": path.relative_to(lab).as_posix()},
+           "state": "PENDING", "event": None, "results": []}
+    _write_new(_req_path(config, req["request_id"]), rec)
+    _journal(config, {"op": "request", "request_id": req["request_id"], "requester": requester,
+                      "case_id": case_id, "action_digest": rec["action_digest"]})
+    return {"request_id": req["request_id"], "confirm_code": rec["action_digest"][:8], "expires_at": req["expires_at"],
+            "requester": requester, "lab_relative_path": rec["block"]["lab_relative_path"]}
+
+
+def list_requests(config) -> List[Dict[str, Any]]:
+    out = []
+    for p in sorted(_dir(config, "requests").glob("APR-*.json")):
+        r = json.loads(p.read_text(encoding="utf-8"))
+        out.append({"request_id": r["request"]["request_id"], "state": r["state"], "requester": r["requester"],
+                    "case_id": r["block"]["case_id"], "target": r["block"]["lab_relative_path"],
+                    "confirm_code": r["action_digest"][:8], "expires_at": r["request"]["expires_at"]})
+    return out
+
+
+def approve(config, request_id: str, *, confirm: str, authenticator=None, mode: str = "mock", lab_root=None) -> Dict[str, Any]:
+    """D8 approval by the AUTHENTICATED subject, then plan + apply + verify (mock) or plan only (dry-run)."""
+    rec = _load(config, request_id)
+    svc = ApprovalService(ttl_seconds=APPROVAL_TTL_S)
+    req = rec["request"]
+    if rec["state"] != "PENDING":
+        raise MvpError(f"REQUEST_NOT_PENDING ({rec['state']}): approvals are single-use")
+    if digest(svc.canonical_action(req)) != rec["action_digest"]:
+        raise MvpError("ACTION_DIGEST_MISMATCH: stored request was altered")
+    if not isinstance(confirm, str) or confirm.lower() != rec["action_digest"][:8]:
+        raise MvpError("CONFIRM_CODE_MISMATCH")
+    if lab_root is not None and str(_lab(config, lab_root)) != rec["block"]["lab_root"]:
+        raise MvpError("LAB_ROOT_MISMATCH")
+    event = svc.record_decision(req, "APPROVED", authenticator or LocalOsAuthenticator())
+    state = cm.validate_case(cm.read_json(cm.case_path(config.cases_dir, req["case_id"])))
+    try:   # D8 verification: decision, request/action/case binding, digest, expiry, current revision
+        auth = svc.authorize_response(state, {"action": "BLOCK_FILE_EXECUTION", "request_id": request_id}, req, event,
+                                      InMemoryKeyProvider())
+    except TrustError as exc:
+        rec["state"] = "REJECTED_BY_D8"
+        _save(config, rec)
+        _journal(config, {"op": "approve", "request_id": request_id, "outcome": "REJECTED_BY_D8", "reason": str(exc)})
+        raise MvpError(f"D8_REJECTED: {exc}") from exc
+    same = event["authenticated_subject"] == rec["requester_subject"]
+    rec.update(state="APPROVED_USED", event=dict(event, same_subject_approval=same), approver=auth["payload"]["approver"])
+    approved = {request_id}
+    block = _block_request(rec)
+    eng = _engine(config, rec["block"]["lab_root"], mode,
+                  lambda r, op: r.request_id in approved and op in ("apply_block", "verify_block"))
+    results = [eng.plan_block(block)]
+    if mode == "mock" and results[-1]["status"] == "PLANNED":
+        results += [eng.apply_block(block), eng.verify_block(block)]
+    rec["results"] += results
+    rec["mode"] = mode
+    _save(config, rec)
+    _journal(config, {"op": "approve+execute", "request_id": request_id, "mode": mode, "requester": rec["requester"],
+                      "approver": rec["approver"], "same_subject_approval": same,
+                      "limitation": SAME_SUBJECT_LIMITATION if same else None,
+                      "statuses": [r["status"] for r in results], "reasons": [r["reason_code"] for r in results]})
+    return {"request_id": request_id, "approver": rec["approver"], "same_subject_approval": same, "mode": mode,
+            "results": results}
+
+
+def rollback(config, request_id: str, *, confirm: str, authenticator=None, mode: Optional[str] = None) -> Dict[str, Any]:
+    """Rollback of an applied MOCK block; requires the same confirm code + an authenticated subject."""
+    rec = _load(config, request_id)
+    if rec["state"] != "APPROVED_USED":
+        raise MvpError(f"NOTHING_TO_ROLL_BACK ({rec['state']})")
+    if not isinstance(confirm, str) or confirm.lower() != rec["action_digest"][:8]:
+        raise MvpError("CONFIRM_CODE_MISMATCH")
+    subject, method = (authenticator or LocalOsAuthenticator()).authenticate()
+    mode = mode or rec.get("mode", "mock")
+    if mode == "dry-run":
+        result = {"status": "NOTHING_APPLIED", "reason_code": "DRY_RUN_HAD_NO_EFFECT"}
+    else:
+        block = _block_request(rec)
+        eng = _engine(config, rec["block"]["lab_root"], mode, lambda r, op: r.request_id == request_id and op == "rollback_block")
+        result = eng.rollback_block(block)
+    rec["results"].append(result)
+    if result["status"] in ("MOCK_ROLLED_BACK", "NOTHING_APPLIED"):
+        rec["state"] = "ROLLED_BACK"
+    _save(config, rec)
+    _journal(config, {"op": "rollback", "request_id": request_id, "by": subject, "auth": method,
+                      "status": result["status"], "reason": result["reason_code"]})
+    return {"request_id": request_id, "by": subject, "result": result}
