@@ -33,6 +33,6 @@
 1. **Agent hầu như không dùng T1:** QUERY_STRINGS chỉ có ở 2/11 run. J của nhóm STRINGS trong v5.2 vì vậy chủ yếu dựa vào tóm tắt T0.
 2. **svchost giả lấy lại tín hiệu vị trí** (LOCATION SUSPICIOUS 3/3). Dù vậy, Agent chỉ đề xuất MONITOR, không đề xuất chặn.
    - Với 1 seed và n=1, không thể nói chắc thay đổi này là do v5.2 hay do dao động khi lấy mẫu ở temperature 0.7.
-   - Kể cả nếu Agent đề xuất BLOCK, policy v2.1 vẫn sẽ hạ xuống MANUAL_REVIEW: tuy có 2 nhóm SUSPICIOUS, nhưng SIGNATURE_PUBLISHER là BENIGN_EXPLANATION và chữ ký VALID (catalog Microsoft của notepad). Luật này chỉ bỏ qua khi LOCATION là SUSPICIOUS, nên ở đây thực ra BLOCK vẫn được phép.
+   - Nếu Agent đề xuất BLOCK, policy v2.1 sẽ GIỮ BLOCK: có 2 nhóm SUSPICIOUS có grounding (IMPORTS, LOCATION), và luật chữ ký VALID không áp dụng vì LOCATION là SUSPICIOUS. Nghĩa là ở đây model là bên quyết định không đề xuất chặn, không phải policy.
 3. **Ý nghĩa cho demo E2E (B4):** với file lành tính có chữ ký, kịch bản "đề xuất BLOCK" không tự xảy ra. Demo cần ghi đúng điều này và không được ép model.
 4. Mọi latency đều dưới 150 s. Thời gian chủ yếu nằm ở các lượt SLM; T0 chỉ khoảng 4–6 s cho 6 tool.
