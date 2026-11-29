@@ -21,4 +21,6 @@
 | 11 | svchost.exe giả (09B: copy notepad, MOTW ZoneId=3, runtime gitignored) | — | SHA của notepad hiện tại |
 
 ## Kết quả
-(điền sau khi chạy)
+**Trạng thái: PAUSED / NOT_RUN.** Validation đã bắt đầu theo đúng danh sách trên. Sau đó Owner đổi ưu tiên sang TASK 07D, nên tôi dừng giữa chừng (TaskStop và kill tiến trình đang chạy file #6). Lúc dừng đã có 5/11 run xong. Các run này **không được đọc, không được phân tích và không được dùng**; chúng nằm trong `runtime/home_rev2` (gitignored).
+
+Khi làm tiếp: chạy lại **toàn bộ 11 file** vào một thư mục home mới, không dùng lại 5 run dở. Danh sách file và config đăng ký ở trên giữ nguyên.

@@ -107,3 +107,5 @@ Quy trình giữ như cũ:
 ## Push đang chờ (tách khỏi plan)
 - TASK 08 (d61ba32) và 09A-fix (247334e): Owner quyết thời điểm push, không merge.
 - Sau khi push 08, xóa tag `backup/task08-pre-rewrite`.
+
+Ghi chú đổi nhãn (Planner, 2026-11-29): phần tool bằng chứng là TASK 09A.1 (các commit cũ mang nhãn [TASK 09B]); phần Agent v5 là TASK 09A.2 (các commit cũ mang nhãn [TASK 09C]). Commit cũ giữ nguyên. Lý do: trên origin đã có feat/task09b-execution-prevention và feat/task09c-file-process-monitoring.
