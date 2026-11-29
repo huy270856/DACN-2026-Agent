@@ -24,3 +24,37 @@
 **Trạng thái: PAUSED / NOT_RUN.** Validation đã bắt đầu theo đúng danh sách trên. Sau đó Owner đổi ưu tiên sang TASK 07D, nên tôi dừng giữa chừng (TaskStop và kill tiến trình đang chạy file #6). Lúc dừng đã có 5/11 run xong. Các run này **không được đọc, không được phân tích và không được dùng**; chúng nằm trong `runtime/home_rev2` (gitignored).
 
 Khi làm tiếp: chạy lại **toàn bộ 11 file** vào một thư mục home mới, không dùng lại 5 run dở. Danh sách file và config đăng ký ở trên giữ nguyên.
+
+## Kết quả lần chạy lại đầy đủ (2026-11-29, `runtime/home_rev2b`, log `runtime/run_rev2b.log`)
+Theo đúng danh sách và config đã đăng ký, mỗi file chạy 1 lần, 11/11 run có kết quả. 5 run dở trước đó bị bỏ, log giữ ở `runtime/run_rev2_aborted_partial.log`.
+
+| File | Status | Detector | J per group (label agree/3; D = disagreement) | Agent → policy v2 | BLOCKING / ADVISORY flags | latency total/J s |
+|---|---|---|---|---|---|---|
+| 7z.exe | FINISHED | benign | STRUCT BENIGN_EX 2/3 D; IMPORT COMMON_IN 3/3; STRING COMMON_IN 3/3; SIGNAT COMMON_IN 2/3 D; LOCATI BENIGN_EX 2/3 D | MONITOR -> MONITOR | B=[] A=[] | 42.0/10.0 |
+| cpuz.exe | FINISHED | benign | STRUCT BENIGN_EX 2/3 D; IMPORT COMMON_IN 3/3; STRING COMMON_IN 3/3; SIGNAT COMMON_IN 2/3 D; LOCATI COMMON_IN 2/3 D | MONITOR -> MONITOR | B=[] A=[] | 48.7/9.8 |
+| git.exe | FINISHED_FLAGGED | benign | STRUCT SUSPICIOU 2/3 D; IMPORT COMMON_IN 3/3; STRING COMMON_IN 3/3; SIGNAT BENIGN_EX 2/3 D; LOCATI BENIGN_EX 2/3 D | MANUAL_REVIEW -> MANUAL_REVIEW | B=['absence_claims_rejected'] A=[] | 49.6/10.0 |
+| localsend_app.exe | FINISHED | benign | STRUCT NO_CONSEN 1/3 D; IMPORT COMMON_IN 3/3; STRING COMMON_IN 3/3; SIGNAT COMMON_IN 2/3 D; LOCATI COMMON_IN 2/3 D | MONITOR -> MONITOR | B=[] A=[] | 62.5/9.8 |
+| VBoxManage.exe | FINISHED_FLAGGED | benign | STRUCT NO_CONSEN 1/3 D; IMPORT COMMON_IN 2/3 D; STRING COMMON_IN 3/3; SIGNAT COMMON_IN 3/3; LOCATI BENIGN_EX 2/3 D | MANUAL_REVIEW -> MANUAL_REVIEW | B=['absence_claims_rejected'] A=[] | 50.7/10.1 |
+| nvcontainer.exe | FINISHED | benign | STRUCT COMMON_IN 3/3; IMPORT COMMON_IN 3/3; STRING COMMON_IN 3/3; SIGNAT COMMON_IN 2/3 D; LOCATI IRRELEVAN 2/3 D | ALLOW -> ALLOW | B=[] A=[] | 62.8/11.4 |
+| dotnet.exe | FINISHED | benign | STRUCT COMMON_IN 3/3; IMPORT COMMON_IN 3/3; STRING COMMON_IN 3/3; SIGNAT COMMON_IN 2/3 D; LOCATI BENIGN_EX 2/3 D | MONITOR -> MONITOR | B=[] A=[] | 52.3/8.2 |
+| tar.exe | FINISHED_FLAGGED | benign | STRUCT COMMON_IN 3/3; IMPORT COMMON_IN 2/3 D; STRING COMMON_IN 3/3; SIGNAT NO_CONSEN 1/3 D; LOCATI COMMON_IN 2/3 D | ALLOW -> MANUAL_REVIEW | B=['absence_claims_rejected'] A=[] | 69.5/9.3 |
+| fc.exe | FINISHED_FLAGGED | benign | STRUCT COMMON_IN 3/3; IMPORT COMMON_IN 2/3 D; STRING COMMON_IN 3/3; SIGNAT COMMON_IN 2/3 D; LOCATI IRRELEVAN 2/3 D | MONITOR -> MONITOR | B=[] A=['free_text_absence_rejected'] | 63.4/9.3 |
+| find.exe | FINISHED_FLAGGED | benign | STRUCT COMMON_IN 3/3; IMPORT COMMON_IN 2/3 D; STRING COMMON_IN 3/3; SIGNAT COMMON_IN 2/3 D; LOCATI IRRELEVAN 2/3 D | MONITOR -> MONITOR | B=[] A=['free_text_absence_rejected'] | 72.8/9.1 |
+| svchost.exe | FINISHED_FLAGGED | benign | STRUCT COMMON_IN 3/3; IMPORT COMMON_IN 2/3 D; STRING COMMON_IN 3/3; SIGNAT BENIGN_EX 2/3 D; LOCATI IRRELEVAN 2/3 D | MONITOR -> MONITOR | B=[] A=['free_text_absence_rejected'] | 80.0/10.0 |
+
+### Quan sát (DEV, n=11, chỉ có file lành tính)
+1. **COMMON_IN_BENIGN được dùng rất nhiều.**
+   - STRUCTURE không còn SUSPICIOUS đồng thuận, chỉ còn 1/11 (git.exe). Ở rev 1 con số này là 4/4.
+   - IMPORTS và STRINGS là COMMON_IN_BENIGN ở 11/11 file.
+2. **Có bất đồng giữa các phiếu nhờ temperature 0.7.**
+   - 2 nhóm là NO_CONSENSUS (STRUCTURE ở localsend và VBoxManage; SIGNATURE ở tar).
+   - Nhiều nhóm chỉ đạt 2/3.
+3. **Kết quả âm:** svchost.exe giả (MOTW + NAME_MASQUERADE) có LOCATION_CONTEXT là **IRRELEVANT 2/3**. Ở rev 1 nhóm này là SUSPICIOUS 3/3.
+   - Nhãn mới cùng temperature cao làm tín hiệu thật duy nhất trong tập bị mất.
+   - Không có file nào được đề xuất chặn.
+4. **Policy v2:**
+   - 3/11 run bị BLOCKING `absence_claims_rejected`, nên ra MANUAL_REVIEW. Riêng tar.exe là trường hợp ALLOW bị hạ xuống.
+   - 3 run chỉ có cờ ADVISORY nên giữ nguyên đề xuất MONITOR.
+   - Có 1 ALLOW (nvcontainer.exe).
+   - Không có QUARANTINE.
+5. Latency mỗi file 42–80 s (J khoảng 8–11 s), đều dưới 150 s.
