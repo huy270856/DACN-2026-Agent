@@ -1,0 +1,40 @@
+## 1. Node B intake (case CASE-2c48a9589e214868bf5293e6f19ae65e, revision 3)
+- pe_header: {"is_pe": true, "pe_kind": "PE32+", "architecture": "x64", "machine_code": 34404, "is_dll": false, "executable_image_flag": true, "classification": "PE_IMAGE", …
+- format: {"format": "PE", "detected": "PE", "analyzer_supported": true, "structural_valid": true, "architecture": "x64", "pe_kind": "PE32+", "is_dll": false, "detection"…
+- sha256: 23240ef9f8b0a9a324110b1c2331de31dc1b0e08f5359cb707e51a939af56cd3
+- target_ref: kind FILE, identity STRONG, sha256 23240ef9f8b0a9a324110b1c2331de31dc1b0e08f5359cb707e51a939af56cd3
+
+## 2. LightGBM (trusted, D1–D9, trước Agent)
+- predicted_label=benign raw_score=0.0034647104611969376 threshold=0.8321860386013389 (raw score KHÔNG phải xác suất; detector_context không có handle, không trích dẫn được)
+
+## 3. Các lượt của Agent (Qwen local) và đường D1–D9
+- Lượt 1 (5.4 s): **RUN_ANALYZER** {"tool_id": "static.pe_structure"}
+  - D1 ToolCall (Controller đã kiểm): static.pe_structure 0.1.0 provider dacn_pe_structure_raw, expected_revision 3, arguments {"rules_version": "pe-structure-rules-v1.2"} (trusted, không do model viết)
+  - D4 policy: ALLOW (static_readonly_allowed)
+  - D5/D6 receipt: outcome SUCCESS, binding VERIFIED (windows_locked_handle_and_locked_staged_sha256)
+  - D7 validated: 1 observation, trust ['UNTRUSTED_CONTENT']
+  - D9 commit: revision 5, +1 evidence
+- Lượt 2 (3.3 s): **RUN_ANALYZER** {"tool_id": "static.pe_imports_table"}
+  - D1 ToolCall (Controller đã kiểm): static.pe_imports_table 0.1.0 provider dacn_pe_imports_table, expected_revision 5, arguments {"max_entries": 1024} (trusted, không do model viết)
+  - D4 policy: ALLOW (static_readonly_allowed)
+  - D5/D6 receipt: outcome SUCCESS, binding VERIFIED (windows_locked_handle_and_locked_staged_sha256)
+  - D7 validated: 1 observation, trust ['UNTRUSTED_CONTENT']
+  - D9 commit: revision 7, +1 evidence
+- Lượt 3 (3.4 s): **LIST_IMPORT_INDEX** 
+- Lượt 4 (4.6 s): **QUERY_IMPORTS** {"by": "SYMBOL_PREFIX", "value": "CreateRemoteThread", "page": 0}
+  - Query trên evidence đã commit (không chạy analyzer): 0/0 entry; 
+- Lượt 5 (3.1 s): **ANSWER** 
+- Lượt 6 (4.9 s): **FINAL F1** 
+  - P1: F1 có câu phủ định, bị loại/repair: ["PE structure shows unusual timestamp (3602411345) and no embedded signature.", "The combination of structural anomalies (no sig, unusual timestamp) conflicts …
+- Lượt 7 (4.2 s): **FINAL F1** 
+  - P1: F1 có câu phủ định, bị loại/repair: ["PE structure shows unusual timestamp (3602411345) and no embedded signature."]
+- Lượt 8 (3.4 s): **FINAL F2** 
+
+## 4. Verifier và final (model viết, trusted kiểm)
+- status FINISHED_FLAGGED; flags ['free_text_absence_rejected']
+- detector_relation: {"value": "CONFLICTS", "basis_sources": ["F1", "F3", "F4", "F5"]}
+- absence_claims accepted ['CreateRemoteThread@Q2'], rejected []
+
+## 5. Đề xuất (trusted, CHƯA thực thi)
+- action MANUAL_REVIEW, execution_status NOT_EXECUTED, requires_human_decision True
+- latency tổng 34.4 s, prompt tokens 16711, output tokens 2349
