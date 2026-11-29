@@ -1,0 +1,308 @@
+{
+ "kind": "DEV smoke (deterministic tools, no LLM)",
+ "track": "RAW_PE_E2E",
+ "denominator": 6,
+ "all_tools_success": 6,
+ "rows": [
+  {
+   "target": "notepad.exe",
+   "sha256": "2d0b3948c1edc5c6a1d1f3e3658613252cfbbfa1b98b46cb7cc8e5bf2efb158f",
+   "tools": {
+    "static.pe_strings": {
+     "outcome": "SUCCESS",
+     "reason_code": null,
+     "summary": {
+      "items": 10,
+      "counts": {
+       "REGISTRY": 3,
+       "URL": 3,
+       "IP": 2,
+       "BASE64_LONG": 2
+      },
+      "run_keys": 0,
+      "truncated": false
+     }
+    },
+    "static.signature": {
+     "outcome": "SUCCESS",
+     "reason_code": null,
+     "summary": {
+      "status": "VALID",
+      "signature_type": "CATALOG",
+      "signer": "CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+     }
+    },
+    "static.version_info": {
+     "outcome": "SUCCESS",
+     "reason_code": null,
+     "summary": {
+      "present": true,
+      "CompanyName": "Microsoft Corporation",
+      "ProductName": "Microsoft\u00ae Windows\u00ae Operating System",
+      "OriginalFilename": "NOTEPAD.EXE",
+      "FileDescription": "Notepad"
+     }
+    },
+    "context.file_location": {
+     "outcome": "SUCCESS",
+     "reason_code": null,
+     "summary": {
+      "bucket": "SYSTEM_DIR",
+      "flags": [],
+      "zone_id": null
+     }
+    }
+   }
+  },
+  {
+   "target": "cmd.exe",
+   "sha256": "ccd79a7568ea9240ccd6fe124807b9d3e4dbc3a4cf92954299ac3029f4a91d02",
+   "tools": {
+    "static.pe_strings": {
+     "outcome": "SUCCESS",
+     "reason_code": null,
+     "summary": {
+      "items": 9,
+      "counts": {
+       "REGISTRY": 3,
+       "URL": 2,
+       "IP": 1,
+       "BASE64_LONG": 3
+      },
+      "run_keys": 0,
+      "truncated": false
+     }
+    },
+    "static.signature": {
+     "outcome": "SUCCESS",
+     "reason_code": null,
+     "summary": {
+      "status": "VALID",
+      "signature_type": "CATALOG",
+      "signer": "CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+     }
+    },
+    "static.version_info": {
+     "outcome": "SUCCESS",
+     "reason_code": null,
+     "summary": {
+      "present": true,
+      "CompanyName": "Microsoft Corporation",
+      "ProductName": "Microsoft\u00ae Windows\u00ae Operating System",
+      "OriginalFilename": "Cmd.Exe",
+      "FileDescription": "Windows Command Processor"
+     }
+    },
+    "context.file_location": {
+     "outcome": "SUCCESS",
+     "reason_code": null,
+     "summary": {
+      "bucket": "SYSTEM_DIR",
+      "flags": [],
+      "zone_id": null
+     }
+    }
+   }
+  },
+  {
+   "target": "whoami.exe",
+   "sha256": "23240ef9f8b0a9a324110b1c2331de31dc1b0e08f5359cb707e51a939af56cd3",
+   "tools": {
+    "static.pe_strings": {
+     "outcome": "SUCCESS",
+     "reason_code": null,
+     "summary": {
+      "items": 1,
+      "counts": {
+       "IP": 1
+      },
+      "run_keys": 0,
+      "truncated": false
+     }
+    },
+    "static.signature": {
+     "outcome": "SUCCESS",
+     "reason_code": null,
+     "summary": {
+      "status": "VALID",
+      "signature_type": "CATALOG",
+      "signer": "CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+     }
+    },
+    "static.version_info": {
+     "outcome": "SUCCESS",
+     "reason_code": null,
+     "summary": {
+      "present": true,
+      "CompanyName": "Microsoft Corporation",
+      "ProductName": "Microsoft\u00ae Windows\u00ae Operating System",
+      "OriginalFilename": "whoami.exe",
+      "FileDescription": "whoami - displays logged on user information"
+     }
+    },
+    "context.file_location": {
+     "outcome": "SUCCESS",
+     "reason_code": null,
+     "summary": {
+      "bucket": "SYSTEM_DIR",
+      "flags": [],
+      "zone_id": null
+     }
+    }
+   }
+  },
+  {
+   "target": "kernel32.dll",
+   "sha256": "970e5e15eed7d53c8b88e06ddc71884c31804f1cb5286abf01fbce39b7f0e29f",
+   "tools": {
+    "static.pe_strings": {
+     "outcome": "SUCCESS",
+     "reason_code": null,
+     "summary": {
+      "items": 63,
+      "counts": {
+       "REGISTRY": 16,
+       "URL": 15,
+       "WINDOWS_PATH": 5,
+       "DOMAIN": 14,
+       "BASE64_LONG": 25
+      },
+      "run_keys": 0,
+      "truncated": false
+     }
+    },
+    "static.signature": {
+     "outcome": "SUCCESS",
+     "reason_code": null,
+     "summary": {
+      "status": "VALID",
+      "signature_type": "CATALOG",
+      "signer": "CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+     }
+    },
+    "static.version_info": {
+     "outcome": "SUCCESS",
+     "reason_code": null,
+     "summary": {
+      "present": true,
+      "CompanyName": "Microsoft Corporation",
+      "ProductName": "Microsoft\u00ae Windows\u00ae Operating System",
+      "OriginalFilename": "kernel32",
+      "FileDescription": "Windows NT BASE API Client DLL"
+     }
+    },
+    "context.file_location": {
+     "outcome": "SUCCESS",
+     "reason_code": null,
+     "summary": {
+      "bucket": "SYSTEM_DIR",
+      "flags": [],
+      "zone_id": null
+     }
+    }
+   }
+  },
+  {
+   "target": "ping.exe",
+   "sha256": "e4224d18c3c96826e6f4240893fac02c8a1ff335ce92614fc8744369594dd468",
+   "tools": {
+    "static.pe_strings": {
+     "outcome": "SUCCESS",
+     "reason_code": null,
+     "summary": {
+      "items": 2,
+      "counts": {
+       "IP": 1,
+       "DOMAIN": 1
+      },
+      "run_keys": 0,
+      "truncated": false
+     }
+    },
+    "static.signature": {
+     "outcome": "SUCCESS",
+     "reason_code": null,
+     "summary": {
+      "status": "VALID",
+      "signature_type": "CATALOG",
+      "signer": "CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+     }
+    },
+    "static.version_info": {
+     "outcome": "SUCCESS",
+     "reason_code": null,
+     "summary": {
+      "present": true,
+      "CompanyName": "Microsoft Corporation",
+      "ProductName": "Microsoft\u00ae Windows\u00ae Operating System",
+      "OriginalFilename": "ping.exe",
+      "FileDescription": "TCP/IP Ping Command"
+     }
+    },
+    "context.file_location": {
+     "outcome": "SUCCESS",
+     "reason_code": null,
+     "summary": {
+      "bucket": "SYSTEM_DIR",
+      "flags": [],
+      "zone_id": null
+     }
+    }
+   }
+  },
+  {
+   "target": "RUNTIME/masq/svchost.exe",
+   "sha256": "2d0b3948c1edc5c6a1d1f3e3658613252cfbbfa1b98b46cb7cc8e5bf2efb158f",
+   "tools": {
+    "static.pe_strings": {
+     "outcome": "SUCCESS",
+     "reason_code": null,
+     "summary": {
+      "items": 10,
+      "counts": {
+       "REGISTRY": 3,
+       "URL": 3,
+       "IP": 2,
+       "BASE64_LONG": 2
+      },
+      "run_keys": 0,
+      "truncated": false
+     }
+    },
+    "static.signature": {
+     "outcome": "SUCCESS",
+     "reason_code": null,
+     "summary": {
+      "status": "VALID",
+      "signature_type": "CATALOG",
+      "signer": "CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+     }
+    },
+    "static.version_info": {
+     "outcome": "SUCCESS",
+     "reason_code": null,
+     "summary": {
+      "present": true,
+      "CompanyName": "Microsoft Corporation",
+      "ProductName": "Microsoft\u00ae Windows\u00ae Operating System",
+      "OriginalFilename": "NOTEPAD.EXE",
+      "FileDescription": "Notepad"
+     }
+    },
+    "context.file_location": {
+     "outcome": "SUCCESS",
+     "reason_code": null,
+     "summary": {
+      "bucket": "OTHER",
+      "flags": [
+       "NAME_MASQUERADE",
+       "MOTW_INTERNET"
+      ],
+      "zone_id": 3
+     }
+    }
+   }
+  }
+ ],
+ "created_at": "2026-11-29T04:42:59.840688+00:00"
+}

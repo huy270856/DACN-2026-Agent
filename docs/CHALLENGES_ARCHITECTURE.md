@@ -64,3 +64,9 @@ Mỗi mục: Task · Vấn đề · Bằng chứng · Quyết định/hướng x
 - **Bằng chứng:** `evaluation/task08/REPORT.md`: catch 0.30/0.20 so với RULES 0.15; false alarm 0.30/0.15 so với RULES 0.25.
 - **Hướng xử lý (đề xuất, chưa làm):** đưa RULES tất định vào sản phẩm (TASK 09); Agent chỉ giải thích và trích dẫn, không tự quyết CONFLICTS. Bổ sung fact phản chứng cho file lành tính.
 - **Trạng thái:** OPEN (negative result trên DEV `FEATURE_RECORD_REPLAY`).
+
+## A8. Fact vị trí file (Node B) không lấy được từ bản staged của D5
+- **Task:** 09B
+- **Vấn đề:** D5 chỉ đưa cho adapter bản copy `target.bin` đã lock và verify SHA. Vị trí gốc, tên file và ADS Zone.Identifier (MOTW) bị mất trên bản copy, nên `context.file_location` không thể chạy theo mẫu các tool `static.*`.
+- **Quyết định:** trusted backend lấy đường dẫn gốc từ `target_ref.observed.path` mà Node B đã commit, ghim vào command line lúc install (executor buộc mọi đối số tuyệt đối phải pinned, nên digest của file gốc cũng bị bind). Adapter tính lại SHA-256 của file gốc và fail-closed nếu khác target đã admit. Model không bao giờ cấp đường dẫn. `static.signature` vẫn chạy trên bản staged (đã kiểm chứng catalog lookup theo hash hoạt động trên bản copy).
+- **Trạng thái:** RESOLVED cho 09B. Giới hạn: TOCTOU giữa lúc hash và lúc đọc ADS; MOTW là metadata có thể bị xoá hoặc giả.

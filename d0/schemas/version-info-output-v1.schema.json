@@ -1,0 +1,101 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/dacn/d0/version-info-output-v1.schema.json",
+ "title": "version-info-output-v1 (TASK 09B)",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema_version",
+  "target_sha256",
+  "rules_version",
+  "limitations",
+  "present",
+  "trust_level",
+  "parser",
+  "fields"
+ ],
+ "properties": {
+  "schema_version": {
+   "const": "version-info-output-v1"
+  },
+  "target_sha256": {
+   "type": "string",
+   "pattern": "^[a-f0-9]{64}$"
+  },
+  "rules_version": {
+   "const": "version-info-v0.1"
+  },
+  "limitations": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "present": {
+   "type": "boolean"
+  },
+  "trust_level": {
+   "const": "UNTRUSTED_CONTENT"
+  },
+  "parser": {
+   "type": "string",
+   "maxLength": 80
+  },
+  "fields": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "CompanyName",
+    "ProductName",
+    "OriginalFilename",
+    "FileDescription"
+   ],
+   "properties": {
+    "CompanyName": {
+     "anyOf": [
+      {
+       "type": "null"
+      },
+      {
+       "type": "string",
+       "maxLength": 200
+      }
+     ]
+    },
+    "ProductName": {
+     "anyOf": [
+      {
+       "type": "null"
+      },
+      {
+       "type": "string",
+       "maxLength": 200
+      }
+     ]
+    },
+    "OriginalFilename": {
+     "anyOf": [
+      {
+       "type": "null"
+      },
+      {
+       "type": "string",
+       "maxLength": 200
+      }
+     ]
+    },
+    "FileDescription": {
+     "anyOf": [
+      {
+       "type": "null"
+      },
+      {
+       "type": "string",
+       "maxLength": 200
+      }
+     ]
+    }
+   }
+  }
+ }
+}

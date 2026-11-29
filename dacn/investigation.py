@@ -92,7 +92,8 @@ def _tool_spec(provider: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def build_detector_backend(config: AppConfig, manifest: Optional[Dict[str, Any]] = None, *, include_imports=False,
-                           include_imports_table=False, include_structure=False, source_format="RAW_PE"):
+                           include_imports_table=False, include_structure=False, source_format="RAW_PE",
+                           evidence_tools=(), original_path=None):
     """Assemble D2/D3/D4/D5/D7/D8/D9 with the REAL detector as the only tool.
 
     Windows-only (imports the D5 executor). The model artifact, its digest, id and
@@ -160,6 +161,15 @@ def build_detector_backend(config: AppConfig, manifest: Optional[Dict[str, Any]]
         st_spec = structure_tool.install(registry, installation, source_format)
         identities.add((st_spec["tool_id"], st_spec["tool_version"], st_spec["provider"]["id"]))
         adapters[st_spec["tool_id"]] = structure_tool.from_execution_for(source_format)
+    if evidence_tools:
+        # TASK 09B opt-in: explicit D4 allowlist entry per requested evidence tool (RAW_PE only).
+        if source_format != "RAW_PE":
+            raise ValueError("TASK 09B evidence tools require a RAW_PE target")
+        from investigation_v4 import evidence_tools as ET
+        for tid in evidence_tools:
+            ev_spec = ET.install(tid, registry, installation, original_path=original_path)
+            identities.add((ev_spec["tool_id"], ev_spec["tool_version"], ev_spec["provider"]["id"]))
+            adapters[ev_spec["tool_id"]] = ET.from_execution_for(tid)
     policy = PolicyEngine(PolicyConfig(
         tool_allowlist=frozenset(identities),
         budget_caps={"timeout_ms": 120000, "max_output_bytes": 262144,

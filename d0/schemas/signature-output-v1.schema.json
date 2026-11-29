@@ -1,0 +1,86 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/dacn/d0/signature-output-v1.schema.json",
+ "title": "signature-output-v1 (TASK 09B)",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema_version",
+  "target_sha256",
+  "rules_version",
+  "limitations",
+  "status",
+  "signature_type",
+  "signer",
+  "issuer",
+  "detail"
+ ],
+ "properties": {
+  "schema_version": {
+   "const": "signature-output-v1"
+  },
+  "target_sha256": {
+   "type": "string",
+   "pattern": "^[a-f0-9]{64}$"
+  },
+  "rules_version": {
+   "const": "signature-v0.1"
+  },
+  "limitations": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "status": {
+   "enum": [
+    "VALID",
+    "NOT_SIGNED",
+    "INVALID",
+    "UNAVAILABLE",
+    "NOT_CHECKED"
+   ]
+  },
+  "signature_type": {
+   "enum": [
+    null,
+    "CATALOG",
+    "EMBEDDED",
+    "OTHER"
+   ]
+  },
+  "signer": {
+   "anyOf": [
+    {
+     "type": "null"
+    },
+    {
+     "type": "string",
+     "maxLength": 300
+    }
+   ]
+  },
+  "issuer": {
+   "anyOf": [
+    {
+     "type": "null"
+    },
+    {
+     "type": "string",
+     "maxLength": 300
+    }
+   ]
+  },
+  "detail": {
+   "anyOf": [
+    {
+     "type": "null"
+    },
+    {
+     "type": "string",
+     "maxLength": 40
+    }
+   ]
+  }
+ }
+}
