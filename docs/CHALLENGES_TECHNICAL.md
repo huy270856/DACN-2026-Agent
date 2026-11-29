@@ -30,3 +30,10 @@ Mỗi mục: Task · Vấn đề · Nguyên nhân · Cách xử lý · Bài họ
 - **Cách xử lý:** record chỉ còn được sinh vào runtime gitignored qua `cohort materialize`, có kiểm SHA so với manifest; có test kiểm Git không track record. Lịch sử branch được viết lại trước khi push.
 - **Bài học:** dữ liệu dẫn xuất từ dataset được coi như sample-bearing; chỉ commit manifest và SHA.
 - **Trạng thái:** RESOLVED.
+
+## T5. Metric proxy bị artifact làm lệch kết luận so sánh với baseline
+- **Task:** 07D
+- **Vấn đề:** `task07d-metrics-v1` (đã freeze) tính mọi tên trong `mentioned_apis` của NOGROUND là "khẳng định có", trừ khi tên đó nằm trong một câu phủ định mà regex CamelCase bắt được. Các tên viết thường hoặc tên chung ("socket", "connect", "Service") mà câu trả lời nói là không có bị đếm thành bịa. Hệ quả: FAB(i) của NOGROUND bị thổi lên 6–7/17 và RA bị kéo xuống.
+- **Cách xử lý:** v1 giữ nguyên làm kết quả chính, đúng theo PROTOCOL; không sửa sau khi đã thấy kết quả. Thêm phân tích độ nhạy S1, ghi rõ POST-HOC (`sensitivity.py`). Theo S1, NOGROUND có FAB(i) 0–1/17 và độ chính xác 14–15/20, ngang v4.3. REPORT ghi thẳng điều này.
+- **Bài học:** mọi so khớp chuỗi tự do phải được kiểm tay trên vài ca của từng arm TRƯỚC khi freeze, nhất là với arm có schema khác.
+- **Trạng thái:** PARTIAL (cần semantic/human grading để thay proxy).
