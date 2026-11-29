@@ -36,6 +36,11 @@ TOOL_ID = "static.pe_malware_predict"
 TOOL_VERSION = "0.1.0"
 PROVIDER_ID = "dacn_lightgbm"
 ADAPTER_ID = "dacn_lightgbm_adapter"
+# TASK 08 FEATURE_RECORD_REPLAY variant (same tool id/contract and model; different pinned adapter).
+RECORD_PREDICT_SCRIPT = REPO_ROOT / "investigation_v4" / "record_predict_adapter.py"
+RECORD_FORMAT_MODULE = REPO_ROOT / "investigation_v4" / "feature_record.py"
+RECORD_PROVIDER_ID = "dacn_lightgbm_record_replay"
+RECORD_ADAPTER_ID = "dacn_lightgbm_record_replay_adapter"
 CAPABILITY = "static.pe_prediction"
 PREDICTION_FACET = "static.pe_malware_prediction"
 
@@ -86,7 +91,9 @@ def _tool_spec(provider: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def build_detector_backend(config: AppConfig, manifest: Optional[Dict[str, Any]] = None, *, include_imports=False):
+def build_detector_backend(config: AppConfig, manifest: Optional[Dict[str, Any]] = None, *, include_imports=False,
+                           include_imports_table=False, include_structure=False, source_format="RAW_PE",
+                           evidence_tools=(), original_path=None):
     """Assemble D2/D3/D4/D5/D7/D8/D9 with the REAL detector as the only tool.
 
     Windows-only (imports the D5 executor). The model artifact, its digest, id and
@@ -109,23 +116,32 @@ def build_detector_backend(config: AppConfig, manifest: Optional[Dict[str, Any]]
     threshold = manifest["threshold_selection"]["primary_threshold"]
 
     interpreter = str(Path(getattr(sys, "_base_executable", sys.executable)).resolve())
-    script = str(ADAPTER_SCRIPT.resolve())
+    # TASK 08 opt-in: source_format comes from Node B's format facet (trusted caller), never from the model.
+    if source_format not in ("RAW_PE", "EMBER_FEATURE_RECORD"):
+        raise ValueError("unknown source_format")
+    replay = source_format == "EMBER_FEATURE_RECORD"
+    if replay and include_imports:
+        raise ValueError("v3 imports tool has no EMBER_FEATURE_RECORD adapter")
+    script = str((RECORD_PREDICT_SCRIPT if replay else ADAPTER_SCRIPT).resolve())
     model_path = str(MODEL_PATH.resolve())
     # Fixed, trusted command. Model path + digest + id + threshold are installer-owned.
     command = (interpreter, "-I", script,
                "--model", model_path, "--expected-model-sha256", model_sha,
                "--model-id", model_id, "--threshold", repr(float(threshold)))
     # All code/data-bearing absolute paths are pinned so D5 verifies their digests.
-    pins = [[p, _sha256_file(Path(p))] for p in (interpreter, script, model_path)]
-    adapter = PinnedAdapter(PROVIDER_ID, TOOL_VERSION, ADAPTER_ID, command,
+    pinned = (interpreter, script, model_path) + ((str(RECORD_FORMAT_MODULE.resolve()),) if replay else ())
+    pins = [[p, _sha256_file(Path(p))] for p in pinned]
+    provider_id = RECORD_PROVIDER_ID if replay else PROVIDER_ID
+    adapter_id = RECORD_ADAPTER_ID if replay else ADAPTER_ID
+    adapter = PinnedAdapter(provider_id, TOOL_VERSION, adapter_id, command,
                             tuple((p, s) for p, s in pins))
 
     registry = ToolRegistry()
     registry.register_tool(_tool_spec(adapter.provider()))
     installation = ProviderInstallation()
-    installation.install(provider_id=PROVIDER_ID, version=TOOL_VERSION,
-                         adapter_id=ADAPTER_ID, command=command, pins=pins)
-    identities = {(TOOL_ID, TOOL_VERSION, PROVIDER_ID)}
+    installation.install(provider_id=provider_id, version=TOOL_VERSION,
+                         adapter_id=adapter_id, command=command, pins=pins)
+    identities = {(TOOL_ID, TOOL_VERSION, provider_id)}
     adapters = {TOOL_ID: partial(pe_prediction_result_from_execution,
                                 expected_model_id=model_id, expected_model_sha256=model_sha)}
     if include_imports:
@@ -133,6 +149,27 @@ def build_detector_backend(config: AppConfig, manifest: Optional[Dict[str, Any]]
         extra_spec = imports_tool.install(registry, installation)
         identities.add((extra_spec["tool_id"], extra_spec["tool_version"], extra_spec["provider"]["id"]))
         adapters[extra_spec["tool_id"]] = imports_tool.from_execution
+    if include_imports_table:
+        # TASK 07B opt-in: explicit D4 allowlist entry for the v4 full-table analyzer only.
+        from investigation_v4 import imports_table_tool
+        table_spec = (imports_table_tool.install_record if replay else imports_table_tool.install)(registry, installation)
+        identities.add((table_spec["tool_id"], table_spec["tool_version"], table_spec["provider"]["id"]))
+        adapters[table_spec["tool_id"]] = imports_table_tool.from_execution
+    if include_structure:
+        # TASK 08 opt-in: explicit D4 allowlist entry for `static.pe_structure` with the trusted source adapter.
+        from investigation_v4 import structure_tool
+        st_spec = structure_tool.install(registry, installation, source_format)
+        identities.add((st_spec["tool_id"], st_spec["tool_version"], st_spec["provider"]["id"]))
+        adapters[st_spec["tool_id"]] = structure_tool.from_execution_for(source_format)
+    if evidence_tools:
+        # TASK 09B opt-in: explicit D4 allowlist entry per requested evidence tool (RAW_PE only).
+        if source_format != "RAW_PE":
+            raise ValueError("TASK 09B evidence tools require a RAW_PE target")
+        from investigation_v4 import evidence_tools as ET
+        for tid in evidence_tools:
+            ev_spec = ET.install(tid, registry, installation, original_path=original_path)
+            identities.add((ev_spec["tool_id"], ev_spec["tool_version"], ev_spec["provider"]["id"]))
+            adapters[ev_spec["tool_id"]] = ET.from_execution_for(tid)
     policy = PolicyEngine(PolicyConfig(
         tool_allowlist=frozenset(identities),
         budget_caps={"timeout_ms": 120000, "max_output_bytes": 262144,
@@ -148,12 +185,13 @@ def build_detector_backend(config: AppConfig, manifest: Optional[Dict[str, Any]]
     return registry, orch
 
 
-def _prediction_tool_call(case_id: str, revision: int, target_ref: Dict[str, Any]) -> Dict[str, Any]:
+def _prediction_tool_call(case_id: str, revision: int, target_ref: Dict[str, Any],
+                          provider_id: str = PROVIDER_ID) -> Dict[str, Any]:
     return {
         "schema_version": "d0-v1",
         "call_id": "CALL-predict-" + uuid.uuid4().hex[:16],
         "case_id": case_id, "expected_revision": revision,
-        "tool_id": TOOL_ID, "tool_version": TOOL_VERSION, "provider_id": PROVIDER_ID,
+        "tool_id": TOOL_ID, "tool_version": TOOL_VERSION, "provider_id": provider_id,
         "target_ref": copy.deepcopy(target_ref), "arguments": {"feature_version": 2},
         "reason": "TASK 05B deterministic static prediction",
         "requested_by": "workflow", "requested_at": datetime.now(timezone.utc).isoformat(),
@@ -161,9 +199,14 @@ def _prediction_tool_call(case_id: str, revision: int, target_ref: Dict[str, Any
     }
 
 
-def run_static_prediction(config: AppConfig, orch, case_file: Path, state: Mapping[str, Any]):
-    """Run the real detector through D1-D9 and commit its result to Node C."""
-    call = _prediction_tool_call(state["case_id"], state.get("revision", 1), state["target_ref"])
+def run_static_prediction(config: AppConfig, orch, case_file: Path, state: Mapping[str, Any], *,
+                          source_format: str = "RAW_PE"):
+    """Run the real detector through D1-D9 and commit its result to Node C.
+
+    TASK 08: source_format (from Node B's format facet) selects the replay provider for a staged
+    EMBER_FEATURE_RECORD; D4 still authorizes only the provider installed by the trusted backend."""
+    pid = RECORD_PROVIDER_ID if source_format == "EMBER_FEATURE_RECORD" else PROVIDER_ID
+    call = _prediction_tool_call(state["case_id"], state.get("revision", 1), state["target_ref"], pid)
     return orch.run_tool_call(call, case_file)
 
 
@@ -423,3 +466,15 @@ def write_reports(report: Mapping[str, Any], config: AppConfig) -> Dict[str, str
     json_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     md_path.write_text(render_report_markdown(report), encoding="utf-8")
     return {"json": str(json_path), "markdown": str(md_path)}
+
+
+def source_format_of(state: Mapping[str, Any]) -> str:
+    """TASK 08: trusted mapping from Node B's committed `format` facet to an adapter source format.
+    Fails closed: anything other than PE / EMBER_FEATURE_RECORD is rejected."""
+    fmt = _facet_evidence(state, "format")
+    value = (fmt or {}).get("value") or {}
+    if value.get("format") == "PE":
+        return "RAW_PE"
+    if value.get("format") == "EMBER_FEATURE_RECORD":
+        return "EMBER_FEATURE_RECORD"
+    raise ValueError(f"UNSUPPORTED_TARGET_FORMAT: {value.get('format')!r}")

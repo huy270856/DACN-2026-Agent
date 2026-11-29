@@ -1,0 +1,127 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/dacn/d0/file-location-output-v1.schema.json",
+ "title": "file-location-output-v1 (TASK 09B)",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema_version",
+  "target_sha256",
+  "rules_version",
+  "limitations",
+  "location_bucket",
+  "file_name",
+  "motw",
+  "flags"
+ ],
+ "properties": {
+  "schema_version": {
+   "const": "file-location-output-v1"
+  },
+  "target_sha256": {
+   "type": "string",
+   "pattern": "^[a-f0-9]{64}$"
+  },
+  "rules_version": {
+   "const": "file-location-v0.1"
+  },
+  "limitations": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "location_bucket": {
+   "enum": [
+    "SYSTEM_DIR",
+    "PROGRAM_FILES",
+    "USER_DOWNLOADS",
+    "TEMP",
+    "OTHER"
+   ]
+  },
+  "file_name": {
+   "type": "string",
+   "maxLength": 200
+  },
+  "motw": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "present",
+    "zone_id",
+    "zone",
+    "host_url",
+    "referrer_url"
+   ],
+   "properties": {
+    "present": {
+     "type": [
+      "boolean",
+      "null"
+     ]
+    },
+    "zone_id": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "zone": {
+     "anyOf": [
+      {
+       "type": "null"
+      },
+      {
+       "type": "string",
+       "maxLength": 20
+      }
+     ]
+    },
+    "host_url": {
+     "anyOf": [
+      {
+       "type": "null"
+      },
+      {
+       "type": "string",
+       "maxLength": 200
+      }
+     ]
+    },
+    "referrer_url": {
+     "anyOf": [
+      {
+       "type": "null"
+      },
+      {
+       "type": "string",
+       "maxLength": 200
+      }
+     ]
+    },
+    "error": {
+     "anyOf": [
+      {
+       "type": "null"
+      },
+      {
+       "type": "string",
+       "maxLength": 60
+      }
+     ]
+    }
+   }
+  },
+  "flags": {
+   "type": "array",
+   "uniqueItems": true,
+   "items": {
+    "enum": [
+     "NAME_MASQUERADE",
+     "MOTW_INTERNET"
+    ]
+   }
+  }
+ }
+}

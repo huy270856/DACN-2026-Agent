@@ -1,0 +1,121 @@
+{
+  "harness_version": "task08-harness-v1",
+  "arm": "AGENT",
+  "seed": 42,
+  "set": "DEV_SMOKE",
+  "kind": "DEV_SMOKE",
+  "track": "FEATURE_RECORD_REPLAY",
+  "identity_strength": "PARTIAL",
+  "question": "Does the available static evidence about this file support, conflict with, or say nothing about the static detector's prediction? State what is observed, what is not, and what remains unknown.",
+  "agent_config": {
+    "max_iterations": 9,
+    "max_tool_calls": 2,
+    "max_context_chars": 24000,
+    "num_predict": 3072,
+    "inference_timeout_s": 90,
+    "wall_clock_s": 480,
+    "max_tokens": 180000
+  },
+  "arm_spec": {
+    "agent": {
+      "max_iterations": 9,
+      "max_tool_calls": 2,
+      "max_context_chars": 24000,
+      "num_predict": 3072,
+      "inference_timeout_s": 90,
+      "wall_clock_s": 480,
+      "max_tokens": 180000
+    },
+    "decoding": {
+      "num_ctx": 12288
+    },
+    "v4": {
+      "retrieval_mode": "QUERY",
+      "contract_version": "4.3"
+    }
+  },
+  "cohort_manifest_sha256": "c87e4bef40ed336a2620da38406b2730e2bc19402c6e3f694a79e836ed6f0553",
+  "source_hashes": {
+    "context_collector.py": "6b23b5b0c4d37f3e5653f9ddc021d0325c89c30d1199cda6eeec6310ace5485a",
+    "d0/schemas/pe-imports-table-output-v1.schema.json": "959f42187394ebd7ba2a676a2870e2b88469def52c620f699bd49c6a97ddb695",
+    "d0/schemas/pe-structure-input-v1.schema.json": "8f75d1732ed7e1c39f7a799be8c8badb2bced365171d203aec5816c8e9a57efe",
+    "d0/schemas/pe-structure-output-v1.schema.json": "693623baa5208639c3ea53a8bfc51a0a14b229ef0f9ef42c251d5e9654615b6c",
+    "dacn/investigation.py": "697f2b493eca05db63b717a092e2500951651d3217d65e0a0477e80e5a5fd4f7",
+    "evaluation/task08/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "evaluation/task08/cohort.py": "82376377b07b7d701fda656e53afd79c07b67239c727cb5c7eb0cdcede7dad6a",
+    "evaluation/task08/harness.py": "693169cae40c41e998c5d77da65d242d0a3f58052ca4bd57fa3bda084f6ed53c",
+    "evaluation/task08/rules_arm.py": "71d4f9439c01c283868712582b843784045f5eb12e86bc303dd14a721f2bc867",
+    "investigation_v4/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "investigation_v4/build_ordinal_table.py": "6fb9675b6f6555469fceb68bc8e69f025b72589a0b9c1654d0e1300e1fd9a2e5",
+    "investigation_v4/config.py": "20a5ca6f81142122b06be284e97bb032138f59515d8f1d649ef4b7e29c98739d",
+    "investigation_v4/contract.py": "c8256936a18579595697c5ad3cc67fda88e6c7df4433954d047fa4a2ff4ac4f0",
+    "investigation_v4/controller.py": "616ad95b2df62ef478eeff44ed3fd64b63f6933d1ecca3a4399a9f09b970cadf",
+    "investigation_v4/feature_record.py": "07d6ed711a63e2434d29bd63bf9d2804b8043085b0e39bb6704faa523a42e077",
+    "investigation_v4/imports_table_adapter.py": "6b62208cf7b66507f4d4ade3c162d10086a8c0c5cfef3a49692c0d5b9409d8fb",
+    "investigation_v4/imports_table_record_adapter.py": "a0dce400c0a1b4639f995c0666398a447b8f6fed4bf2d057e7f865d00daa2f18",
+    "investigation_v4/imports_table_tool.py": "262b9395ec08c755ca346cfb3b09d11756fe865c1045afd1773860406dc61a79",
+    "investigation_v4/ledger.py": "84d06ec51520324f22739dd7a656a5a1b726f27ab7300e157773288ce8a93bba",
+    "investigation_v4/ordinal_table.json": "5e2f5954c9efcbe952cea25015eea512b3d96a7ad13053277767d407d6dfee5e",
+    "investigation_v4/projector.py": "b8d146474b4eed21074b945a11c12839427f6e048389630e8c35190d549f822a",
+    "investigation_v4/query.py": "1bf616443660b5ec77b0585f8bd9cd1805499b65a59304aeb81166eb122331b2",
+    "investigation_v4/recommendation.py": "9d51213fdf6a56221316713f33bb102435ed50375f6b30cd4d62a9305a689ab5",
+    "investigation_v4/record_predict_adapter.py": "0b1bca3492ca68f4f26d4d78c2aa985c92f4c3b07bc13a24b5d38e59c6eaf060",
+    "investigation_v4/renderer.py": "a16e3c71bac67ca3396f5b56ed22369cc181cd2a3b558562f6cf0de3ac8016ec",
+    "investigation_v4/structure_adapter.py": "d2ac70c6724dc1a3a8161a4605398d8dc5f90359ba1136589f41adbf67784815",
+    "investigation_v4/structure_rules.py": "b5b8b036a9f9e27b3f50810523ac5d7afe68959d2baeeefc6d57a27fdeed6639",
+    "investigation_v4/structure_tool.py": "9483596c5d418fc0176851d6f56cc1aec9833a5ed8ab2ff6e4ebb69d28c14933",
+    "investigation_v4/verifier.py": "e6a61cdda6fd2760d7339934487daca7a8070fd8f97637b7f5b16952f959e54b",
+    "investigation_v4/workflow.py": "9f0eaba3eca17ad9cf2404260456aa90ac11eb1ceab82035bb650b3fa87dc685"
+  },
+  "git": {
+    "head": "2ff3eacca37a635baf893f7ff26943179bf38ca4",
+    "tracked_dirty": false,
+    "dirty_paths": []
+  },
+  "ollama": {
+    "status": "AVAILABLE",
+    "model": {
+      "name": "qwen3.5:4b",
+      "model": "qwen3.5:4b",
+      "modified_at": "2026-11-08T15:26:04.9220646+07:00",
+      "size": 3324173934,
+      "digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+      "details": {
+        "parent_model": "model.gguf",
+        "format": "gguf",
+        "family": "qwen35",
+        "families": [
+          "qwen35"
+        ],
+        "parameter_size": "4.2B",
+        "quantization_level": "Q4_K_M",
+        "context_length": 262144,
+        "embedding_length": 2560,
+        "runner": "llamacpp"
+      },
+      "capabilities": [
+        "completion",
+        "vision",
+        "tools",
+        "thinking"
+      ]
+    },
+    "version": {
+      "version": "0.40.16"
+    }
+  },
+  "expected_qwen": {
+    "model": "qwen3.5:4b",
+    "digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+    "version": "0.40.16"
+  },
+  "model_sha256": "5db192ec1bda850d0e1873af705b57d05aad414aa35e8520c8315ece1c509609",
+  "threshold": 0.8321860386013389,
+  "initial_hashes": {
+    "smoke_0001_initial_state.json": "1f554bb1a80837231507056bcc806843a52cc3a38dd241a2e058d6b6cdc75b78",
+    "smoke_0002_initial_state.json": "e2264e5af5709141b5c44c253df9545ede1aeb9f0c36eb5594847d21c5908277",
+    "smoke_0003_initial_state.json": "b7a1a3348eaca08e9a8f16c6cc86bd3802f4a53c1b4e92636e2e84f49dc55f59",
+    "smoke_0004_initial_state.json": "c04617fba3535af231f980a38ba087ab87e0f6b1e09016c7a67950c1619f0d4a"
+  },
+  "prediction_source": "replay adapter: LightGBM on the vector built from the EMBER record (TASK 05C method)"
+}

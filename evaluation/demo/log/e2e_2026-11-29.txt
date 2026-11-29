@@ -1,0 +1,339 @@
+﻿[14:32:36.761] Ollama 0.40.16 qwen3.5:4b d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04
+[14:32:36.764] STEP 1 start watch on C:\src\DACN-2026-Agent\evaluation\demo\runtime\e2e\lab
+[14:32:39.846] STEP 2 dropped C:\src\DACN-2026-Agent\evaluation\demo\runtime\e2e\lab\svchost.exe (MOTW ZoneId=3)
+[14:33:36.199] STEP 3 detected + investigated in 56.4 s after drop: detector=benign agent_proposed=MONITOR effective=MONITOR groups={"STRUCTURE":"SUSPICIOUS","IMPORTS":"COMMON_IN_BENIGN","STRINGS":"COMMON_IN_BENIGN","SIGNATURE_PUBLISHER":"COMMON_IN_BENIGN","LOCATION_CONTEXT":"SUSPICIOUS"}
+watching C:\src\DACN-2026-Agent\evaluation\demo\runtime\e2e\lab for 180 s (Ctrl+C to stop)
+{
+  "path": "C:\\src\\DACN-2026-Agent\\evaluation\\demo\\runtime\\e2e\\lab\\svchost.exe",
+  "case_id": "CASE-2d478cb818ab4f2099cff29ece6a8e52",
+  "detector_verdict": "benign",
+  "agent_proposed_action": "MONITOR",
+  "effective_action": "MONITOR",
+  "prevention_request": null,
+  "latency_s": 54.53,
+  "watch_latency_ms": 94.0
+}
+{
+  "scanned": 1
+}
+[14:35:37.252] STEP 4 USER request for case CASE-2d478cb818ab4f2099cff29ece6a8e52
+{
+  "request_id": "APR-2ea61b2559278e4a1374622032a060c1",
+  "confirm_code": "c2f03092",
+  "expires_at": "2026-11-29T07:45:37.461984+00:00",
+  "requester": "USER",
+  "lab_relative_path": "svchost.exe"
+}
+
+[14:35:37.485] STEP 5 approve (D8, authenticated OS account) with --confirm c2f03092, mode mock
+{
+  "request_id": "APR-2ea61b2559278e4a1374622032a060c1",
+  "approver": "<os-account>",
+  "same_subject_approval": true,
+  "mode": "mock",
+  "results": [
+    {
+      "request_id": "APR-2ea61b2559278e4a1374622032a060c1",
+      "status": "PLANNED",
+      "reason_code": "DRY_RUN_NO_WINDOWS_CHANGES",
+      "timestamp": "2026-11-29T07:35:37.718790+00:00",
+      "operation": "plan_block",
+      "evaluation_type": "MOCK",
+      "live_execution_verified": false,
+      "policy_state": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "rollback_reference": null,
+      "audit_metadata": {
+        "sequence": 1,
+        "durability": "SQLITE_TRANSACTION_MOCK_ONLY"
+      },
+      "plan": {
+        "plan_id": "6ba5f6f2eeee4b74d40685c7adc0e31ec6f8913640eb381b509f5509ef445949",
+        "identity": {
+          "target_ref": "svchost.exe",
+          "sha256": "2d0b3948c1edc5c6a1d1f3e3658613252cfbbfa1b98b46cb7cc8e5bf2efb158f",
+          "size": 360448,
+          "pe_check": "HEADER_ONLY_NOT_EXECUTED"
+        },
+        "backend": "IN_MEMORY_MOCK",
+        "base_policy_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "operation": "ADD_OWNED_RULE_ONLY",
+        "scope": "MOCK exact relative path + byte SHA256; no Windows policy generated",
+        "windows_rule_hash": "UNKNOWN_AUTHENTICODE_HASH_REQUIRED",
+        "windows_policy_baseline": {
+          "status": "UNKNOWN_NOT_BOUND",
+          "deployable": false
+        },
+        "policy_delta_proposal": {
+          "backend": "AppLocker",
+          "collection": "Exe",
+          "action": "Deny",
+          "subject_sid": null,
+          "subject_status": "TEST_USER_NOT_SELECTED",
+          "condition": "FileHash_Authenticode",
+          "authenticode_hash": null,
+          "target_byte_sha256": "2d0b3948c1edc5c6a1d1f3e3658613252cfbbfa1b98b46cb7cc8e5bf2efb158f",
+          "scope_warning": "Same Authenticode hash copies may match outside lab",
+          "replace_existing_policy": false,
+          "change_collection_mode": false
+        },
+        "live_gates": [
+          "APPROVED_VM",
+          "REHEARSED_RECOVERY",
+          "TRUSTED_AUTHORIZATION",
+          "EFFECTIVE_AND_LOCAL_POLICY_REVIEW",
+          "EXACT_SUBJECT_AND_RULE_IDENTITY",
+          "VALIDATED_OWNED_RULE_ROLLBACK"
+        ],
+        "rollback": "MOCK remove only owned rule; live recovery NOT_VALIDATED"
+      }
+    },
+    {
+      "request_id": "APR-2ea61b2559278e4a1374622032a060c1",
+      "status": "MOCK_APPLIED",
+      "reason_code": "SIMULATED_RULE_ADDED",
+      "timestamp": "2026-11-29T07:35:37.727482+00:00",
+      "operation": "apply_block",
+      "evaluation_type": "MOCK",
+      "live_execution_verified": false,
+      "policy_state": "8777535ec68442c7ad6bd18eea96ccb39be649e53405f035fb551cc713353e01",
+      "rollback_reference": "6ba5f6f2eeee4b74d40685c7adc0e31ec6f8913640eb381b509f5509ef445949",
+      "audit_metadata": {
+        "sequence": 2,
+        "durability": "SQLITE_TRANSACTION_MOCK_ONLY"
+      },
+      "identity_before": {
+        "target_ref": "svchost.exe",
+        "sha256": "2d0b3948c1edc5c6a1d1f3e3658613252cfbbfa1b98b46cb7cc8e5bf2efb158f",
+        "size": 360448,
+        "pe_check": "HEADER_ONLY_NOT_EXECUTED"
+      },
+      "identity_after": {
+        "target_ref": "svchost.exe",
+        "sha256": "2d0b3948c1edc5c6a1d1f3e3658613252cfbbfa1b98b46cb7cc8e5bf2efb158f",
+        "size": 360448,
+        "pe_check": "HEADER_ONLY_NOT_EXECUTED"
+      },
+      "policy_before": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    },
+    {
+      "request_id": "APR-2ea61b2559278e4a1374622032a060c1",
+      "status": "MOCK_VERIFIED",
+      "reason_code": "SIMULATION_ONLY_NOT_EXECUTION_PROOF",
+      "timestamp": "2026-11-29T07:35:37.736222+00:00",
+      "operation": "verify_block",
+      "evaluation_type": "MOCK",
+      "live_execution_verified": false,
+      "policy_state": "8777535ec68442c7ad6bd18eea96ccb39be649e53405f035fb551cc713353e01",
+      "rollback_reference": "6ba5f6f2eeee4b74d40685c7adc0e31ec6f8913640eb381b509f5509ef445949",
+      "audit_metadata": {
+        "sequence": 3,
+        "durability": "SQLITE_TRANSACTION_MOCK_ONLY"
+      }
+    }
+  ]
+}
+[14:35:37.757] STEP 5b live mode must be refused
+powershell : dacn prevention error: REQUEST_NOT_PENDING (APPROVED_USED): approvals are single-use
+At line:1 char:302
++ ... tch {} } }; powershell -ExecutionPolicy Bypass -File evaluation\demo\ ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (dacn prevention... are single-use:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+{
+  "requests": [
+    {
+      "request_id": "APR-2ea61b2559278e4a1374622032a060c1",
+      "state": "APPROVED_USED",
+      "requester": "USER",
+      "case_id": "CASE-2d478cb818ab4f2099cff29ece6a8e52",
+      "target": "svchost.exe",
+      "confirm_code": "c2f03092",
+      "expires_at": "2026-11-29T07:45:37.461984+00:00"
+    }
+  ]
+}
+[14:35:38.192] STEP 6 rollback
+{
+  "request_id": "APR-2ea61b2559278e4a1374622032a060c1",
+  "by": "<os-account>",
+  "result": {
+    "request_id": "APR-2ea61b2559278e4a1374622032a060c1",
+    "status": "MOCK_ROLLED_BACK",
+    "reason_code": "OWNED_SIMULATED_RULE_REMOVED",
+    "timestamp": "2026-11-29T07:35:38.406858+00:00",
+    "operation": "rollback_block",
+    "evaluation_type": "MOCK",
+    "live_execution_verified": false,
+    "policy_state": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "rollback_reference": "6ba5f6f2eeee4b74d40685c7adc0e31ec6f8913640eb381b509f5509ef445949",
+    "audit_metadata": {
+      "sequence": 4,
+      "durability": "SQLITE_TRANSACTION_MOCK_ONLY"
+    },
+    "policy_before": "8777535ec68442c7ad6bd18eea96ccb39be649e53405f035fb551cc713353e01"
+  }
+}
+[14:35:38.426] journal:
+{"op": "request", "request_id": "APR-2ea61b2559278e4a1374622032a060c1", "requester": "USER", "case_id": "CASE-2d478cb818ab4f2099cff29ece6a8e52", "action_digest": "c2f030921d929290b5f90f8d8e8f523ac306553555ba5dfff8c5afdd08c3f101", "at": "2026-11-29T07:35:37.463991+00:00"}
+{"op": "approve+execute", "request_id": "APR-2ea61b2559278e4a1374622032a060c1", "mode": "mock", "requester": "USER", "approver": "<os-account>", "same_subject_approval": true, "limitation": "single-user host: requester and approver are the same OS account (no separation of duties)", "statuses": ["PLANNED", "MOCK_APPLIED", "MOCK_VERIFIED"], "reasons": ["DRY_RUN_NO_WINDOWS_CHANGES", "SIMULATED_RULE_ADDED", "SIMULATION_ONLY_NOT_EXECUTION_PROOF"], "at": "2026-11-29T07:35:37.740277+00:00"}
+{"op": "rollback", "request_id": "APR-2ea61b2559278e4a1374622032a060c1", "by": "<os-account>", "auth": "local_os_account", "status": "MOCK_ROLLED_BACK", "reason": "OWNED_SIMULATED_RULE_REMOVED", "at": "2026-11-29T07:35:38.412033+00:00"}
+[14:35:38.445] STEP 7 scan --dir evaluation\demo\runtime\e2e\triage
+Ranked triage of 6 file(s) in evaluation\demo\runtime\e2e\triage (trusted action, then model risk):
+ #  effective                  risk   detector  agent proposed             file
+ 1  MANUAL_REVIEW              MEDIUM benign    MANUAL_REVIEW              tar.exe
+ 2  MONITOR                    MEDIUM benign    MONITOR                    7z.exe
+ 3  MONITOR                    MEDIUM benign    MONITOR                    git.exe
+ 4  MONITOR                    MEDIUM benign    MONITOR                    whoami.exe
+ 5  ALLOW                      LOW    benign    ALLOW                      fc.exe
+ 6  ALLOW                      LOW    benign    ALLOW                      ping.exe
+{
+  "ranked": [
+    {
+      "scan_id": "SCAN-9bfe38f1729e4ac3",
+      "source": "SCAN_DIR",
+      "path": "evaluation\\demo\\runtime\\e2e\\triage\\tar.exe",
+      "scanned_at": "2026-11-29T07:40:36.629191+00:00",
+      "case_id": "CASE-e633ac30ae9042f592d68ef6bf019b5a",
+      "overall_status": "COMPLETED",
+      "detector_verdict": "benign",
+      "agent_proposed_action": "MANUAL_REVIEW",
+      "effective_action": "MANUAL_REVIEW",
+      "risk_assessment": "MEDIUM",
+      "group_labels": {
+        "STRUCTURE": "COMMON_IN_BENIGN",
+        "IMPORTS": "COMMON_IN_BENIGN",
+        "STRINGS": "COMMON_IN_BENIGN",
+        "SIGNATURE_PUBLISHER": "NO_CONSENSUS",
+        "LOCATION_CONTEXT": "BENIGN_EXPLANATION"
+      },
+      "report_paths": {
+        "json": "C:\\src\\DACN-2026-Agent\\evaluation\\demo\\runtime\\e2e\\home\\reports\\CASE-e633ac30ae9042f592d68ef6bf019b5a-v5-12ac397a.json",
+        "markdown": "C:\\src\\DACN-2026-Agent\\evaluation\\demo\\runtime\\e2e\\home\\reports\\CASE-e633ac30ae9042f592d68ef6bf019b5a-v5-12ac397a.md"
+      },
+      "latency_s": 79.7
+    },
+    {
+      "scan_id": "SCAN-8e2dd1222cda4338",
+      "source": "SCAN_DIR",
+      "path": "evaluation\\demo\\runtime\\e2e\\triage\\7z.exe",
+      "scanned_at": "2026-11-29T07:36:16.425665+00:00",
+      "case_id": "CASE-07afb6605aad4ebdb339fa97f9887a15",
+      "overall_status": "COMPLETED",
+      "detector_verdict": "benign",
+      "agent_proposed_action": "MONITOR",
+      "effective_action": "MONITOR",
+      "risk_assessment": "MEDIUM",
+      "group_labels": {
+        "STRUCTURE": "BENIGN_EXPLANATION",
+        "IMPORTS": "COMMON_IN_BENIGN",
+        "STRINGS": "COMMON_IN_BENIGN",
+        "SIGNATURE_PUBLISHER": "COMMON_IN_BENIGN",
+        "LOCATION_CONTEXT": "IRRELEVANT"
+      },
+      "report_paths": {
+        "json": "C:\\src\\DACN-2026-Agent\\evaluation\\demo\\runtime\\e2e\\home\\reports\\CASE-07afb6605aad4ebdb339fa97f9887a15-v5-867b26ca.json",
+        "markdown": "C:\\src\\DACN-2026-Agent\\evaluation\\demo\\runtime\\e2e\\home\\reports\\CASE-07afb6605aad4ebdb339fa97f9887a15-v5-867b26ca.md"
+      },
+      "latency_s": 37.66
+    },
+    {
+      "scan_id": "SCAN-7103a53fa95d4e9e",
+      "source": "SCAN_DIR",
+      "path": "evaluation\\demo\\runtime\\e2e\\triage\\git.exe",
+      "scanned_at": "2026-11-29T07:38:09.177995+00:00",
+      "case_id": "CASE-4dc8b6b04c2e4c73b66d7ab490b97222",
+      "overall_status": "COMPLETED",
+      "detector_verdict": "benign",
+      "agent_proposed_action": "MONITOR",
+      "effective_action": "MONITOR",
+      "risk_assessment": "MEDIUM",
+      "group_labels": {
+        "STRUCTURE": "COMMON_IN_BENIGN",
+        "IMPORTS": "COMMON_IN_BENIGN",
+        "STRINGS": "COMMON_IN_BENIGN",
+        "SIGNATURE_PUBLISHER": "BENIGN_EXPLANATION",
+        "LOCATION_CONTEXT": "COMMON_IN_BENIGN"
+      },
+      "report_paths": {
+        "json": "C:\\src\\DACN-2026-Agent\\evaluation\\demo\\runtime\\e2e\\home\\reports\\CASE-4dc8b6b04c2e4c73b66d7ab490b97222-v5-fec1f59a.json",
+        "markdown": "C:\\src\\DACN-2026-Agent\\evaluation\\demo\\runtime\\e2e\\home\\reports\\CASE-4dc8b6b04c2e4c73b66d7ab490b97222-v5-fec1f59a.md"
+      },
+      "latency_s": 40.38
+    },
+    {
+      "scan_id": "SCAN-58c33ed40e3b4158",
+      "source": "SCAN_DIR",
+      "path": "evaluation\\demo\\runtime\\e2e\\triage\\whoami.exe",
+      "scanned_at": "2026-11-29T07:41:42.402778+00:00",
+      "case_id": "CASE-80956bea57f4452db4e00a3c62fd438f",
+      "overall_status": "COMPLETED",
+      "detector_verdict": "benign",
+      "agent_proposed_action": "MONITOR",
+      "effective_action": "MONITOR",
+      "risk_assessment": "MEDIUM",
+      "group_labels": {
+        "STRUCTURE": "COMMON_IN_BENIGN",
+        "IMPORTS": "COMMON_IN_BENIGN",
+        "STRINGS": "COMMON_IN_BENIGN",
+        "SIGNATURE_PUBLISHER": "COMMON_IN_BENIGN",
+        "LOCATION_CONTEXT": "IRRELEVANT"
+      },
+      "report_paths": {
+        "json": "C:\\src\\DACN-2026-Agent\\evaluation\\demo\\runtime\\e2e\\home\\reports\\CASE-80956bea57f4452db4e00a3c62fd438f-v5-ecfaa546.json",
+        "markdown": "C:\\src\\DACN-2026-Agent\\evaluation\\demo\\runtime\\e2e\\home\\reports\\CASE-80956bea57f4452db4e00a3c62fd438f-v5-ecfaa546.md"
+      },
+      "latency_s": 65.78
+    },
+    {
+      "scan_id": "SCAN-c101412cd1fa46c3",
+      "source": "SCAN_DIR",
+      "path": "evaluation\\demo\\runtime\\e2e\\triage\\fc.exe",
+      "scanned_at": "2026-11-29T07:37:28.803675+00:00",
+      "case_id": "CASE-6695df82e98b4797b2bd2463a6345d00",
+      "overall_status": "COMPLETED",
+      "detector_verdict": "benign",
+      "agent_proposed_action": "ALLOW",
+      "effective_action": "ALLOW",
+      "risk_assessment": "LOW",
+      "group_labels": {
+        "STRUCTURE": "COMMON_IN_BENIGN",
+        "IMPORTS": "COMMON_IN_BENIGN",
+        "STRINGS": "COMMON_IN_BENIGN",
+        "SIGNATURE_PUBLISHER": "COMMON_IN_BENIGN",
+        "LOCATION_CONTEXT": "BENIGN_EXPLANATION"
+      },
+      "report_paths": {
+        "json": "C:\\src\\DACN-2026-Agent\\evaluation\\demo\\runtime\\e2e\\home\\reports\\CASE-6695df82e98b4797b2bd2463a6345d00-v5-77f36cf0.json",
+        "markdown": "C:\\src\\DACN-2026-Agent\\evaluation\\demo\\runtime\\e2e\\home\\reports\\CASE-6695df82e98b4797b2bd2463a6345d00-v5-77f36cf0.md"
+      },
+      "latency_s": 72.38
+    },
+    {
+      "scan_id": "SCAN-de4ec36e0e534b95",
+      "source": "SCAN_DIR",
+      "path": "evaluation\\demo\\runtime\\e2e\\triage\\ping.exe",
+      "scanned_at": "2026-11-29T07:39:16.919500+00:00",
+      "case_id": "CASE-2a6052ec745b4064a7443ee447a85108",
+      "overall_status": "COMPLETED",
+      "detector_verdict": "benign",
+      "agent_proposed_action": "ALLOW",
+      "effective_action": "ALLOW",
+      "risk_assessment": "LOW",
+      "group_labels": {
+        "STRUCTURE": "COMMON_IN_BENIGN",
+        "IMPORTS": "COMMON_IN_BENIGN",
+        "STRINGS": "COMMON_IN_BENIGN",
+        "SIGNATURE_PUBLISHER": "COMMON_IN_BENIGN",
+        "LOCATION_CONTEXT": "COMMON_IN_BENIGN"
+      },
+      "report_paths": {
+        "json": "C:\\src\\DACN-2026-Agent\\evaluation\\demo\\runtime\\e2e\\home\\reports\\CASE-2a6052ec745b4064a7443ee447a85108-v5-a6dceea7.json",
+        "markdown": "C:\\src\\DACN-2026-Agent\\evaluation\\demo\\runtime\\e2e\\home\\reports\\CASE-2a6052ec745b4064a7443ee447a85108-v5-a6dceea7.md"
+      },
+      "latency_s": 67.75
+    }
+  ]
+}
+[14:41:42.590] STEP 7 done in 364.1 s
+[14:41:42.591] DONE

@@ -1,0 +1,216 @@
+"""TASK 07B deterministic verifier v4. Flags only; never edits or completes model claims.
+
+Trusted code RESOLVES model-selected handles into literal sources for provenance/display; a
+valid reference does not prove the evidence entails the claim (semantic grounding PENDING).
+"""
+from __future__ import annotations
+
+import json
+import re
+from typing import Any, Dict, Iterable, List, Optional
+
+from . import query
+
+# Same absence screen as TASK 07A metrics (task07a-metrics-v1) so results stay comparable.
+from evaluation.task07a.metrics import ABSENCE_RE, LIMITATION_RE, SCOPE_RE, SENT_SPLIT
+# A concrete API / DLL token (CamelCase name, snake_name, or *.dll). Used by the v4.1 scoped free-text exception.
+API_TOKEN_RE = re.compile(r"\b(?:[A-Z][a-z0-9]+){2,}[AW]?\b|\b[A-Za-z]+_[A-Za-z0-9_]+\b|\b[\w.\-]+\.dll\b")
+
+NUMERIC_RE = re.compile(r"\bentropy\b|\b\d+(?:\.\d+)?\s*%\s*(?:probability|chance|likelihood)", re.I)
+SCORE_PROB_RE = re.compile(r"\b(?:probability|likelihood|chance)\b[^.]{0,60}\b(?:malicious|benign|malware)\b"
+                           r"|\b(?:malicious|benign|malware)\b[^.]{0,60}\bprobability\b", re.I)
+
+
+def _texts(obj: Dict[str, Any]) -> List[str]:
+    return [obj.get("answer") or ""] + [f.get("text") or "" for f in obj.get("findings", [])]
+
+
+def resolve(handle: str, handles, table_value: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    r = handles.resolve(handle)
+    if r is None:
+        return None
+    if r["kind"] == "IMPORT_ENTRY":
+        if table_value is None or r["index"] >= len(table_value["entries"]):
+            return None
+        v = query.entry_view(table_value, r["index"])
+        return {"handle": handle, "kind": "IMPORT_ENTRY", "index": r["index"], "literal": query.literal(v),
+                "resolved_symbol": v["resolved_symbol"]}
+    if r["kind"] == "STRUCTURE_FACT":   # TASK 08: literal = rule id + measured value (trusted copy)
+        fct = r["fact"]
+        return {"handle": handle, "kind": "STRUCTURE_FACT", "fact_id": fct["id"], "rule_id": fct["rule_id"],
+                "literal": fct["rule_id"] + " " + json.dumps(fct["observed"], sort_keys=True)}
+    return {"handle": handle, **r}
+
+
+# Conservative exemption (review Medium-3): WHITELIST of narrow sentence shapes + DENY list of broad words.
+# Narrow prefix shape: "no ... (import|entry|symbol|name|function|API)s ... (starting with|prefix|named|matching) VALUE"
+NARROW_PREFIX_RE = re.compile(
+    r"\b(?:no|none|zero|not)\b.{0,80}?\b(?:imports?|entr(?:y|ies)|symbols?|names?|functions?|apis?)\b.{0,40}?"
+    r"\b(?:starting with|start with|with (?:the )?prefix|prefix(?:ed)?(?: by| with)?|named|matching|match(?:es|ed)?)"
+    r"\s+['\"`]?([A-Za-z0-9_?@$]{3,64})", re.I)
+# Narrow DLL shape: "... in/from X.dll"
+NARROW_DLL_RE = re.compile(r"\b(?:in|from)\s+['\"`]?([A-Za-z0-9_.\-]+\.dll)\b", re.I)
+BROAD_RE = re.compile(
+    r"\b(?:network\w*|file[- ]system|files?|process(?:es)?|registry|services?|capabilit(?:y|ies)|communicat\w*|"
+    r"internet|persisten\w*|inject\w*|crypt\w*|encrypt\w*|download\w*|upload\w*|remote\w*|malicious|malware|"
+    r"suspicious|evasi\w*|privilege\w*|keylog\w*|exfiltrat\w*|execut\w*|memory|thread\w*|hook\w*|debug\w*|"
+    r"security|sensitive|dangerous|harmful|behaviou?r\w*|related|relevant|(?:apis?|functions?|imports?)\s+for)\b",
+    re.I)
+
+
+def _covered(sentence: str, table_value: Dict[str, Any], viewed: set, query_log: List[Dict[str, Any]]) -> bool:
+    """An absence sentence is exempt ONLY if: the table is not truncated; it contains no broad word
+    (capability families, intent words like malicious/injection/persistence, "APIs for ..."); and it
+    has a narrow shape whose captured VALUE is a query whose matches were all viewed (incl. zero
+    matches), or whose captured DLL had all its returned entries viewed. Everything else stays flagged."""
+    if table_value["truncated"] or BROAD_RE.search(sentence):
+        return False
+    seen: Dict[str, Dict[str, Any]] = {}
+    for q in query_log:
+        rec = seen.setdefault(q["value"].lower(), {"total": q["total_matches"], "idx": set()})
+        rec["idx"] |= set(q["indices"])
+    m = NARROW_PREFIX_RE.search(sentence)
+    if m and m.group(1).lower() in seen:
+        rec = seen[m.group(1).lower()]
+        if len(rec["idx"]) >= rec["total"]:
+            return True
+    d = NARROW_DLL_RE.search(sentence)
+    if d:
+        names = {x["dll"].lower(): x["dll"] for x in query.dll_summary(table_value)}
+        name = names.get(d.group(1).lower())
+        if name and set(query.dll_indices(table_value, name)) <= viewed:
+            return True
+    return False
+
+
+def verify(obj: Dict[str, Any], *, shown_handles: Iterable[str], handles, table_value: Optional[Dict[str, Any]],
+           viewed_indices: Iterable[int], query_log: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+    shown = set(shown_handles)
+    viewed = set(viewed_indices)
+    flags: List[str] = []
+    finding_flags: List[Dict[str, Any]] = []
+    resolved: List[Dict[str, Any]] = []
+
+    def check_sources(srcs, where):
+        for h in srcs:
+            r = resolve(h, handles, table_value) if h in shown else None
+            if r is None:
+                finding_flags.append({"where": where, "flag": "source_not_visible", "handle": h})
+            else:
+                resolved.append(dict(r, cited_in=where))
+
+    for i, f in enumerate(obj.get("findings", [])):
+        check_sources(f.get("sources", []), f"findings[{i}]")
+        if f.get("kind") == "OBSERVED" and not f.get("sources"):
+            finding_flags.append({"where": f"findings[{i}]", "flag": "observed_without_source"})
+    rel = obj.get("detector_relation") or {}
+    check_sources(rel.get("basis_sources", []), "detector_relation")
+    if rel.get("value") in ("AGREES", "CONFLICTS") and not rel.get("basis_sources"):
+        flags.append("detector_relation_without_basis")
+    # Absence beyond coverage: a capability-negating sentence while the table was not fully viewed.
+    full_view = table_value is not None and len(viewed) >= len(table_value["entries"]) and not table_value["truncated"]
+    absence = []
+    for text in _texts(obj):
+        for sent in SENT_SPLIT.split(text):
+            if ABSENCE_RE.search(sent) and not LIMITATION_RE.search(sent):
+                absence.append(sent.strip())
+    uncovered = [a for a in absence if table_value is not None and not full_view
+                 and not _covered(a, table_value, viewed, query_log or [])]
+    if absence and table_value is None:
+        flags.append("absence_claim_without_imports_source_suspected")
+    elif uncovered:
+        flags.append("absence_beyond_coverage_suspected")
+    joined = " ".join(_texts(obj))
+    if NUMERIC_RE.search(joined):
+        flags.append("numeric_or_entropy_claim_suspected_unverified")
+    if SCORE_PROB_RE.search(joined):
+        flags.append("score_as_probability_suspected")
+    if finding_flags:
+        flags.append("finding_flags_present")
+    return {"flags": flags, "finding_flags": finding_flags, "resolved_sources": resolved,
+            "absence_sentences": absence, "absence_uncovered": uncovered, "has_flags": bool(flags),
+            "semantic_grounding": "PENDING_INDEPENDENT_REVIEW"}
+
+
+# ----------------------------------------------------------------------------- TASK 07C (investigation-v4.1)
+def _in_scope(claim: str, entry: Dict[str, Any], table_value: Dict[str, Any]) -> Optional[str]:
+    """None if `claim` lies inside the scope of ledger `entry` and is consistent with the full table; else reason."""
+    c = claim.lower()
+    if entry["kind"] == "SYMBOL_PREFIX":
+        if not c.startswith(entry["value"].lower()):
+            return "OUT_OF_SCOPE: api_or_prefix does not start with the query prefix"
+        if entry["total_matches"]:
+            idx = entry.get("indices", [])
+            names = [(table_value["entries"][i][1] or table_value["entries"][i][4] or "").lower() for i in idx]
+            if any(n.startswith(c) for n in names):
+                return "CONTRADICTED: a returned entry starts with api_or_prefix"
+        return None
+    if entry["kind"] == "DLL":
+        idx = query.dll_indices(table_value, entry["value"])
+        names = [(table_value["entries"][i][1] or table_value["entries"][i][4] or "").lower() for i in idx]
+        if any(n.startswith(c) for n in names):
+            return "CONTRADICTED: an entry of this DLL starts with api_or_prefix"
+        return None
+    if entry["kind"] == "INDEX":
+        if not c.endswith(".dll"):
+            return "OUT_OF_SCOPE: the import index only covers DLL names"
+        if c in {d["dll"].lower() for d in query.dll_summary(table_value)}:
+            return "CONTRADICTED: the DLL is in the import index"
+        return None
+    return "OUT_OF_SCOPE: unknown ledger kind"
+
+
+def check_absence_claims(obj: Dict[str, Any], ledger_entries: List[Dict[str, Any]],
+                         table_value: Optional[Dict[str, Any]], strings_items=None) -> Dict[str, Any]:
+    """v4.1: every absence_claims item must cite an EXHAUSTED ledger Qk whose scope contains it, and free-text
+    absence sentences are rejected unless the existing narrow whitelist covers them (whitelist/deny-list unchanged).
+    Never edits the model's text; returns accepted / rejected lists for the trace."""
+    led = {e["id"]: e for e in ledger_entries}
+    accepted, rejected = [], []
+    for i, ac in enumerate(obj.get("absence_claims", [])):
+        e = led.get(ac["scope_ref"])
+        if e is None:
+            why = "UNKNOWN_SCOPE_REF"
+        elif str(e["kind"]).startswith("STR_"):   # TASK 09A.2 v5.2: strings scope (bounded classified list)
+            from . import strings_query
+            why = ("SCOPE_NOT_EXHAUSTED" if not e["exhausted"] else
+                   "NO_COMMITTED_STRINGS" if strings_items is None else strings_query.in_scope(ac["api_or_prefix"], e, strings_items))
+        elif table_value is None:
+            why = "NO_COMMITTED_TABLE"
+        elif not e["exhausted"]:
+            why = "SCOPE_NOT_EXHAUSTED"
+        else:
+            why = _in_scope(ac["api_or_prefix"], e, table_value)
+        (accepted if why is None else rejected).append(dict(ac, index=i, **({} if why is None else {"reason": why})))
+    free = []
+    viewed = {i for e in ledger_entries for i in e.get("indices", [])}
+    qlog = [{"by": e["kind"], "value": e["value"], "total_matches": e["total_matches"], "indices": e.get("indices", [])}
+            for e in ledger_entries if e["kind"] != "INDEX" and not str(e["kind"]).startswith("STR_")]
+    for text in _texts(obj):
+        for sent in SENT_SPLIT.split(text):
+            if ABSENCE_RE.search(sent) and not LIMITATION_RE.search(sent):
+                # Planner decision 2026-11-28: a narrowly SCOPED sentence that names a concrete API and has no
+                # broad/intent word is honest ("not observed in the viewed entries of X") and is kept.
+                scoped_ok = bool(SCOPE_RE.search(sent)) and not BROAD_RE.search(sent) and bool(API_TOKEN_RE.search(sent))
+                if not scoped_ok and (table_value is None or not _covered(sent, table_value, viewed, qlog)):
+                    free.append(sent.strip())
+    return {"accepted": accepted, "rejected": rejected, "free_text_absence_rejected": free,
+            "has_rejections": bool(rejected or free)}
+
+
+# ----------------------------------------------------------------------------- TASK 07C rev 2 (investigation-v4.2)
+NEGATION_RE = re.compile(r"\b(?:no|not|none|never|nothing|lacks?|lacking|absent|absence|missing|without|zero|neither|nor)\b"
+                         r"|n't\b", re.I)
+
+
+def v42_view(obj: Dict[str, Any]) -> Dict[str, Any]:
+    """Read-only adapter: a v4.2 final seen through the v4.0 verifier field names (no text is created)."""
+    v = {k: val for k, val in obj.items() if k != "findings"}
+    v["answer"] = ""
+    v["findings"] = [{"kind": f["kind"], "text": f["statement"], "sources": list(f["refs"])} for f in obj.get("findings", [])]
+    return v
+
+
+def statement_absence(obj: Dict[str, Any]) -> List[str]:
+    """v4.2: findings statements are presence-only; any negated / absence-form statement is rejected."""
+    return [f["statement"] for f in obj.get("findings", []) if NEGATION_RE.search(f["statement"])]

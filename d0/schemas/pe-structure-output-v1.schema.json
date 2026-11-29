@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/dacn/d0/pe-structure-output-v1.schema.json",
+  "title": "pe-structure-output-v1 (TASK 08)",
+  "type": "object", "additionalProperties": false,
+  "required": ["schema_version", "target_sha256", "source_format", "track", "identity_strength", "claimed_pe_sha256",
+               "parser", "rules_version", "profile", "facts", "limitations"],
+  "properties": {
+    "schema_version": {"const": "pe-structure-output-v1"},
+    "target_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "source_format": {"enum": ["RAW_PE", "EMBER_FEATURE_RECORD"]},
+    "track": {"enum": ["RAW_PE_E2E", "FEATURE_RECORD_REPLAY"]},
+    "identity_strength": {"enum": ["STRONG", "PARTIAL"]},
+    "claimed_pe_sha256": {"anyOf": [{"type": "null"}, {"type": "string", "pattern": "^[a-f0-9]{64}$"}]},
+    "parser": {"type": "string", "minLength": 1, "maxLength": 120},
+    "rules_version": {"enum": ["pe-structure-rules-v1", "pe-structure-rules-v1.1", "pe-structure-rules-v1.2"]},
+    "profile": {"type": "object"},
+    "facts": {"type": "array", "maxItems": 40, "items": {
+      "type": "object", "additionalProperties": false, "required": ["id", "rule_id", "kind", "observed", "description"],
+      "properties": {"id": {"type": "string", "pattern": "^F[1-9][0-9]?$"}, "rule_id": {"type": "string", "minLength": 1},
+                     "kind": {"const": "INDICATOR"}, "observed": {"type": "object"},
+                     "description": {"type": "string", "minLength": 1, "maxLength": 200}}}},
+    "limitations": {"type": "array", "items": {"type": "string"}}
+  }
+}

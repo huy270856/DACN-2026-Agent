@@ -1,0 +1,169 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/dacn/d0/pe-strings-output-v1.schema.json",
+ "title": "pe-strings-output-v1 (TASK 09B)",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema_version",
+  "target_sha256",
+  "rules_version",
+  "limitations",
+  "items",
+  "category_counts",
+  "total_strings_scanned",
+  "unique_classified",
+  "items_truncated",
+  "limits"
+ ],
+ "properties": {
+  "schema_version": {
+   "const": "pe-strings-output-v1"
+  },
+  "target_sha256": {
+   "type": "string",
+   "pattern": "^[a-f0-9]{64}$"
+  },
+  "rules_version": {
+   "const": "pe-strings-rules-v0.1"
+  },
+  "limitations": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "items": {
+   "type": "array",
+   "maxItems": 64,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "category",
+     "encoding",
+     "offset",
+     "value",
+     "truncated",
+     "run_key",
+     "trust_level"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^S[1-9][0-9]?$"
+     },
+     "category": {
+      "enum": [
+       "REGISTRY",
+       "COMMAND",
+       "URL",
+       "IP",
+       "WINDOWS_PATH",
+       "DOMAIN",
+       "BASE64_LONG"
+      ]
+     },
+     "encoding": {
+      "enum": [
+       "ASCII",
+       "UTF16LE"
+      ]
+     },
+     "offset": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "value": {
+      "type": "string",
+      "maxLength": 160
+     },
+     "truncated": {
+      "type": "boolean"
+     },
+     "run_key": {
+      "type": "boolean"
+     },
+     "trust_level": {
+      "const": "UNTRUSTED_CONTENT"
+     }
+    }
+   }
+  },
+  "category_counts": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "REGISTRY",
+    "COMMAND",
+    "URL",
+    "IP",
+    "WINDOWS_PATH",
+    "DOMAIN",
+    "BASE64_LONG"
+   ],
+   "properties": {
+    "REGISTRY": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "COMMAND": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "URL": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "IP": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "WINDOWS_PATH": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "DOMAIN": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "BASE64_LONG": {
+     "type": "integer",
+     "minimum": 0
+    }
+   }
+  },
+  "total_strings_scanned": {
+   "type": "integer",
+   "minimum": 0
+  },
+  "unique_classified": {
+   "type": "integer",
+   "minimum": 0
+  },
+  "items_truncated": {
+   "type": "boolean"
+  },
+  "limits": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "min_len",
+    "max_items",
+    "max_chars"
+   ],
+   "properties": {
+    "min_len": {
+     "type": "integer"
+    },
+    "max_items": {
+     "type": "integer"
+    },
+    "max_chars": {
+     "type": "integer"
+    }
+   }
+  }
+ }
+}
