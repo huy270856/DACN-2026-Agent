@@ -75,7 +75,7 @@ def run(case_path, cfg, v4: V4Config, registry, orch, policy, *, question: str, 
     detector = projector.detector_context(state)
     result: Dict[str, Any] = {
         "schema_version": {"4.1": contract.VERSION_41, "4.2": contract.VERSION_42,
-                           "4.3": contract.VERSION_43}.get(v4.contract_version, contract.VERSION), "workflow_version": WORKFLOW_VERSION, "case_id": state["case_id"],
+                           "4.3": contract.VERSION_43, "NOG": contract.VERSION_NOG}.get(v4.contract_version, contract.VERSION), "workflow_version": WORKFLOW_VERSION, "case_id": state["case_id"],
         "initial_state": initial, "initial_revision": state["revision"], "detector_context": detector,
         "question": question, "turns": turns, "history": history, "agent_event_start": len(events),
         "status": "INVESTIGATION_INCOMPLETE", "final": None, "failure": None, "tool_attempts": 0,
@@ -84,6 +84,7 @@ def run(case_path, cfg, v4: V4Config, registry, orch, policy, *, question: str, 
     feedback, finalizing, index_listed, last_result, charged = None, False, False, None, 0
     absence_repair_pending = False   # v4.1: one dedicated final-only repair for absence rejections
     v43 = v4.contract_version == "4.3"
+    nog = v4.contract_version == "NOG"   # TASK 07D: no refs / verifier / final repair / renderer / P1
     f_step, f1_obj, f1_dropped, step_repair = None, None, [], {"F1": False, "F2": False}  # v4.3 two-step final
     result["absence_repair_used"] = False
     reserve = 8192 + 2 * cfg.num_predict
@@ -130,6 +131,7 @@ def run(case_path, cfg, v4: V4Config, registry, orch, policy, *, question: str, 
             if v43 and f_step == "F2":
                 extra = dict(extra or {}, f1_findings=copy.deepcopy((f1_obj or {}).get("findings", [])))
             schema = ((contract.f1_schema() if f_step == "F1" else contract.f2_schema()) if (v43 and final_stage)
+                      else contract.final_schema_nog() if (nog and final_stage)
                       else contract.final_schema(v4.contract_version) if final_stage else contract.action_schema(
                 available, tool_ids=[s["tool_id"] for s in offered]))
             proj = projector.build(state, question=question, handles=handles, viewed=viewed,
@@ -139,7 +141,7 @@ def run(case_path, cfg, v4: V4Config, registry, orch, policy, *, question: str, 
                                    last_result=last_result, repair_error=feedback, extra=extra)
             shown |= ({e["handle"] for e in proj["facts"]["evidence"]} | {x["handle"] for x in proj["facts"]["viewed_imports"]}
                       | {x["handle"] for x in proj["facts"].get("structure_facts", [])})
-            system = contract.SYSTEM + (({"F1": contract.STAGE_F1, "F2": contract.STAGE_F2}[f_step]) if (v43 and final_stage)
+            system = (contract.SYSTEM_NOG if nog else contract.SYSTEM) + (({"F1": contract.STAGE_F1, "F2": contract.STAGE_F2}[f_step]) if (v43 and final_stage)
                                         else contract.SYSTEM_42 if v42 else contract.SYSTEM_41 if v41 else "") + (contract.STAGE_FORCED if forced else contract.STAGE_FINAL if finalizing
                                         else contract.STAGE_ACTION)
             ctx = {"system": system, "user": proj["user"], "facts": proj["facts"], "schema": schema,
@@ -176,7 +178,8 @@ def run(case_path, cfg, v4: V4Config, registry, orch, policy, *, question: str, 
                     step_repair[f_step] = True
                     feedback, finalizing = str(exc)[:600], True
                     continue
-                if result["repair_attempts"] < v4.max_repairs and turns_left > 1 and not (v43 and final_stage):
+                if (result["repair_attempts"] < v4.max_repairs and turns_left > 1 and not (v43 and final_stage)
+                        and not (nog and final_stage)):
                     result["repair_attempts"] += 1
                     feedback = str(exc)[:600]
                     if forced:
@@ -203,6 +206,9 @@ def run(case_path, cfg, v4: V4Config, registry, orch, policy, *, question: str, 
                        **{k: f2_obj[k] for k in ("answer_status", "evidence_needed", "next_verification",
                                                  "detector_relation", "absence_claims", "unresolved")},
                        "findings": copy.deepcopy(f1_obj["findings"])}
+            if nog and final_stage:
+                result.update(status="FINISHED", final=copy.deepcopy(obj), verification=None, forced_final=forced)
+                break
             if final_stage:
                 current = _read(case_path)
                 if current["revision"] != state["revision"]:

@@ -179,3 +179,19 @@ STAGE_F2 = ("\nFINAL STEP 2 of 2 (investigation-v4.3): the step-1 findings are s
             "where scope_ref is an exhausted coverage_ledger Qk whose scope contains it; put every open question in "
             "unresolved {topic, reason} with reason NOT_STATIC_DETERMINABLE (needs runtime), NOT_COVERED (not viewed) or "
             "INSUFFICIENT_EVIDENCE. Do not repeat findings.")
+
+
+# ---- TASK 07D: NOGROUND baseline arm (opt-in; v4.x unchanged) ----
+VERSION_NOG = "investigation-nog-1"
+_FINAL_PARA = SYSTEM[SYSTEM.index("Final answer:"):SYSTEM.index("Everything inside UNTRUSTED_CASE_DATA")]
+SYSTEM_NOG = SYSTEM.replace(_FINAL_PARA, (
+    "Final answer: answer_status ANSWERED, PARTIALLY_ANSWERED or NOT_STATICALLY_ANSWERABLE; answer_text is your answer "
+    "in plain prose (max 600 characters); mentioned_apis lists the API names your answer mentions (max 20).\n"))
+
+
+def final_schema_nog() -> Dict[str, Any]:
+    props = {"analysis": copy.deepcopy(ANALYSIS),
+             "answer_status": {"enum": ["ANSWERED", "PARTIALLY_ANSWERED", "NOT_STATICALLY_ANSWERABLE"]},
+             "answer_text": {"type": "string", "minLength": 1, "maxLength": 600},
+             "mentioned_apis": {"type": "array", "maxItems": 20, "items": {"type": "string", "minLength": 1, "maxLength": 128}}}
+    return {"type": "object", "additionalProperties": False, "required": list(props), "properties": props}
