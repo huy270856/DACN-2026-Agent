@@ -200,6 +200,21 @@ def list_requests(config) -> List[Dict[str, Any]]:
     return out
 
 
+def _read_journal(config) -> List[Dict[str, Any]]:
+    p = _dir(config) / "journal.jsonl"
+    return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()] if p.exists() else []
+
+
+def _check_block_bound(rec) -> None:
+    """The prevention target must be exactly what the D8 action digest binds (target_ref path + SHA, case, revision)."""
+    req, b = rec["request"], rec["block"]
+    tr = req["target_ref"]
+    if (b["case_id"] != req["case_id"] or b["case_revision"] != req["expected_revision"]
+            or b["target_sha256"] != (tr.get("verified_digest") or {}).get("value")
+            or (Path(b["lab_root"]) / b["lab_relative_path"]).resolve() != Path(tr["observed"]["path"]).resolve()):
+        raise MvpError("BLOCK_NOT_BOUND_TO_APPROVED_ACTION: stored block fields differ from the D8-bound target")
+
+
 def approve(config, request_id: str, *, confirm: str, authenticator=None, mode: str = "mock", lab_root=None) -> Dict[str, Any]:
     """D8 approval by the AUTHENTICATED subject, then plan + apply + verify (mock) or plan only (dry-run)."""
     rec = _load(config, request_id)
@@ -213,6 +228,9 @@ def approve(config, request_id: str, *, confirm: str, authenticator=None, mode: 
         raise MvpError("CONFIRM_CODE_MISMATCH")
     if lab_root is not None and str(_lab(config, lab_root)) != rec["block"]["lab_root"]:
         raise MvpError("LAB_ROOT_MISMATCH")
+    _check_block_bound(rec)
+    if any(j.get("op") == "approve+execute" and j.get("request_id") == request_id for j in _read_journal(config)):
+        raise MvpError("REQUEST_ALREADY_USED (journal): approvals are single-use")
     event = svc.record_decision(req, "APPROVED", authenticator or LocalOsAuthenticator())
     state = cm.validate_case(cm.read_json(cm.case_path(config.cases_dir, req["case_id"])))
     try:   # D8 verification: decision, request/action/case binding, digest, expiry, current revision
@@ -250,6 +268,7 @@ def rollback(config, request_id: str, *, confirm: str, authenticator=None, mode:
         raise MvpError(f"NOTHING_TO_ROLL_BACK ({rec['state']})")
     if not isinstance(confirm, str) or confirm.lower() != rec["action_digest"][:8]:
         raise MvpError("CONFIRM_CODE_MISMATCH")
+    _check_block_bound(rec)
     subject, method = (authenticator or LocalOsAuthenticator()).authenticate()
     mode = mode or rec.get("mode", "mock")
     if mode == "dry-run":

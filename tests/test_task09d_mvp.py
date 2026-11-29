@@ -157,3 +157,25 @@ def test_rank_and_watch_adapter(env):
                                         target_kind="FILE", target_ref=build_target_ref("FILE", str(target)),
                                         pe_probe={"status": "VALID_PE"}, reason="test"))
     assert sink.results[0]["source"] == "WATCH" and sink.results[0]["case_id"]
+
+
+def test_block_fields_bound_and_journal_single_use(env):
+    cfg, lab, target, inv = env
+    case = mvp.scan_file(cfg, str(target), investigate=inv, lab_root=str(lab))["case_id"]
+    other = lab / "other.exe"
+    shutil.copyfile(NOTEPAD, other)
+    r = mvp.request_block(cfg, case, requester="USER", lab_root=str(lab), requester_subject="alice")
+    p = Path(cfg.home) / "mvp" / "requests" / f"{r['request_id']}.json"
+    rec = json.loads(p.read_text(encoding="utf-8"))
+    rec["block"]["lab_relative_path"] = "other.exe"          # swap target outside the D8 digest
+    p.write_text(json.dumps(rec), encoding="utf-8")
+    with pytest.raises(mvp.MvpError, match="BLOCK_NOT_BOUND"):
+        mvp.approve(cfg, r["request_id"], confirm=r["confirm_code"], authenticator=StaticAuthenticator("alice"))
+    r2 = mvp.request_block(cfg, case, requester="USER", lab_root=str(lab), requester_subject="alice")
+    mvp.approve(cfg, r2["request_id"], confirm=r2["confirm_code"], authenticator=StaticAuthenticator("alice"))
+    p2 = Path(cfg.home) / "mvp" / "requests" / f"{r2['request_id']}.json"
+    rec2 = json.loads(p2.read_text(encoding="utf-8"))
+    rec2["state"] = "PENDING"                                 # forged reset of the single-use state
+    p2.write_text(json.dumps(rec2), encoding="utf-8")
+    with pytest.raises(mvp.MvpError, match="REQUEST_ALREADY_USED"):
+        mvp.approve(cfg, r2["request_id"], confirm=r2["confirm_code"], authenticator=StaticAuthenticator("alice"))
