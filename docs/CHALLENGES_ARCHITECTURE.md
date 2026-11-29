@@ -70,3 +70,9 @@ Mỗi mục: Task · Vấn đề · Bằng chứng · Quyết định/hướng x
 - **Vấn đề:** D5 chỉ đưa cho adapter bản copy `target.bin` đã lock và verify SHA. Vị trí gốc, tên file và ADS Zone.Identifier (MOTW) bị mất trên bản copy, nên `context.file_location` không thể chạy theo mẫu các tool `static.*`.
 - **Quyết định:** trusted backend lấy đường dẫn gốc từ `target_ref.observed.path` mà Node B đã commit, ghim vào command line lúc install (executor buộc mọi đối số tuyệt đối phải pinned, nên digest của file gốc cũng bị bind). Adapter tính lại SHA-256 của file gốc và fail-closed nếu khác target đã admit. Model không bao giờ cấp đường dẫn. `static.signature` vẫn chạy trên bản staged (đã kiểm chứng catalog lookup theo hash hoạt động trên bản copy).
 - **Trạng thái:** RESOLVED cho 09B. Giới hạn: TOCTOU giữa lúc hash và lúc đọc ADS; MOTW là metadata có thể bị xoá hoặc giả.
+
+## A9. v5 cần J trước F2, nhưng vòng v4.3 để Agent tự chọn tool
+- **Task:** 09C
+- **Vấn đề:** J (phán đoán theo nhóm) phải chạy trên evidence đầy đủ và đưa kết quả vào F2. Trong v4.3, Agent tự chọn chạy `pe_structure`/`pe_imports_table`, nên nếu Agent bỏ qua tool thì J không có dữ liệu; chen J vào giữa vòng lặp thì phải sửa sâu workflow v4.3.
+- **Quyết định:** v5.0 là evidence-first. Trusted workflow chạy cả 6 analyzer (detector, structure, imports table, 4 tool 09B) qua D1–D9 với `requested_by=workflow` và tham số pinned; vòng v4.3 nhận `tools=()` nên Agent chỉ còn LIST_IMPORT_INDEX/QUERY_IMPORTS/ANSWER. J chạy trước vòng lặp. Workflow v4.3 chỉ thêm hook `f2_ext` (opt-in) để mở rộng F2 schema và đưa J đã đồng thuận vào context chỉ đọc. Guard chống rò ground truth (`"label":`) giữ nguyên; key J gửi F2 đổi thành `judgment`.
+- **Trạng thái:** RESOLVED về engineering. Hệ quả: v5 không còn đo được khả năng Agent tự chọn tool.

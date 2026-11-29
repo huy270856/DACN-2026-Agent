@@ -179,3 +179,23 @@ STAGE_F2 = ("\nFINAL STEP 2 of 2 (investigation-v4.3): the step-1 findings are s
             "where scope_ref is an exhausted coverage_ledger Qk whose scope contains it; put every open question in "
             "unresolved {topic, reason} with reason NOT_STATIC_DETERMINABLE (needs runtime), NOT_COVERED (not viewed) or "
             "INSUFFICIENT_EVIDENCE. Do not repeat findings.")
+
+
+# ---- TASK 09C investigation-v5.0 (additive; v4.3 unchanged) ----
+VERSION_50 = "investigation-v5.0"
+RISK = ["LOW", "MEDIUM", "HIGH"]
+PROPOSED_ACTIONS = ["ALLOW", "MONITOR", "MANUAL_REVIEW", "QUARANTINE_PROPOSED"]
+V5_F2_KEYS = ("risk_assessment", "proposed_action")
+
+
+def f2_schema_v5() -> Dict[str, Any]:
+    s = f2_schema()
+    s["properties"]["risk_assessment"] = {"enum": list(RISK)}
+    s["properties"]["proposed_action"] = {"enum": list(PROPOSED_ACTIONS)}
+    s["required"] = list(s["properties"])
+    return s
+
+
+STAGE_F2_V5 = ("\ninvestigation-v5.0: group_judgments (read-only) are k-vote consensus labels from separate per-group "
+               "judgments. Also choose risk_assessment LOW|MEDIUM|HIGH and proposed_action ALLOW|MONITOR|MANUAL_REVIEW|"
+               "QUARANTINE_PROPOSED. proposed_action is only a proposal; trusted policy decides and nothing is executed.")

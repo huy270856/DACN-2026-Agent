@@ -52,7 +52,9 @@ def _table_value(state):
 
 
 def run(case_path, cfg, v4: V4Config, registry, orch, policy, *, question: str, planner=None,
-        decoding: Optional[DecodingOptions] = None, events=None, tools=DEFAULT_TOOLS) -> Dict[str, Any]:
+        decoding: Optional[DecodingOptions] = None, events=None, tools=DEFAULT_TOOLS,
+        f2_ext: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """f2_ext (TASK 09C, v5.0 opt-in): {"schema", "keys", "extra", "stage_note"} extends ONLY the v4.3 F2 step."""
     started = time.monotonic()
     events = events if events is not None else []
     state = _read(case_path)
@@ -128,8 +130,10 @@ def run(case_path, cfg, v4: V4Config, registry, orch, policy, *, question: str, 
                                           for e in led], "coverage_summary": ledger.summary(led)}
                      if (v41 and final_stage and not (v43 and f_step == "F1")) else None)
             if v43 and f_step == "F2":
-                extra = dict(extra or {}, f1_findings=copy.deepcopy((f1_obj or {}).get("findings", [])))
-            schema = ((contract.f1_schema() if f_step == "F1" else contract.f2_schema()) if (v43 and final_stage)
+                extra = dict(extra or {}, f1_findings=copy.deepcopy((f1_obj or {}).get("findings", [])),
+                             **copy.deepcopy((f2_ext or {}).get("extra", {})))
+            schema = ((contract.f1_schema() if f_step == "F1" else ((f2_ext or {}).get("schema") or contract.f2_schema()))
+                       if (v43 and final_stage)
                       else contract.final_schema(v4.contract_version) if final_stage else contract.action_schema(
                 available, tool_ids=[s["tool_id"] for s in offered]))
             proj = projector.build(state, question=question, handles=handles, viewed=viewed,
@@ -139,7 +143,8 @@ def run(case_path, cfg, v4: V4Config, registry, orch, policy, *, question: str, 
                                    last_result=last_result, repair_error=feedback, extra=extra)
             shown |= ({e["handle"] for e in proj["facts"]["evidence"]} | {x["handle"] for x in proj["facts"]["viewed_imports"]}
                       | {x["handle"] for x in proj["facts"].get("structure_facts", [])})
-            system = contract.SYSTEM + (({"F1": contract.STAGE_F1, "F2": contract.STAGE_F2}[f_step]) if (v43 and final_stage)
+            system = contract.SYSTEM + (({"F1": contract.STAGE_F1, "F2": contract.STAGE_F2 + (f2_ext or {}).get("stage_note", "")}[f_step])
+                                        if (v43 and final_stage)
                                         else contract.SYSTEM_42 if v42 else contract.SYSTEM_41 if v41 else "") + (contract.STAGE_FORCED if forced else contract.STAGE_FINAL if finalizing
                                         else contract.STAGE_ACTION)
             ctx = {"system": system, "user": proj["user"], "facts": proj["facts"], "schema": schema,
@@ -201,7 +206,7 @@ def run(case_path, cfg, v4: V4Config, registry, orch, policy, *, question: str, 
                 f2_obj = copy.deepcopy(obj)
                 obj = {"analysis": obj["analysis"], "analysis_f1": f1_obj["analysis"],
                        **{k: f2_obj[k] for k in ("answer_status", "evidence_needed", "next_verification",
-                                                 "detector_relation", "absence_claims", "unresolved")},
+                                                 "detector_relation", "absence_claims", "unresolved") + tuple((f2_ext or {}).get("keys", ()))},
                        "findings": copy.deepcopy(f1_obj["findings"])}
             if final_stage:
                 current = _read(case_path)

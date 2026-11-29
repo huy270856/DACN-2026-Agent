@@ -6,6 +6,7 @@ rewrites a claim (CLAUDE.md §3). Rejected absence claims are listed as rejected
 """
 from __future__ import annotations
 
+import json
 from typing import Any, Dict, List, Optional
 
 STATUS_VI = {"ANSWERED": "Đã trả lời", "PARTIALLY_ANSWERED": "Trả lời một phần",
@@ -82,3 +83,32 @@ def render_v43(final, ledger, absence, resolved_sources, detector, question) -> 
     block += [f"- \"{u['topic']}\" — {UNRESOLVED_VI[u['reason']]} ({u['reason']})" for u in final.get("unresolved", [])] \
         or ["- (không có)"]
     return "\n".join(out[:i] + block + [""] + out[i:])
+
+
+# ---- TASK 09C investigation-v5.0 (additive) ----
+J_LABEL_VI = {"SUSPICIOUS": "SUSPICIOUS (đáng ngờ)", "BENIGN_EXPLANATION": "BENIGN_EXPLANATION (có giải thích lành tính)",
+              "IRRELEVANT": "IRRELEVANT (không liên quan)", "NO_CONSENSUS": "NO_CONSENSUS (không đạt đa số)"}
+J_GROUP_VI = {"STRUCTURE": "Cấu trúc PE", "IMPORTS": "Import", "STRINGS": "Chuỗi (UNTRUSTED_CONTENT)",
+              "SIGNATURE_PUBLISHER": "Chữ ký / nhà phát hành", "LOCATION_CONTEXT": "Vị trí file / MOTW"}
+
+
+def render_v5_sections(judg: Dict[str, Any], final: Optional[Dict[str, Any]], rec: Dict[str, Any]) -> str:
+    """Group judgments (model labels, k-vote) + NOT-EXECUTED action. Literals come from trusted group views."""
+    out = ["## Phán đoán theo nhóm (model gán nhãn, đồng thuận k lần; không phải dữ kiện)"]
+    for g, v in judg["groups"].items():
+        if v["status"] != "JUDGED":
+            out.append(f"- {J_GROUP_VI.get(g, g)}: không có dữ liệu")
+            continue
+        c = v["consensus"]
+        refs = "; ".join(f"{h} = {json.dumps({k: x for k, x in v['literals'][h].items() if k != 'handle'}, ensure_ascii=False)[:160]}"
+                         for h in c["refs"]) or "(không có)"
+        out.append(f"- {J_GROUP_VI.get(g, g)}: {J_LABEL_VI.get(c['label'], c['label'])} — đồng thuận {c['agree']}/{c['k']}"
+                   + (" (có bất đồng)" if c["disagreement"] else "") + f" — refs: {refs}")
+    out += ["", "## Đề xuất hành động (CHƯA thực thi)"]
+    if final:
+        out.append(f"- Agent đề xuất: {final.get('proposed_action')} (rủi ro model đánh giá: {final.get('risk_assessment')})")
+    else:
+        out.append("- Agent đề xuất: KHÔNG CÓ (không có final hợp lệ)")
+    out.append(f"- Sau policy {rec['policy']}: **{rec['action']}** — cần người quyết định; không thực hiện cách ly.")
+    out += [f"  - {d}" for d in rec["derivation"]]
+    return "\n".join(out)

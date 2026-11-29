@@ -57,9 +57,10 @@ def build_parser() -> argparse.ArgumentParser:
     pv.add_argument("--think", action="store_true", help="Enable Qwen thinking mode")
     pv.add_argument("--no-agent", action="store_true",
                     help="Run detector + report only, skip the SLM assessment")
-    pv.add_argument("--agent-mode", choices=("v1", "multistep", "multistep-repair", "v4.3"), default="v1",
+    pv.add_argument("--agent-mode", choices=("v1", "multistep", "multistep-repair", "v4.3", "v5"), default="v1",
                     help="Opt in to versioned imports-driven multi-step investigation; "
-                         "v4.3 = imports query + PE structure facts + two-step final (TASK 09A)")
+                         "v4.3 = imports query + PE structure facts + two-step final (TASK 09A); "
+                         "v5 = evidence-first: 09B tools + per-group k-vote judgments + action-policy-v1 (TASK 09C)")
 
     return parser
 
@@ -106,7 +107,11 @@ def main(argv=None) -> int:
                 acfg = replace(acfg, max_iterations=args.max_iters)
             if args.think:
                 acfg = replace(acfg, think=True)
-            if args.agent_mode == "v4.3" and not args.no_agent:
+            if args.agent_mode == "v5" and not args.no_agent:
+                from investigation_v4 import application as v43, application_v5 as v5
+                result = v5.investigate(config, file=args.file, case_id=args.case_id,
+                                        agent_config_=v43.agent_config(acfg, args.max_iters))
+            elif args.agent_mode == "v4.3" and not args.no_agent:
                 from investigation_v4 import application as v43
                 result = v43.investigate(config, file=args.file, case_id=args.case_id,
                                          agent_config_=v43.agent_config(acfg, args.max_iters))
