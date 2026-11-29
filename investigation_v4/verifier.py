@@ -161,7 +161,7 @@ def _in_scope(claim: str, entry: Dict[str, Any], table_value: Dict[str, Any]) ->
 
 
 def check_absence_claims(obj: Dict[str, Any], ledger_entries: List[Dict[str, Any]],
-                         table_value: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+                         table_value: Optional[Dict[str, Any]], strings_items=None) -> Dict[str, Any]:
     """v4.1: every absence_claims item must cite an EXHAUSTED ledger Qk whose scope contains it, and free-text
     absence sentences are rejected unless the existing narrow whitelist covers them (whitelist/deny-list unchanged).
     Never edits the model's text; returns accepted / rejected lists for the trace."""
@@ -171,6 +171,10 @@ def check_absence_claims(obj: Dict[str, Any], ledger_entries: List[Dict[str, Any
         e = led.get(ac["scope_ref"])
         if e is None:
             why = "UNKNOWN_SCOPE_REF"
+        elif str(e["kind"]).startswith("STR_"):   # TASK 09A.2 v5.2: strings scope (bounded classified list)
+            from . import strings_query
+            why = ("SCOPE_NOT_EXHAUSTED" if not e["exhausted"] else
+                   "NO_COMMITTED_STRINGS" if strings_items is None else strings_query.in_scope(ac["api_or_prefix"], e, strings_items))
         elif table_value is None:
             why = "NO_COMMITTED_TABLE"
         elif not e["exhausted"]:
@@ -181,7 +185,7 @@ def check_absence_claims(obj: Dict[str, Any], ledger_entries: List[Dict[str, Any
     free = []
     viewed = {i for e in ledger_entries for i in e.get("indices", [])}
     qlog = [{"by": e["kind"], "value": e["value"], "total_matches": e["total_matches"], "indices": e.get("indices", [])}
-            for e in ledger_entries if e["kind"] != "INDEX"]
+            for e in ledger_entries if e["kind"] != "INDEX" and not str(e["kind"]).startswith("STR_")]
     for text in _texts(obj):
         for sent in SENT_SPLIT.split(text):
             if ABSENCE_RE.search(sent) and not LIMITATION_RE.search(sent):

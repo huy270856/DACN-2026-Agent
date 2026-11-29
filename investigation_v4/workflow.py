@@ -53,8 +53,11 @@ def _table_value(state):
 
 def run(case_path, cfg, v4: V4Config, registry, orch, policy, *, question: str, planner=None,
         decoding: Optional[DecodingOptions] = None, events=None, tools=DEFAULT_TOOLS,
-        f2_ext: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """f2_ext (TASK 09C, v5.0 opt-in): {"schema", "keys", "extra", "stage_note"} extends ONLY the v4.3 F2 step."""
+        f2_ext: Optional[Dict[str, Any]] = None, t1: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """f2_ext (TASK 09C, v5.0 opt-in): {"schema", "keys", "extra", "stage_note"} extends ONLY the v4.3 F2 step.
+    t1 (TASK 09A.2 v5.2 opt-in): {"first_n", "f1_schema", "before_f2"} adds T0 strings summary + QUERY_STRINGS
+    (shares the query budget), string scopes in the ledger, and a hook run once before F2 (J on retrieved items)."""
+    from . import strings_query as SQ
     started = time.monotonic()
     events = events if events is not None else []
     state = _read(case_path)
@@ -88,6 +91,9 @@ def run(case_path, cfg, v4: V4Config, registry, orch, policy, *, question: str, 
     v43 = v4.contract_version == "4.3"
     f_step, f1_obj, f1_dropped, step_repair = None, None, [], {"F1": False, "F2": False}  # v4.3 two-step final
     result["absence_repair_used"] = False
+    viewed_strings: Dict[str, Dict[str, Any]] = {}
+    strings_log: List[Dict[str, Any]] = []
+    f2_dynamic: Dict[str, Any] = {}
     reserve = 8192 + 2 * cfg.num_predict
     try:
         planner = planner or V4Planner(cfg, decoding)
@@ -122,17 +128,25 @@ def run(case_path, cfg, v4: V4Config, registry, orch, policy, *, question: str, 
                         available += (["QUERY_IMPORTS"] if queries_left > 0 else [])
                     elif queries_left > 0:
                         available.append("READ_TABLE")
+                if t1 is not None and SQ.evidence(state) is not None and queries_left > 0:
+                    available.append("QUERY_STRINGS")
                 available.append("ANSWER")
             v41 = v4.contract_version in ("4.1", "4.2", "4.3")   # ledger-bound absence
             v42 = v4.contract_version == "4.2"
             led = ledger.build(query_log, index_listed, table)
+            if t1 is not None:
+                sev = SQ.evidence(state)
+                led = led + SQ.ledger(strings_log, len(led) + 1, bool(sev and sev["value"]["items_truncated"]))
             extra = ({"coverage_ledger": [{k: e[k] for k in ("id", "kind", "value", "total_matches", "returned", "exhausted")}
                                           for e in led], "coverage_summary": ledger.summary(led)}
                      if (v41 and final_stage and not (v43 and f_step == "F1")) else None)
             if v43 and f_step == "F2":
                 extra = dict(extra or {}, f1_findings=copy.deepcopy((f1_obj or {}).get("findings", [])),
-                             **copy.deepcopy((f2_ext or {}).get("extra", {})))
-            schema = ((contract.f1_schema() if f_step == "F1" else ((f2_ext or {}).get("schema") or contract.f2_schema()))
+                             **copy.deepcopy((f2_ext or {}).get("extra", {})), **copy.deepcopy(f2_dynamic))
+            if t1 is not None:
+                extra = dict(extra or {}, strings_summary=SQ.summary(state, t1["first_n"]),
+                             viewed_strings=[viewed_strings[h] for h in sorted(viewed_strings, key=lambda h: int(h[1:]))])
+            schema = ((((t1 or {}).get("f1_schema") or contract.f1_schema()) if f_step == "F1" else ((f2_ext or {}).get("schema") or contract.f2_schema()))
                        if (v43 and final_stage)
                       else contract.final_schema(v4.contract_version) if final_stage else contract.action_schema(
                 available, tool_ids=[s["tool_id"] for s in offered]))
@@ -142,11 +156,18 @@ def run(case_path, cfg, v4: V4Config, registry, orch, policy, *, question: str, 
                                    retrieval_mode=v4.retrieval_mode, max_context_chars=v4.max_context_chars,
                                    last_result=last_result, repair_error=feedback, extra=extra)
             shown |= ({e["handle"] for e in proj["facts"]["evidence"]} | {x["handle"] for x in proj["facts"]["viewed_imports"]}
-                      | {x["handle"] for x in proj["facts"].get("structure_facts", [])})
+                      | {x["handle"] for x in proj["facts"].get("structure_facts", [])}
+                      | {x["handle"] for x in proj["facts"].get("viewed_strings", [])}
+                      | {x["handle"] for c in ((proj["facts"].get("strings_summary") or {}).get("first_items_per_category") or {}).values()
+                         for x in c})
+            for x in proj["facts"].get("viewed_strings", []) + [x for c in ((proj["facts"].get("strings_summary") or {})
+                                                                .get("first_items_per_category") or {}).values() for x in c]:
+                handles.s[x["handle"]] = dict(x)
             system = contract.SYSTEM + (({"F1": contract.STAGE_F1, "F2": contract.STAGE_F2 + (f2_ext or {}).get("stage_note", "")}[f_step])
                                         if (v43 and final_stage)
                                         else contract.SYSTEM_42 if v42 else contract.SYSTEM_41 if v41 else "") + (contract.STAGE_FORCED if forced else contract.STAGE_FINAL if finalizing
                                         else contract.STAGE_ACTION)
+            system += (t1 or {}).get("system_note", "")
             ctx = {"system": system, "user": proj["user"], "facts": proj["facts"], "schema": schema,
                    "finalization_stage": final_stage, "remaining_s": min(remaining, cfg.inference_timeout_s)}
             from evaluation.task05c.agent_replay import _assert_no_ground_truth
@@ -200,6 +221,10 @@ def run(case_path, cfg, v4: V4Config, registry, orch, policy, *, question: str, 
                     finalizing = True
                     continue
                 f1_obj, f1_dropped, f_step, finalizing = copy.deepcopy(obj), list(neg), "F2", True
+                if t1 is not None and t1.get("before_f2") is not None:
+                    t_hook = time.monotonic()
+                    f2_dynamic = t1["before_f2"](copy.deepcopy(viewed), copy.deepcopy(viewed_strings)) or {}
+                    result["t1_before_f2_s"] = time.monotonic() - t_hook
                 continue
             f2_obj = None
             if v43 and final_stage and f_step == "F2":
@@ -218,7 +243,9 @@ def run(case_path, cfg, v4: V4Config, registry, orch, policy, *, question: str, 
                 checks = verifier.verify(vobj, shown_handles=shown, handles=handles, table_value=_table_value(state),
                                          viewed_indices=viewed.keys(), query_log=query_log)
                 if v41:
-                    ab = verifier.check_absence_claims(vobj, led, _table_value(state))
+                    sev = SQ.evidence(state) if t1 is not None else None
+                    ab = verifier.check_absence_claims(vobj, led, _table_value(state),
+                                                       strings_items=sev["value"]["items"] if sev else None)
                     if v42:  # presence-only statements: any negated statement is rejected (stricter than 4.1)
                         ab["free_text_absence_rejected"] = verifier.statement_absence(obj)
                         ab["has_rejections"] = bool(ab["rejected"] or ab["free_text_absence_rejected"])
@@ -283,7 +310,25 @@ def run(case_path, cfg, v4: V4Config, registry, orch, policy, *, question: str, 
                                else "analyzer did not produce evidence; answer with what is shown"}
                 continue
             try:
-                if action == "LIST_IMPORT_INDEX":
+                if action == "QUERY_STRINGS":
+                    result["query_attempts"] += 1
+                    key = ("STR", obj["by"], obj["value"].lower(), obj["page"])
+                    if key in query_keys:
+                        last_result = {"action": action, "outcome": "NO_INFORMATION_GAIN",
+                                       "note": "identical to an earlier request; budget used"}
+                    else:
+                        query_keys.add(key)
+                        r = SQ.query(state, obj["by"], obj["value"], obj["page"])
+                        for e in r["entries"]:
+                            viewed_strings.setdefault(e["handle"], e)
+                        strings_log.append({"by": obj["by"], "value": obj["value"], "total_matches": r["total_matches"],
+                                            "handles": [e["handle"] for e in r["entries"]]})
+                        last_result = {"action": action, "outcome": "OK", "by": obj["by"], "value": obj["value"],
+                                       "page": obj["page"], "total_matches": r["total_matches"],
+                                       "returned": len(r["entries"]), "next_page": r["next_page"]}
+                        turn["strings_query_result"] = copy.deepcopy(r)
+                        events.append({"stage": "COMMITTED_EVIDENCE_STRINGS_QUERY", "result": copy.deepcopy(r)})
+                elif action == "LIST_IMPORT_INDEX":
                     r = query.list_import_index(state)
                     index_listed = True
                     last_result = {"action": action, "outcome": "OK", "dll_count": len(r["dlls"])}
@@ -314,6 +359,11 @@ def run(case_path, cfg, v4: V4Config, registry, orch, policy, *, question: str, 
                     turn["query_result"] = copy.deepcopy(r)
                     if r is not None:
                         events.append({"stage": "COMMITTED_EVIDENCE_QUERY", "result": copy.deepcopy(r)})
+            except SQ.StringsQueryError as exc:
+                turn["query_error"] = exc.code
+                last_result = {"action": action, "outcome": "ERROR", "error": exc.code,
+                               "hint": "CATEGORY must be a listed category; SUBSTRING is a literal of 3-64 printable "
+                                       "characters without * ? [ ]; page must exist"}
             except query.QueryError as exc:
                 turn["query_error"] = exc.code
                 last_result = {"action": action, "outcome": "ERROR", "error": exc.code,
@@ -336,6 +386,10 @@ def run(case_path, cfg, v4: V4Config, registry, orch, policy, *, question: str, 
                           "resolved_sources": (result.get("verification") or {}).get("resolved_sources", []),
                           "table_evidence_present": table_value is not None,
                           "coverage_ledger": ledger.build(query_log, index_listed, table_value),
+                          "strings_ledger": (SQ.ledger(strings_log, len(ledger.build(query_log, index_listed, table_value)) + 1,
+                                                       bool(SQ.evidence(final_state) and SQ.evidence(final_state)["value"]["items_truncated"]))
+                                             if t1 is not None else None),
+                          "viewed_strings": sorted(viewed_strings) if t1 is not None else None,
                           "semantic_grounding": "PENDING_INDEPENDENT_REVIEW"},
         final_state=final_state, final_revision=final_state["revision"], latency_s=time.monotonic() - started,
         charged_tokens=charged, events=copy.deepcopy(events),

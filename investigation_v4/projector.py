@@ -32,6 +32,7 @@ class HandleMap:
     def __init__(self):
         self.e: Dict[str, str] = {}
         self.f: Dict[str, Dict[str, Any]] = {}   # TASK 08: F-handle -> committed structure fact (trusted copy)
+        self.s: Dict[str, Dict[str, Any]] = {}   # TASK 09A.2 v5.2: S-handle -> committed pe_strings item (trusted copy)
 
     def e_handle(self, evidence_id: str) -> str:
         if evidence_id not in self.e:
@@ -48,6 +49,9 @@ class HandleMap:
                 if h == handle:
                     return {"kind": "EVIDENCE", "evidence_id": eid}
             return None
+        if handle.startswith("S") and handle in self.s:
+            x = self.s[handle]
+            return {"kind": "STRING_ITEM", "literal": f"{x['category']}:{x['value']}", "trust_level": "UNTRUSTED_CONTENT"}
         if handle.startswith("F") and handle in self.f:
             return {"kind": "STRUCTURE_FACT", "fact": dict(self.f[handle])}
         if handle.startswith("I") and handle[1:].isdigit() and str(int(handle[1:])) == handle[1:]:

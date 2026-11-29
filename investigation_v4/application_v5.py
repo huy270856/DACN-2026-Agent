@@ -51,8 +51,10 @@ def collect(orch, registry, path) -> list:
         state = cm.read_json(path)
         spec = next(s for s in registry.list_tools() if s["tool_id"] == tid) if hasattr(registry, "list_tools") \
             else registry.get_tool(tid)
+        t0 = time.monotonic()
         rec = orch.run_tool_call(_call(state, spec, args, limits), path)
-        log.append({"tool_id": tid, "outcome": rec.outcome, "reason_code": rec.reason_code})
+        log.append({"tool_id": tid, "outcome": rec.outcome, "reason_code": rec.reason_code,
+                    "latency_s": round(time.monotonic() - t0, 3)})
     return log
 
 
@@ -64,7 +66,7 @@ def _sig_status(state):
 def investigate(config, *, file: Optional[str] = None, case_id: Optional[str] = None, agent_config_=None,
                 planner=None, j_planner_for_seed=None, seed: int = 42, v5: Optional[J.V5Config] = None) -> Dict[str, Any]:
     started = time.monotonic()
-    v5 = v5 or J.V5Config()
+    v5 = v5 or J.V52_CONFIG   # TASK 09A.2: CLI default = v5.2 (v5.1 = J.V5Config(), v5.0 = J.V50_CONFIG)
     if file is not None:
         try:
             if Path(file).stat().st_size > v43.MAX_BYTES:
@@ -101,18 +103,37 @@ def investigate(config, *, file: Optional[str] = None, case_id: Optional[str] = 
         from dataclasses import replace
         jcfg = cfg if v5.j_temperature is None else replace(cfg, temperature=v5.j_temperature)   # J only
         j_planner_for_seed = lambda s: v4w.V4Planner(jcfg, DecodingOptions(seed=s, num_ctx=12288))  # noqa: E731
-    t_j = time.monotonic()
-    judg = J.run_judgments(state, j_planner_for_seed, v5, seed,
-                           remaining_s=lambda: min(cfg.inference_timeout_s, cfg.wall_clock_s - (time.monotonic() - started)))
-    j_latency = time.monotonic() - t_j
+    remaining = lambda: min(cfg.inference_timeout_s, cfg.wall_clock_s - (time.monotonic() - started))  # noqa: E731
     events: list = []
     policy = audit.attach(orch, events)
     dec = DecodingOptions(seed=seed, num_ctx=12288)
-    f2_ext = {"schema": contract.f2_schema_v5(), "keys": contract.V5_F2_KEYS, "stage_note": contract.STAGE_F2_V5,
-              "extra": {"group_judgments": J.consensus_view(judg)}}
+    tiered = v5.j_contract == "5.2"
+    holder: Dict[str, Any] = {}
+    t1 = None
+    if tiered:   # v5.2: J runs AFTER the SLM retrieval steps (T1), on T0 summary + retrieved items, before F2
+        def before_f2(viewed_imports, viewed_strings):
+            t_j = time.monotonic()
+            holder["judg"] = J.run_judgments(cm.validate_case(cm.read_json(path)), j_planner_for_seed, v5, seed,
+                                             remaining_s=remaining,
+                                             tiered={"first_n": v5.strings_first_n, "viewed_imports": viewed_imports,
+                                                     "viewed_strings": viewed_strings})
+            holder["j_latency"] = time.monotonic() - t_j
+            return {"group_judgments": J.consensus_view(holder["judg"])}
+        t1 = {"first_n": v5.strings_first_n, "f1_schema": contract.f1_schema_v52(), "before_f2": before_f2,
+              "system_note": contract.STAGE_T1_V52}
+        f2_ext = {"schema": contract.f2_schema_v52(), "keys": contract.V5_F2_KEYS, "stage_note": contract.STAGE_F2_V52}
+    else:
+        t_j = time.monotonic()
+        holder["judg"] = J.run_judgments(state, j_planner_for_seed, v5, seed, remaining_s=remaining)
+        holder["j_latency"] = time.monotonic() - t_j
+        f2_ext = {"schema": contract.f2_schema_v5(), "keys": contract.V5_F2_KEYS, "stage_note": contract.STAGE_F2_V5,
+                  "extra": {"group_judgments": J.consensus_view(holder["judg"])}}
     report = v4w.run(path, cfg, V4Config(retrieval_mode="QUERY", contract_version="4.3"), registry, orch, policy,
                      question=QUESTION, planner=planner or v4w.V4Planner(cfg, dec), decoding=dec, events=events,
-                     tools=(), f2_ext=f2_ext)
+                     tools=(), f2_ext=f2_ext, t1=t1)
+    judg = holder.get("judg") or {"config": J.asdict(v5), "seeds": v5.seeds(seed), "groups": {},
+                                  "status": "NOT_RUN_NO_F2_REACHED"}
+    j_latency = holder.get("j_latency")
     final = report.get("final")
     detector = report.get("detector_context")
     final_state = report["final_state"]
@@ -125,9 +146,13 @@ def investigate(config, *, file: Optional[str] = None, case_id: Optional[str] = 
     else:                         # v5.1: action-policy-v2 with explicit BLOCKING / ADVISORY flag classes
         proposed = (final or {}).get("proposed_action")
         flags = list((report.get("verification") or {}).get("flags", [])) if final is not None else ["no_valid_final"]
+        if tiered and not judg["groups"]:
+            flags = flags + ["j_group_not_judged"]   # F2 never reached -> J never ran: BLOCKING
         rec = action_policy.decide_v2((detector or {}).get("predicted_label"), judg["groups"], proposed,
-                                      _sig_status(final_state), flags)
-    report.update(schema_version=contract.VERSION_51 if v5.j_contract == "5.1" else contract.VERSION_50, agent_mode=MODE, track="RAW_PE_E2E", question=QUESTION,
+                                      _sig_status(final_state), flags, version="2.1" if tiered else "2")
+    report.update(schema_version={"5.0": contract.VERSION_50, "5.1": contract.VERSION_51,
+                                  "5.2": contract.VERSION_52}[v5.j_contract],
+                  slm_turn_latency_s=[t.get("latency_s") for t in report.get("turns", [])], agent_mode=MODE, track="RAW_PE_E2E", question=QUESTION,
                   v5_config=J.asdict(v5), trusted_collection=collection, group_judgments=judg,
                   j_latency_s=j_latency, v43_effective_recommendation=report.get("effective_recommendation"),
                   effective_recommendation=rec, total_latency_s=time.monotonic() - started)

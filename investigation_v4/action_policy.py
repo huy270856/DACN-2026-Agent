@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Any, Dict, Optional
 
 POLICY = "action-policy-v1"
-ACTIONS = ("ALLOW", "MONITOR", "MANUAL_REVIEW", "QUARANTINE_PROPOSED")
+ACTIONS = ("ALLOW", "MONITOR", "MANUAL_REVIEW", "QUARANTINE_PROPOSED", "BLOCK_EXECUTION_PROPOSED")
 
 
 def _grounded(g: Dict[str, Any]) -> bool:
@@ -18,22 +18,24 @@ def _grounded(g: Dict[str, Any]) -> bool:
 
 
 def decide(detector_label: Optional[str], j_groups: Dict[str, Dict[str, Any]], proposed: Optional[str],
-           signature_status: Optional[str]) -> Dict[str, Any]:
+           signature_status: Optional[str], *, block: str = "QUARANTINE_PROPOSED") -> Dict[str, Any]:
     lab = {k: (v.get("consensus") or {}).get("label") for k, v in j_groups.items() if v.get("status") == "JUDGED"}
     suspicious = sorted(k for k, l in lab.items() if l == "SUSPICIOUS")
     grounded = [k for k in suspicious if _grounded(j_groups[k])]
     deriv = [f"detector={detector_label}; J={lab}; agent_proposed={proposed}; signature={signature_status}"]
-    action = proposed if proposed in ACTIONS else None
+    action = proposed if (proposed in ACTIONS and proposed != "QUARANTINE_PROPOSED") or proposed == block else None
+    if proposed in ("QUARANTINE_PROPOSED", "BLOCK_EXECUTION_PROPOSED") and proposed != block:
+        action = None   # wrong block enum for this policy version -> treated as no valid proposal
     if action is None:
         action = "MANUAL_REVIEW"
         deriv.append("no valid Agent proposed_action -> MANUAL_REVIEW")
-    if action == "QUARANTINE_PROPOSED" and len(grounded) < 2:
+    if action == block and len(grounded) < 2:
         action = "MANUAL_REVIEW"
-        deriv.append(f"QUARANTINE_PROPOSED needs >=2 grounded SUSPICIOUS groups, have {grounded} -> MANUAL_REVIEW")
-    if (action == "QUARANTINE_PROPOSED" and signature_status == "VALID"
+        deriv.append(f"{block} needs >=2 grounded SUSPICIOUS groups, have {grounded} -> MANUAL_REVIEW")
+    if (action == block and signature_status == "VALID"
             and lab.get("SIGNATURE_PUBLISHER") == "BENIGN_EXPLANATION" and lab.get("LOCATION_CONTEXT") != "SUSPICIOUS"):
         action = "MANUAL_REVIEW"
-        deriv.append("signature VALID + SIGNATURE_PUBLISHER BENIGN_EXPLANATION + LOCATION not SUSPICIOUS -> no quarantine, MANUAL_REVIEW")
+        deriv.append(f"signature VALID + SIGNATURE_PUBLISHER BENIGN_EXPLANATION + LOCATION not SUSPICIOUS -> no {block}, MANUAL_REVIEW")
     if action == "ALLOW" and not (str(detector_label).lower() == "benign" and not suspicious):
         action = "MONITOR"
         deriv.append(f"ALLOW requires detector benign and no SUSPICIOUS group (suspicious={suspicious}) -> MONITOR")
@@ -45,6 +47,7 @@ def decide(detector_label: Optional[str], j_groups: Dict[str, Dict[str, Any]], p
 
 # ---- action-policy-v2 (TASK 09C rev 2) ----
 POLICY_V2 = "action-policy-v2"
+POLICY_V21 = "action-policy-v2.1"   # TASK 09A.2 v5.2: BLOCK_EXECUTION_PROPOSED replaces QUARANTINE_PROPOSED
 FLAG_CLASSES_VERSION = "v5-flag-classes-1"
 # Explicit, versioned lists. Any flag NOT listed is BLOCKING (fail-closed).
 ADVISORY_FLAGS = frozenset({
@@ -76,7 +79,7 @@ def j_flags(j_groups: Dict[str, Dict[str, Any]]) -> list:
 
 
 def decide_v2(detector_label: Optional[str], j_groups: Dict[str, Dict[str, Any]], proposed: Optional[str],
-              signature_status: Optional[str], flags) -> Dict[str, Any]:
+              signature_status: Optional[str], flags, *, version: str = "2") -> Dict[str, Any]:
     """v2: BLOCKING flags force MANUAL_REVIEW; ADVISORY flags are reported only. COMMON_IN_BENIGN is not suspicious.
     Otherwise the v1 rules apply (SIGNATURE_PUBLISHER benign = BENIGN_EXPLANATION or COMMON_IN_BENIGN)."""
     cls = classify(list(flags) + j_flags(j_groups))
@@ -84,7 +87,8 @@ def decide_v2(detector_label: Optional[str], j_groups: Dict[str, Dict[str, Any]]
     sp = (groups.get("SIGNATURE_PUBLISHER") or {}).get("consensus") or {}
     if sp.get("label") == "COMMON_IN_BENIGN":     # treat as benign for the signature rule (policy view only)
         groups["SIGNATURE_PUBLISHER"] = dict(groups["SIGNATURE_PUBLISHER"], consensus=dict(sp, label="BENIGN_EXPLANATION"))
-    rec = decide(detector_label, groups, proposed, signature_status)
+    block = "BLOCK_EXECUTION_PROPOSED" if version == "2.1" else "QUARANTINE_PROPOSED"
+    rec = decide(detector_label, groups, proposed, signature_status, block=block)
     if sp.get("label") == "COMMON_IN_BENIGN":
         rec["derivation"].insert(1, "SIGNATURE_PUBLISHER COMMON_IN_BENIGN treated as BENIGN_EXPLANATION by policy (label unchanged)")
     rec["derivation"].insert(1, f"flags {cls['version']}: blocking={cls['blocking']} advisory={cls['advisory']}")
@@ -92,5 +96,5 @@ def decide_v2(detector_label: Optional[str], j_groups: Dict[str, Dict[str, Any]]
         rec["derivation"].insert(-1, "BLOCKING flags present -> MANUAL_REVIEW")
         rec["action"] = "MANUAL_REVIEW"
         rec["derivation"][-1] = "effective=MANUAL_REVIEW"
-    rec.update(policy=POLICY_V2, flag_classes=cls)
+    rec.update(policy=POLICY_V21 if version == "2.1" else POLICY_V2, flag_classes=cls)
     return rec

@@ -145,7 +145,7 @@ def test_v5_application_mock(tmp_path):
     seeds = J.V5Config().seeds(42)
     js = {"SIGNATURE_PUBLISHER": [{"label": "BENIGN_EXPLANATION", "refs": ["SIG1"], "note": "signed"}] * 3,
           "LOCATION_CONTEXT": [{"label": "BENIGN_EXPLANATION", "refs": ["LOC1"], "note": "system dir"}] * 3}
-    res = v5.investigate(cfg, file=str(NOTEPAD), planner=MockV5F(), j_planner_for_seed=JMock(js, seeds))
+    res = v5.investigate(cfg, file=str(NOTEPAD), planner=MockV5F(), j_planner_for_seed=JMock(js, seeds), v5=J.V5Config())
     assert res["agent_mode"] == "v5" and all(c["outcome"] == "SUCCESS" for c in res["trusted_collection"])
     assert res["group_labels"]["SIGNATURE_PUBLISHER"] == "BENIGN_EXPLANATION"
     rep = json.loads(Path(res["report_paths"]["json"]).read_text(encoding="utf-8"))

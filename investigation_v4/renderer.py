@@ -19,6 +19,12 @@ def _scope(e: Dict[str, Any]) -> str:
         return f"{e['id']}: chỉ mục DLL của bảng import"
     if e["kind"] == "DLL":
         return f"{e['id']}: toàn bộ entry của {e['value']} ({e['returned']}/{e['total_matches']})"
+    if e["kind"] == "STR_CATEGORY":
+        return (f"{e['id']}: chuỗi đã phân loại loại {e['value']} ({e['returned']}/{e['total_matches']}; danh sách có giới hạn, "
+                "không phải toàn bộ file)")
+    if e["kind"] == "STR_SUBSTRING":
+        return (f"{e['id']}: chuỗi đã phân loại chứa '{e['value']}' ({e['returned']}/{e['total_matches']}; danh sách có giới "
+                "hạn, không phải toàn bộ file)")
     return f"{e['id']}: tên bắt đầu bằng '{e['value']}' ({e['returned']}/{e['total_matches']})"
 
 
