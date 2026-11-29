@@ -76,3 +76,9 @@ Mỗi mục: Task · Vấn đề · Bằng chứng · Quyết định/hướng x
 - **Vấn đề:** J (phán đoán theo nhóm) phải chạy trên evidence đầy đủ và đưa kết quả vào F2. Trong v4.3, Agent tự chọn chạy `pe_structure`/`pe_imports_table`, nên nếu Agent bỏ qua tool thì J không có dữ liệu; chen J vào giữa vòng lặp thì phải sửa sâu workflow v4.3.
 - **Quyết định:** v5.0 là evidence-first. Trusted workflow chạy cả 6 analyzer (detector, structure, imports table, 4 tool 09B) qua D1–D9 với `requested_by=workflow` và tham số pinned; vòng v4.3 nhận `tools=()` nên Agent chỉ còn LIST_IMPORT_INDEX/QUERY_IMPORTS/ANSWER. J chạy trước vòng lặp. Workflow v4.3 chỉ thêm hook `f2_ext` (opt-in) để mở rộng F2 schema và đưa J đã đồng thuận vào context chỉ đọc. Guard chống rò ground truth (`"label":`) giữ nguyên; key J gửi F2 đổi thành `judgment`.
 - **Trạng thái:** RESOLVED về engineering. Hệ quả: v5 không còn đo được khả năng Agent tự chọn tool.
+
+## A10. Demo MVP không có ca nào Agent tự đề xuất chặn
+- **Task:** 09A.2 / 09D
+- **Vấn đề:** trên mọi fixture lành tính, kể cả bản svchost.exe giả có MOTW và NAME_MASQUERADE, Agent v5.1/v5.2 chỉ đề xuất MONITOR hoặc MANUAL_REVIEW. Luồng "Agent đề xuất BLOCK → người duyệt → chặn" vì vậy không thể minh hoạ bằng mẫu thật hiện có, và không được ép model.
+- **Quyết định (Owner):** demo dùng luồng do NGƯỜI DÙNG yêu cầu (`prevention request`, requester=USER), vẫn đi qua D8. Luồng AGENT chỉ được kiểm bằng MOCK planner. Luồng AGENT trên mẫu thật chờ có mẫu SOREL đã disarm và có văn bản cho phép.
+- **Trạng thái:** PARTIAL. Ngoài ra: rollback chưa có request D8 riêng, và file request/journal chưa được ký; phải xử lý cả hai trước khi bật live NTFS.
