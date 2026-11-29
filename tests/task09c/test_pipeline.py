@@ -61,6 +61,13 @@ class TestMonitoringPipeline(unittest.TestCase):
                 pipe.submit_event(_file_event(txt_path, "FILE_CREATED"))
                 pipe.submit_event(_file_event(gone_path, "FILE_RENAMED"))
                 pipe.flush(timeout=2.0)
+                # TASK 09D: flush() can return in the window after a debounce timer popped its key but before the
+                # event was processed (observed flaky 2/15 standalone). Poll the observable outcome (bounded) instead
+                # of relying on flush alone; the monitoring module itself is unchanged.
+                deadline = time.monotonic() + 5.0
+                while time.monotonic() < deadline and (pipe.metrics.filtered_non_pe < 2 or len(sink.snapshot()) < 1):
+                    time.sleep(0.01)
+                pipe.flush(timeout=2.0)
             finally:
                 pipe.stop()
 
