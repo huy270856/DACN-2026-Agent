@@ -87,7 +87,7 @@ def render_v43(final, ledger, absence, resolved_sources, detector, question) -> 
 
 # ---- TASK 09C investigation-v5.0 (additive) ----
 J_LABEL_VI = {"SUSPICIOUS": "SUSPICIOUS (đáng ngờ)", "BENIGN_EXPLANATION": "BENIGN_EXPLANATION (có giải thích lành tính)",
-              "IRRELEVANT": "IRRELEVANT (không liên quan)", "NO_CONSENSUS": "NO_CONSENSUS (không đạt đa số)"}
+              "IRRELEVANT": "IRRELEVANT (không liên quan)", "COMMON_IN_BENIGN": "COMMON_IN_BENIGN (thường gặp ở phần mềm lành tính)", "NO_CONSENSUS": "NO_CONSENSUS (không đạt đa số)"}
 J_GROUP_VI = {"STRUCTURE": "Cấu trúc PE", "IMPORTS": "Import", "STRINGS": "Chuỗi (UNTRUSTED_CONTENT)",
               "SIGNATURE_PUBLISHER": "Chữ ký / nhà phát hành", "LOCATION_CONTEXT": "Vị trí file / MOTW"}
 
@@ -111,4 +111,9 @@ def render_v5_sections(judg: Dict[str, Any], final: Optional[Dict[str, Any]], re
         out.append("- Agent đề xuất: KHÔNG CÓ (không có final hợp lệ)")
     out.append(f"- Sau policy {rec['policy']}: **{rec['action']}** — cần người quyết định; không thực hiện cách ly.")
     out += [f"  - {d}" for d in rec["derivation"]]
+    fc = rec.get("flag_classes")
+    if fc:
+        out += ["", f"## Cờ của verifier/J ({fc['version']})",
+                "- BLOCKING (buộc MANUAL_REVIEW): " + (", ".join(fc["blocking"]) or "(không có)"),
+                "- ADVISORY (chỉ ghi chú, không hạ đề xuất): " + (", ".join(fc["advisory"]) or "(không có)")]
     return "\n".join(out)

@@ -76,7 +76,7 @@ def test_j_majority_no_consensus_and_unknown_ref():
 
 
 def test_v5config_versioned_and_validated():
-    assert J.V5Config().version == "investigation-v5.0-config-2"
+    assert J.V5Config().version == "investigation-v5.1-config-3" and J.V50_CONFIG.version == "investigation-v5.0-config-2"
     with pytest.raises(ValueError):
         J.V5Config(k=2)
     small = J.run_judgments(_state(), JMock({}, J.V5Config().seeds(42)), J.V5Config(max_group_chars=50), 42)
@@ -149,7 +149,7 @@ def test_v5_application_mock(tmp_path):
     assert res["agent_mode"] == "v5" and all(c["outcome"] == "SUCCESS" for c in res["trusted_collection"])
     assert res["group_labels"]["SIGNATURE_PUBLISHER"] == "BENIGN_EXPLANATION"
     rep = json.loads(Path(res["report_paths"]["json"]).read_text(encoding="utf-8"))
-    assert rep["schema_version"] == "investigation-v5.0" and rep["detector_context"]["predicted_label"] == "benign"
+    assert rep["schema_version"] == "investigation-v5.1" and rep["detector_context"]["predicted_label"] == "benign"
     assert rep["tool_attempts"] == 0   # evidence-first: the Agent is offered no analyzer
     md = Path(res["report_paths"]["markdown"]).read_text(encoding="utf-8")
     assert md.splitlines()[2].startswith("Kết luận detector: BENIGN") and "Phán đoán theo nhóm" in md
@@ -161,3 +161,53 @@ def test_v5_application_mock(tmp_path):
 def test_cli_accepts_v5_mode():
     a = cli.build_parser().parse_args(["investigate", "--file", "x.exe", "--agent-mode", "v5"])
     assert a.agent_mode == "v5"
+
+
+# ---- TASK 09C rev 2 ----
+def test_j_schema_v51_labels_and_prompt():
+    s51, s50 = J.j_schema(["F1"], "5.1"), J.j_schema(["F1"], "5.0")
+    assert "COMMON_IN_BENIGN" in s51["properties"]["label"]["enum"]
+    assert "COMMON_IN_BENIGN" not in s50["properties"]["label"]["enum"]
+    ctx = J.context_for("STRUCTURE", {"items": []}, 1000, "5.1")
+    assert "COMMON_IN_BENIGN" in ctx["system"] and "RARE in legitimate software" in ctx["system"]
+    assert ctx["facts"]["contract"] == "investigation-v5.1-J"
+
+
+def test_j_temperature_separate_from_agent():
+    from agent.config import AgentConfig
+    from investigation_v4 import application as v43
+    assert J.V5Config().j_temperature == 0.7 and v43.agent_config(AgentConfig()).temperature == 0.1
+    assert J.V50_CONFIG.j_temperature is None
+    with pytest.raises(ValueError):
+        J.V5Config(j_temperature=3.0)
+
+
+def test_common_in_benign_not_suspicious():
+    groups = {"STRUCTURE": _g("COMMON_IN_BENIGN"), "IMPORTS": _g("COMMON_IN_BENIGN")}
+    assert AP.decide_v2("benign", groups, "ALLOW", "VALID", [])["action"] == "ALLOW"
+
+
+@pytest.mark.parametrize("flags,proposed,expected,blocking", [
+    ([], "MONITOR", "MONITOR", []),
+    (["free_text_absence_rejected"], "MONITOR", "MONITOR", []),
+    (["numeric_or_entropy_claim_suspected_unverified", "free_text_absence_rejected"], "ALLOW", "ALLOW", []),
+    (["absence_claims_rejected"], "MONITOR", "MANUAL_REVIEW", ["absence_claims_rejected"]),
+    (["source_not_visible"], "ALLOW", "MANUAL_REVIEW", ["source_not_visible"]),
+    (["no_valid_final"], None, "MANUAL_REVIEW", ["no_valid_final"]),
+    (["brand_new_flag"], "MONITOR", "MANUAL_REVIEW", ["brand_new_flag"]),   # unknown -> BLOCKING (fail-closed)
+])
+def test_action_policy_v2_truth_table(flags, proposed, expected, blocking):
+    r = AP.decide_v2("benign", {"STRUCTURE": _g("BENIGN_EXPLANATION")}, proposed, "VALID", flags)
+    assert r["action"] == expected and r["policy"] == "action-policy-v2" and r["flag_classes"]["blocking"] == blocking
+    assert r["derivation"][-1] == f"effective={expected}" and r["execution_status"] == "NOT_EXECUTED"
+    if "brand_new_flag" in flags:
+        assert r["flag_classes"]["unknown_as_blocking"] == ["brand_new_flag"]
+
+
+def test_action_policy_v2_j_flags_block():
+    bad = dict(_g("SUSPICIOUS"), consensus={"label": "SUSPICIOUS", "refs": ["H1"], "agree": 2, "k": 3, "invalid_votes": 1})
+    r = AP.decide_v2("benign", {"STRUCTURE": bad}, "MONITOR", None, [])
+    assert r["action"] == "MANUAL_REVIEW" and "j_invalid_vote" in r["flag_classes"]["blocking"]
+    r = AP.decide_v2("benign", {"STRINGS": {"status": "CONTEXT_BUDGET"}}, "MONITOR", None, [])
+    assert r["action"] == "MANUAL_REVIEW" and "j_group_not_judged" in r["flag_classes"]["blocking"]
+    assert AP.decide_v2("benign", {"STRINGS": {"status": "NO_DATA"}}, "MONITOR", None, [])["action"] == "MONITOR"

@@ -183,6 +183,7 @@ STAGE_F2 = ("\nFINAL STEP 2 of 2 (investigation-v4.3): the step-1 findings are s
 
 # ---- TASK 09C investigation-v5.0 (additive; v4.3 unchanged) ----
 VERSION_50 = "investigation-v5.0"
+VERSION_51 = "investigation-v5.1"   # TASK 09C rev 2: J COMMON_IN_BENIGN + J temperature + action-policy-v2
 RISK = ["LOW", "MEDIUM", "HIGH"]
 PROPOSED_ACTIONS = ["ALLOW", "MONITOR", "MANUAL_REVIEW", "QUARANTINE_PROPOSED"]
 V5_F2_KEYS = ("risk_assessment", "proposed_action")

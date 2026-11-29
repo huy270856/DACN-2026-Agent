@@ -41,3 +41,56 @@ def decide(detector_label: Optional[str], j_groups: Dict[str, Dict[str, Any]], p
     return {"policy": POLICY, "agent_proposed_action": proposed, "action": action,
             "suspicious_groups": suspicious, "grounded_suspicious_groups": grounded, "derivation": deriv,
             "requires_human_decision": True, "execution_status": "NOT_EXECUTED"}
+
+
+# ---- action-policy-v2 (TASK 09C rev 2) ----
+POLICY_V2 = "action-policy-v2"
+FLAG_CLASSES_VERSION = "v5-flag-classes-1"
+# Explicit, versioned lists. Any flag NOT listed is BLOCKING (fail-closed).
+ADVISORY_FLAGS = frozenset({
+    "free_text_absence_rejected",                    # negated sentences already dropped by P1 (not rendered as facts)
+    "numeric_or_entropy_claim_suspected_unverified",  # raw numeric heuristic (regex screen), noted only
+})
+BLOCKING_FLAGS = frozenset({
+    "source_not_visible", "observed_without_source", "finding_flags_present", "detector_relation_without_basis",
+    "absence_claims_rejected", "absence_claim_without_imports_source_suspected", "absence_beyond_coverage_suspected",
+    "score_as_probability_suspected", "no_valid_final", "j_invalid_vote", "j_group_not_judged",
+})
+
+
+def classify(flags) -> Dict[str, list]:
+    adv = [f for f in flags if f in ADVISORY_FLAGS]
+    blk = [f for f in flags if f not in ADVISORY_FLAGS]   # listed BLOCKING or unknown -> BLOCKING
+    return {"version": FLAG_CLASSES_VERSION, "advisory": adv, "blocking": blk,
+            "unknown_as_blocking": [f for f in blk if f not in BLOCKING_FLAGS]}
+
+
+def j_flags(j_groups: Dict[str, Dict[str, Any]]) -> list:
+    out = []
+    for g, v in j_groups.items():
+        if v.get("status") not in ("JUDGED", "NO_DATA"):
+            out.append("j_group_not_judged")       # schema/budget error made a group with data missing
+        elif v.get("status") == "JUDGED" and (v["consensus"].get("invalid_votes") or 0) > 0:
+            out.append("j_invalid_vote")           # unknown / missing ref or schema error in a vote
+    return sorted(set(out))
+
+
+def decide_v2(detector_label: Optional[str], j_groups: Dict[str, Dict[str, Any]], proposed: Optional[str],
+              signature_status: Optional[str], flags) -> Dict[str, Any]:
+    """v2: BLOCKING flags force MANUAL_REVIEW; ADVISORY flags are reported only. COMMON_IN_BENIGN is not suspicious.
+    Otherwise the v1 rules apply (SIGNATURE_PUBLISHER benign = BENIGN_EXPLANATION or COMMON_IN_BENIGN)."""
+    cls = classify(list(flags) + j_flags(j_groups))
+    groups = {k: v for k, v in j_groups.items()}
+    sp = (groups.get("SIGNATURE_PUBLISHER") or {}).get("consensus") or {}
+    if sp.get("label") == "COMMON_IN_BENIGN":     # treat as benign for the signature rule (policy view only)
+        groups["SIGNATURE_PUBLISHER"] = dict(groups["SIGNATURE_PUBLISHER"], consensus=dict(sp, label="BENIGN_EXPLANATION"))
+    rec = decide(detector_label, groups, proposed, signature_status)
+    if sp.get("label") == "COMMON_IN_BENIGN":
+        rec["derivation"].insert(1, "SIGNATURE_PUBLISHER COMMON_IN_BENIGN treated as BENIGN_EXPLANATION by policy (label unchanged)")
+    rec["derivation"].insert(1, f"flags {cls['version']}: blocking={cls['blocking']} advisory={cls['advisory']}")
+    if cls["blocking"] and rec["action"] != "MANUAL_REVIEW":
+        rec["derivation"].insert(-1, "BLOCKING flags present -> MANUAL_REVIEW")
+        rec["action"] = "MANUAL_REVIEW"
+        rec["derivation"][-1] = "effective=MANUAL_REVIEW"
+    rec.update(policy=POLICY_V2, flag_classes=cls)
+    return rec

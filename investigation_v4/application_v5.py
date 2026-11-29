@@ -98,7 +98,9 @@ def investigate(config, *, file: Optional[str] = None, case_id: Optional[str] = 
     cfg = agent_config_ or v43.agent_config()
     state = cm.validate_case(cm.read_json(path))
     if j_planner_for_seed is None:
-        j_planner_for_seed = lambda s: v4w.V4Planner(cfg, DecodingOptions(seed=s, num_ctx=12288))  # noqa: E731
+        from dataclasses import replace
+        jcfg = cfg if v5.j_temperature is None else replace(cfg, temperature=v5.j_temperature)   # J only
+        j_planner_for_seed = lambda s: v4w.V4Planner(jcfg, DecodingOptions(seed=s, num_ctx=12288))  # noqa: E731
     t_j = time.monotonic()
     judg = J.run_judgments(state, j_planner_for_seed, v5, seed,
                            remaining_s=lambda: min(cfg.inference_timeout_s, cfg.wall_clock_s - (time.monotonic() - started)))
@@ -112,13 +114,20 @@ def investigate(config, *, file: Optional[str] = None, case_id: Optional[str] = 
                      question=QUESTION, planner=planner or v4w.V4Planner(cfg, dec), decoding=dec, events=events,
                      tools=(), f2_ext=f2_ext)
     final = report.get("final")
-    proposed = (final or {}).get("proposed_action") if report["status"] == "FINISHED" else None
     detector = report.get("detector_context")
     final_state = report["final_state"]
-    rec = action_policy.decide((detector or {}).get("predicted_label"), judg["groups"], proposed, _sig_status(final_state))
-    if final is not None and report["status"] != "FINISHED":
-        rec["derivation"].insert(1, f"investigation status {report['status']} -> Agent proposal not used")
-    report.update(schema_version=contract.VERSION_50, agent_mode=MODE, track="RAW_PE_E2E", question=QUESTION,
+    if v5.j_contract == "5.0":   # history: v1 policy, proposal used only when status FINISHED
+        proposed = (final or {}).get("proposed_action") if report["status"] == "FINISHED" else None
+        rec = action_policy.decide((detector or {}).get("predicted_label"), judg["groups"], proposed,
+                                   _sig_status(final_state))
+        if final is not None and report["status"] != "FINISHED":
+            rec["derivation"].insert(1, f"investigation status {report['status']} -> Agent proposal not used")
+    else:                         # v5.1: action-policy-v2 with explicit BLOCKING / ADVISORY flag classes
+        proposed = (final or {}).get("proposed_action")
+        flags = list((report.get("verification") or {}).get("flags", [])) if final is not None else ["no_valid_final"]
+        rec = action_policy.decide_v2((detector or {}).get("predicted_label"), judg["groups"], proposed,
+                                      _sig_status(final_state), flags)
+    report.update(schema_version=contract.VERSION_51 if v5.j_contract == "5.1" else contract.VERSION_50, agent_mode=MODE, track="RAW_PE_E2E", question=QUESTION,
                   v5_config=J.asdict(v5), trusted_collection=collection, group_judgments=judg,
                   j_latency_s=j_latency, v43_effective_recommendation=report.get("effective_recommendation"),
                   effective_recommendation=rec, total_latency_s=time.monotonic() - started)
@@ -132,8 +141,8 @@ def investigate(config, *, file: Optional[str] = None, case_id: Optional[str] = 
     target = folder / (report["case_id"] + "-v5-" + uuid.uuid4().hex[:8])
     jp, mp = target.with_suffix(".json"), target.with_suffix(".md")
     jp.write_text(json.dumps(report, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
-    mp.write_text("# Phiếu điều tra tĩnh (investigation-v5.0)\n\n" + head.replace("\n", "  \n") + "\n\n---\n\n"
-                  + v5_md + "\n\n---\n\n" + body + "\n\n---\n\nĐề xuất (trusted action-policy-v1, không containment):"
+    mp.write_text(f"# Phiếu điều tra tĩnh ({report['schema_version']})\n\n" + head.replace("\n", "  \n") + "\n\n---\n\n"
+                  + v5_md + "\n\n---\n\n" + body + f"\n\n---\n\nĐề xuất (trusted {rec['policy']}, không containment):"
                   "\n\n```json\n" + json.dumps(rec, ensure_ascii=False, indent=2) + "\n```\n", encoding="utf-8")
     return {"supported": True, "agent_mode": MODE, "case_id": report["case_id"],
             "overall_status": "COMPLETED" if final is not None else report["status"],
