@@ -63,8 +63,9 @@ def build_parser() -> argparse.ArgumentParser:
     pv.add_argument("--think", action="store_true", help="Enable Qwen thinking mode")
     pv.add_argument("--no-agent", action="store_true",
                     help="Run detector + report only, skip the SLM assessment")
-    pv.add_argument("--agent-mode", choices=("v1", "multistep", "multistep-repair", "v4.3", "v5"), default="v1",
-                    help="Opt in to versioned imports-driven multi-step investigation; "
+    pv.add_argument("--agent-mode", choices=("v1", "multistep", "multistep-repair", "v4.3", "v5"), default="v5",
+                    help="Default v5 (investigation-v5.2 product contract, TASK 10). "
+                         "v1/multistep/multistep-repair = LEGACY opt-in (stderr warning); "
                          "v4.3 = imports query + PE structure facts + two-step final (TASK 09A); "
                          "v5 = evidence-first: 09B tools + per-group k-vote judgments + action-policy-v1 (TASK 09C)")
 
