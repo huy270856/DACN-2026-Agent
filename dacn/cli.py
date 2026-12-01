@@ -16,6 +16,11 @@ from typing import Any, Dict
 from .config import AppConfig
 from . import application as app
 
+# TASK 10 contract freeze: product contracts = v5 (investigation-v5.2: scan/watch/investigate) and v4.3 (Q&A).
+# Older modes stay runnable (no code deleted) but are opt-in and warn on stderr.
+PRODUCT_AGENT_MODES = ("v5", "v4.3")
+LEGACY_AGENT_MODES = ("v1", "multistep", "multistep-repair")
+
 
 def _print(result: Dict[str, Any]) -> None:
     text = json.dumps(result, ensure_ascii=False, indent=2)
@@ -138,6 +143,10 @@ def main(argv=None) -> int:
                 acfg = replace(acfg, max_iterations=args.max_iters)
             if args.think:
                 acfg = replace(acfg, think=True)
+            if args.agent_mode in LEGACY_AGENT_MODES and not args.no_agent:
+                print(f"dacn warning: --agent-mode {args.agent_mode} is LEGACY (kept for reproducing old runs); "
+                      f"product contracts are v5 (investigation-v5.2, scan/watch) and v4.3 (Q&A). "
+                      f"See docs/CONTRACTS.md.", file=sys.stderr)
             if args.agent_mode == "v5" and not args.no_agent:
                 from investigation_v4 import application as v43, application_v5 as v5
                 result = v5.investigate(config, file=args.file, case_id=args.case_id,
