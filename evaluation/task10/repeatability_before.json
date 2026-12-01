@@ -1,0 +1,2147 @@
+{
+  "label": "before",
+  "track": "RAW_PE_E2E",
+  "kind": "DEV/DIAGNOSTIC real Qwen (local Ollama)",
+  "runs_per_file": 3,
+  "n_files": 5,
+  "files_effective_stable": 2,
+  "files_proposed_stable": 2,
+  "summary": {
+    "calc.exe": {
+      "effective_actions": [
+        "MONITOR",
+        "MONITOR",
+        "MONITOR"
+      ],
+      "proposed": [
+        "MONITOR",
+        "MONITOR",
+        "MONITOR"
+      ],
+      "risk": [
+        "MEDIUM",
+        "MEDIUM",
+        "MEDIUM"
+      ],
+      "effective_stable": true,
+      "proposed_stable": true,
+      "prompts_identical_across_runs": false
+    },
+    "hostname.exe": {
+      "effective_actions": [
+        "ALLOW",
+        "MANUAL_REVIEW",
+        "MONITOR"
+      ],
+      "proposed": [
+        "ALLOW",
+        "MANUAL_REVIEW",
+        "MONITOR"
+      ],
+      "risk": [
+        "LOW",
+        "MEDIUM",
+        "MEDIUM"
+      ],
+      "effective_stable": false,
+      "proposed_stable": false,
+      "prompts_identical_across_runs": false
+    },
+    "notepad.exe": {
+      "effective_actions": [
+        "MANUAL_REVIEW",
+        "MANUAL_REVIEW",
+        "MANUAL_REVIEW"
+      ],
+      "proposed": [
+        "MANUAL_REVIEW",
+        "MANUAL_REVIEW",
+        "MANUAL_REVIEW"
+      ],
+      "risk": [
+        "MEDIUM",
+        "MEDIUM",
+        "MEDIUM"
+      ],
+      "effective_stable": true,
+      "proposed_stable": true,
+      "prompts_identical_across_runs": false
+    },
+    "tasklist.exe": {
+      "effective_actions": [
+        "ALLOW",
+        "MONITOR",
+        "MONITOR"
+      ],
+      "proposed": [
+        "ALLOW",
+        "MONITOR",
+        "MONITOR"
+      ],
+      "risk": [
+        "LOW",
+        "MEDIUM",
+        "MEDIUM"
+      ],
+      "effective_stable": false,
+      "proposed_stable": false,
+      "prompts_identical_across_runs": false
+    },
+    "whoami.exe": {
+      "effective_actions": [
+        "MANUAL_REVIEW",
+        "MANUAL_REVIEW",
+        "MONITOR"
+      ],
+      "proposed": [
+        "MANUAL_REVIEW",
+        "MANUAL_REVIEW",
+        "MONITOR"
+      ],
+      "risk": [
+        "MEDIUM",
+        "MEDIUM",
+        "MEDIUM"
+      ],
+      "effective_stable": false,
+      "proposed_stable": false,
+      "prompts_identical_across_runs": false
+    }
+  },
+  "rows": [
+    {
+      "file": "calc.exe",
+      "run": 0,
+      "effective_action": "MONITOR",
+      "agent_proposed_action": "MONITOR",
+      "risk": "MEDIUM",
+      "detector": "benign",
+      "status": "COMPLETED",
+      "group_labels": {
+        "STRUCTURE": "COMMON_IN_BENIGN",
+        "IMPORTS": "COMMON_IN_BENIGN",
+        "STRINGS": "COMMON_IN_BENIGN",
+        "SIGNATURE_PUBLISHER": "COMMON_IN_BENIGN",
+        "LOCATION_CONTEXT": "IRRELEVANT"
+      },
+      "latency_s": 48.5,
+      "probe": {
+        "turns": [
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "1a5395e358c2b93f",
+            "raw": "0e224d3908ca38a1"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "55db3d970dfd2c1b",
+            "raw": "5a6bfe5db02095b0"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "aa4b8039e6c8e839",
+            "raw": "b1bd7f2dea17b79f"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F1",
+            "prompt": "f2cd2279c9fce4d4",
+            "raw": "5b7251eec8d70f58"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F1",
+            "prompt": "786bb432820c6e61",
+            "raw": "e8ff34e9d78683f2"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F2",
+            "prompt": "a56b5951bf0155c9",
+            "raw": "8239a27f1e116676"
+          }
+        ],
+        "groups": {
+          "STRUCTURE": {
+            "prompt": "6e569ef3ba827b34",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "1a7613c0fa47c51c",
+              "a1e66e857a0f83ae",
+              "58ac6f6422bf0a90"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "IMPORTS": {
+            "prompt": "08a39e1f81e5e485",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "8ea732c105a95d10",
+              "83eba6e72d3e18bb",
+              "1190128882329791"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "STRINGS": {
+            "prompt": "6899926286e3cd3d",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "9ab7b777eb046bc5",
+              "8d1ced8fcf505bfd",
+              "aedba04606b260d0"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "SIGNATURE_PUBLISHER": {
+            "prompt": "6eed2d6db4859baa",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "BENIGN_EXPLANATION"
+            ],
+            "raws": [
+              "cf121ddb250fa180",
+              "7db5d85e27187bef",
+              "583605ba2ac5a7be"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "LOCATION_CONTEXT": {
+            "prompt": "1e9bae479cb7567c",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "IRRELEVANT",
+              "IRRELEVANT"
+            ],
+            "raws": [
+              "0cc897d3d8550b30",
+              "a626aeeb42dde0fb",
+              "2321f8e6ef899587"
+            ],
+            "consensus": "IRRELEVANT"
+          }
+        },
+        "proposed": "MONITOR"
+      }
+    },
+    {
+      "file": "calc.exe",
+      "run": 1,
+      "effective_action": "MONITOR",
+      "agent_proposed_action": "MONITOR",
+      "risk": "MEDIUM",
+      "detector": "benign",
+      "status": "COMPLETED",
+      "group_labels": {
+        "STRUCTURE": "COMMON_IN_BENIGN",
+        "IMPORTS": "COMMON_IN_BENIGN",
+        "STRINGS": "COMMON_IN_BENIGN",
+        "SIGNATURE_PUBLISHER": "COMMON_IN_BENIGN",
+        "LOCATION_CONTEXT": "IRRELEVANT"
+      },
+      "latency_s": 38.1,
+      "probe": {
+        "turns": [
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "f03ab846f7fcf390",
+            "raw": "3faef903fbc4fbf9"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "47e61707f9b20fcd",
+            "raw": "c6e3197b1290a7c1"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "24514a7088b56d61",
+            "raw": "5d07a65bc51d5a45"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F1",
+            "prompt": "602e2345028d789e",
+            "raw": "a4be3f1a0123263d"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F1",
+            "prompt": "b69375dbe026185e",
+            "raw": "fb360b79b3d4f702"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F2",
+            "prompt": "3a83067afe94d6b4",
+            "raw": "d93bdaf11dd3e485"
+          }
+        ],
+        "groups": {
+          "STRUCTURE": {
+            "prompt": "93fc5392e79ed942",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "BENIGN_EXPLANATION",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "96eb22ad5f9b7839",
+              "baba30c02a4babb9",
+              "ac04561d47c680ae"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "IMPORTS": {
+            "prompt": "08a39e1f81e5e485",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "8ea732c105a95d10",
+              "83eba6e72d3e18bb",
+              "1190128882329791"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "STRINGS": {
+            "prompt": "6899926286e3cd3d",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "9ab7b777eb046bc5",
+              "8d1ced8fcf505bfd",
+              "aedba04606b260d0"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "SIGNATURE_PUBLISHER": {
+            "prompt": "6eed2d6db4859baa",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "BENIGN_EXPLANATION"
+            ],
+            "raws": [
+              "cf121ddb250fa180",
+              "7db5d85e27187bef",
+              "583605ba2ac5a7be"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "LOCATION_CONTEXT": {
+            "prompt": "1e9bae479cb7567c",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "IRRELEVANT",
+              "IRRELEVANT"
+            ],
+            "raws": [
+              "0cc897d3d8550b30",
+              "a626aeeb42dde0fb",
+              "2321f8e6ef899587"
+            ],
+            "consensus": "IRRELEVANT"
+          }
+        },
+        "proposed": "MONITOR"
+      }
+    },
+    {
+      "file": "calc.exe",
+      "run": 2,
+      "effective_action": "MONITOR",
+      "agent_proposed_action": "MONITOR",
+      "risk": "MEDIUM",
+      "detector": "benign",
+      "status": "COMPLETED",
+      "group_labels": {
+        "STRUCTURE": "COMMON_IN_BENIGN",
+        "IMPORTS": "COMMON_IN_BENIGN",
+        "STRINGS": "COMMON_IN_BENIGN",
+        "SIGNATURE_PUBLISHER": "COMMON_IN_BENIGN",
+        "LOCATION_CONTEXT": "IRRELEVANT"
+      },
+      "latency_s": 43.4,
+      "probe": {
+        "turns": [
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "d372f08dd86453ef",
+            "raw": "70affbc0689c0643"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "77421213bfbad534",
+            "raw": "f2dc2455579d1e45"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "1f0b4b76e46df090",
+            "raw": "66001cf4e2f0c2c6"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F1",
+            "prompt": "025435619e544005",
+            "raw": "4e55b9e36648470d"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F1",
+            "prompt": "91873832750dd60c",
+            "raw": "6119667518db9b5e"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F2",
+            "prompt": "499deffa0a916c91",
+            "raw": "ebaa5bc829330c47"
+          }
+        ],
+        "groups": {
+          "STRUCTURE": {
+            "prompt": "c17e567ad9d4e174",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "BENIGN_EXPLANATION",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "96eb22ad5f9b7839",
+              "b83848dbe6446bdf",
+              "364a9906dc9a22c3"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "IMPORTS": {
+            "prompt": "08a39e1f81e5e485",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "8ea732c105a95d10",
+              "83eba6e72d3e18bb",
+              "1190128882329791"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "STRINGS": {
+            "prompt": "6899926286e3cd3d",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "9ab7b777eb046bc5",
+              "8d1ced8fcf505bfd",
+              "aedba04606b260d0"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "SIGNATURE_PUBLISHER": {
+            "prompt": "6eed2d6db4859baa",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "BENIGN_EXPLANATION"
+            ],
+            "raws": [
+              "cf121ddb250fa180",
+              "7db5d85e27187bef",
+              "583605ba2ac5a7be"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "LOCATION_CONTEXT": {
+            "prompt": "1e9bae479cb7567c",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "IRRELEVANT",
+              "IRRELEVANT"
+            ],
+            "raws": [
+              "0cc897d3d8550b30",
+              "a626aeeb42dde0fb",
+              "2321f8e6ef899587"
+            ],
+            "consensus": "IRRELEVANT"
+          }
+        },
+        "proposed": "MONITOR"
+      }
+    },
+    {
+      "file": "hostname.exe",
+      "run": 0,
+      "effective_action": "ALLOW",
+      "agent_proposed_action": "ALLOW",
+      "risk": "LOW",
+      "detector": "benign",
+      "status": "COMPLETED",
+      "group_labels": {
+        "STRUCTURE": "COMMON_IN_BENIGN",
+        "IMPORTS": "COMMON_IN_BENIGN",
+        "STRINGS": "COMMON_IN_BENIGN",
+        "SIGNATURE_PUBLISHER": "COMMON_IN_BENIGN",
+        "LOCATION_CONTEXT": "BENIGN_EXPLANATION"
+      },
+      "latency_s": 46.6,
+      "probe": {
+        "turns": [
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "13edc39331b5d169",
+            "raw": "0a0903f9d4ec619c"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "cda5d6ca74946325",
+            "raw": "f7ecc2bb672c8906"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "8a90b652ed3d60d3",
+            "raw": "55b53e892cacfe7a"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F1",
+            "prompt": "79224008ec88e289",
+            "raw": "edd0954c543840aa"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F1",
+            "prompt": "14e46a473a8b3fbc",
+            "raw": "9197288f339ea983"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F2",
+            "prompt": "d95e50cf1b8fa77a",
+            "raw": "e522e117881fda4f"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F2",
+            "prompt": "3521902b57ee2884",
+            "raw": "8740f1752b0347bb"
+          }
+        ],
+        "groups": {
+          "STRUCTURE": {
+            "prompt": "95b38e86f38fb63b",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "9f641406216b72d2",
+              "abea2f473c4721f3",
+              "4752185b920b4e76"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "IMPORTS": {
+            "prompt": "167868bb7ea8f314",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "2726f5ed54fc5631",
+              "566a5dc110126ca0",
+              "0f45e2f8ec6d9c01"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "STRINGS": {
+            "prompt": "b0914b830491f401",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "3df14f1c8ec29ed2",
+              "8044f1ca639b8f7a",
+              "317e3e9458b7be1e"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "SIGNATURE_PUBLISHER": {
+            "prompt": "1d9ac864a6f384bc",
+            "votes": [
+              "BENIGN_EXPLANATION",
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "3e77863d2917ee1d",
+              "1b17d6c1bddf8642",
+              "637b2987babe5a13"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "LOCATION_CONTEXT": {
+            "prompt": "ab29cf2b20efa40d",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "BENIGN_EXPLANATION",
+              "BENIGN_EXPLANATION"
+            ],
+            "raws": [
+              "f5f78ee45eae4b39",
+              "cadb1d72b86acf7c",
+              "32b26f0711068cdd"
+            ],
+            "consensus": "BENIGN_EXPLANATION"
+          }
+        },
+        "proposed": "ALLOW"
+      }
+    },
+    {
+      "file": "hostname.exe",
+      "run": 1,
+      "effective_action": "MANUAL_REVIEW",
+      "agent_proposed_action": "MANUAL_REVIEW",
+      "risk": "MEDIUM",
+      "detector": "benign",
+      "status": "COMPLETED",
+      "group_labels": {
+        "STRUCTURE": "SUSPICIOUS",
+        "IMPORTS": "COMMON_IN_BENIGN",
+        "STRINGS": "COMMON_IN_BENIGN",
+        "SIGNATURE_PUBLISHER": "COMMON_IN_BENIGN",
+        "LOCATION_CONTEXT": "BENIGN_EXPLANATION"
+      },
+      "latency_s": 46.6,
+      "probe": {
+        "turns": [
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "692b5b68e4da9f22",
+            "raw": "275b0acdee262530"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "d655b823910fe359",
+            "raw": "d7a253d12e7c7baf"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "4481e2b8c483483a",
+            "raw": "a89e2b5a68ad4920"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "8ca0ed12f795551f",
+            "raw": "6e8c8be795454a7f"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "6aa78a31ded98dc5",
+            "raw": "79006dd5f08bd686"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F1",
+            "prompt": "0ff8630b54c825ad",
+            "raw": "fb16ec22d8cdd0d9"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F1",
+            "prompt": "f53df3869f819522",
+            "raw": "ea193cf5c3192e73"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F2",
+            "prompt": "9fcfe74fe31a4855",
+            "raw": "460c441ab74ab678"
+          }
+        ],
+        "groups": {
+          "STRUCTURE": {
+            "prompt": "b648b1e3e140e653",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "SUSPICIOUS",
+              "SUSPICIOUS"
+            ],
+            "raws": [
+              "bf1bb6b1f497ca4c",
+              "3600b4b822b05dd7",
+              "7852ed9dcff2ee54"
+            ],
+            "consensus": "SUSPICIOUS"
+          },
+          "IMPORTS": {
+            "prompt": "f09389f130ee2fbf",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "37ad4a511949c778",
+              "f23221d2e5d7f482",
+              "5ae82dc2933d306e"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "STRINGS": {
+            "prompt": "b0914b830491f401",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "3df14f1c8ec29ed2",
+              "8044f1ca639b8f7a",
+              "317e3e9458b7be1e"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "SIGNATURE_PUBLISHER": {
+            "prompt": "1d9ac864a6f384bc",
+            "votes": [
+              "BENIGN_EXPLANATION",
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "3e77863d2917ee1d",
+              "1b17d6c1bddf8642",
+              "637b2987babe5a13"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "LOCATION_CONTEXT": {
+            "prompt": "ab29cf2b20efa40d",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "BENIGN_EXPLANATION",
+              "BENIGN_EXPLANATION"
+            ],
+            "raws": [
+              "f5f78ee45eae4b39",
+              "cadb1d72b86acf7c",
+              "32b26f0711068cdd"
+            ],
+            "consensus": "BENIGN_EXPLANATION"
+          }
+        },
+        "proposed": "MANUAL_REVIEW"
+      }
+    },
+    {
+      "file": "hostname.exe",
+      "run": 2,
+      "effective_action": "MONITOR",
+      "agent_proposed_action": "MONITOR",
+      "risk": "MEDIUM",
+      "detector": "benign",
+      "status": "COMPLETED",
+      "group_labels": {
+        "STRUCTURE": "COMMON_IN_BENIGN",
+        "IMPORTS": "COMMON_IN_BENIGN",
+        "STRINGS": "COMMON_IN_BENIGN",
+        "SIGNATURE_PUBLISHER": "COMMON_IN_BENIGN",
+        "LOCATION_CONTEXT": "BENIGN_EXPLANATION"
+      },
+      "latency_s": 52.1,
+      "probe": {
+        "turns": [
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "bf29d99e789770af",
+            "raw": "f9a0756170dd92b0"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "4ed7b8b6f5683d9c",
+            "raw": "509210b40d94bce4"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "a32e2ca037612da1",
+            "raw": "e420641bbda534db"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "814619be3d8b890e",
+            "raw": "09f34846587a38a3"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "ac2bfce1735ad517",
+            "raw": "4f1696abb8f9f2c3"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "2d1997ca3a1bcb79",
+            "raw": "c3e6e86070c9bbe9"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F1",
+            "prompt": "f862550d5ccf4f3c",
+            "raw": "a102722a3f412e99"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F1",
+            "prompt": "ada640c6e8b762fc",
+            "raw": "df13dcf12ab543c5"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F2",
+            "prompt": "4e9b111151d3f7f9",
+            "raw": "013d94cfb7f930a1"
+          }
+        ],
+        "groups": {
+          "STRUCTURE": {
+            "prompt": "c1e95ad0625b43d7",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "SUSPICIOUS",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "482589d5acecde49",
+              "d0f68564727997bd",
+              "31d3ce67a4933a63"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "IMPORTS": {
+            "prompt": "f09389f130ee2fbf",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "37ad4a511949c778",
+              "f23221d2e5d7f482",
+              "5ae82dc2933d306e"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "STRINGS": {
+            "prompt": "b0914b830491f401",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "3df14f1c8ec29ed2",
+              "8044f1ca639b8f7a",
+              "317e3e9458b7be1e"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "SIGNATURE_PUBLISHER": {
+            "prompt": "1d9ac864a6f384bc",
+            "votes": [
+              "BENIGN_EXPLANATION",
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "3e77863d2917ee1d",
+              "1b17d6c1bddf8642",
+              "637b2987babe5a13"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "LOCATION_CONTEXT": {
+            "prompt": "ab29cf2b20efa40d",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "BENIGN_EXPLANATION",
+              "BENIGN_EXPLANATION"
+            ],
+            "raws": [
+              "f5f78ee45eae4b39",
+              "cadb1d72b86acf7c",
+              "32b26f0711068cdd"
+            ],
+            "consensus": "BENIGN_EXPLANATION"
+          }
+        },
+        "proposed": "MONITOR"
+      }
+    },
+    {
+      "file": "notepad.exe",
+      "run": 0,
+      "effective_action": "MANUAL_REVIEW",
+      "agent_proposed_action": "MANUAL_REVIEW",
+      "risk": "MEDIUM",
+      "detector": "benign",
+      "status": "COMPLETED",
+      "group_labels": {
+        "STRUCTURE": "SUSPICIOUS",
+        "IMPORTS": "COMMON_IN_BENIGN",
+        "STRINGS": "COMMON_IN_BENIGN",
+        "SIGNATURE_PUBLISHER": "COMMON_IN_BENIGN",
+        "LOCATION_CONTEXT": "SUSPICIOUS"
+      },
+      "latency_s": 40.6,
+      "probe": {
+        "turns": [
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "940899988b51bde2",
+            "raw": "9b8c7111e929e78a"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "e326a7301c38e60b",
+            "raw": "c902add06e87d159"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F1",
+            "prompt": "03864a192f9b2365",
+            "raw": "ae4d51fc4cecdd43"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F1",
+            "prompt": "80aa2370f260c987",
+            "raw": "ebe3d59f6c6e809c"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F2",
+            "prompt": "b462329a6c40d6b1",
+            "raw": "ea4e5de5750bc520"
+          }
+        ],
+        "groups": {
+          "STRUCTURE": {
+            "prompt": "778a91b6ac795591",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "SUSPICIOUS",
+              "SUSPICIOUS"
+            ],
+            "raws": [
+              "464c0c3916273741",
+              "8cea07d1ae06d826",
+              "c01aed1fffa2e087"
+            ],
+            "consensus": "SUSPICIOUS"
+          },
+          "IMPORTS": {
+            "prompt": "a0ac0f9c30c58f98",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "SUSPICIOUS",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "f281ac81a86c6a84",
+              "7bafe03b1ff5bc39",
+              "6f775bbd3c877498"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "STRINGS": {
+            "prompt": "4827f3c8c3e99252",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "7aa0d874ee0c5261",
+              "442586bf816dbfc4",
+              "667de2467c51982c"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "SIGNATURE_PUBLISHER": {
+            "prompt": "70a5b06340561304",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "SUSPICIOUS",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "ff438fdb3c0f550b",
+              "510af939d62c7372",
+              "c12e6e755f80b555"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "LOCATION_CONTEXT": {
+            "prompt": "5513187b1a101b3f",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "SUSPICIOUS",
+              "SUSPICIOUS"
+            ],
+            "raws": [
+              "29d111cf74ab76b1",
+              "8d336079d6009d3b",
+              "df60c41dec74a17d"
+            ],
+            "consensus": "SUSPICIOUS"
+          }
+        },
+        "proposed": "MANUAL_REVIEW"
+      }
+    },
+    {
+      "file": "notepad.exe",
+      "run": 1,
+      "effective_action": "MANUAL_REVIEW",
+      "agent_proposed_action": "MANUAL_REVIEW",
+      "risk": "MEDIUM",
+      "detector": "benign",
+      "status": "COMPLETED",
+      "group_labels": {
+        "STRUCTURE": "SUSPICIOUS",
+        "IMPORTS": "COMMON_IN_BENIGN",
+        "STRINGS": "COMMON_IN_BENIGN",
+        "SIGNATURE_PUBLISHER": "COMMON_IN_BENIGN",
+        "LOCATION_CONTEXT": "SUSPICIOUS"
+      },
+      "latency_s": 58.0,
+      "probe": {
+        "turns": [
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "940899988b51bde2",
+            "raw": "9b8c7111e929e78a"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "e326a7301c38e60b",
+            "raw": "c902add06e87d159"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F1",
+            "prompt": "03864a192f9b2365",
+            "raw": "5682c9dfe7cd5d4f"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F1",
+            "prompt": "f7d7d2f1d1420dda",
+            "raw": "e56c39c705010d7b"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F2",
+            "prompt": "f25b85d2258d6b47",
+            "raw": "5e67268aa97e099d"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F2",
+            "prompt": "31857e3a02df247d",
+            "raw": "7bece5ea66486920"
+          }
+        ],
+        "groups": {
+          "STRUCTURE": {
+            "prompt": "778a91b6ac795591",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "SUSPICIOUS",
+              "SUSPICIOUS"
+            ],
+            "raws": [
+              "464c0c3916273741",
+              "8cea07d1ae06d826",
+              "c01aed1fffa2e087"
+            ],
+            "consensus": "SUSPICIOUS"
+          },
+          "IMPORTS": {
+            "prompt": "a0ac0f9c30c58f98",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "SUSPICIOUS",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "f281ac81a86c6a84",
+              "7bafe03b1ff5bc39",
+              "6f775bbd3c877498"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "STRINGS": {
+            "prompt": "4827f3c8c3e99252",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "7aa0d874ee0c5261",
+              "442586bf816dbfc4",
+              "667de2467c51982c"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "SIGNATURE_PUBLISHER": {
+            "prompt": "70a5b06340561304",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "SUSPICIOUS",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "ff438fdb3c0f550b",
+              "510af939d62c7372",
+              "c12e6e755f80b555"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "LOCATION_CONTEXT": {
+            "prompt": "5513187b1a101b3f",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "SUSPICIOUS",
+              "SUSPICIOUS"
+            ],
+            "raws": [
+              "29d111cf74ab76b1",
+              "8d336079d6009d3b",
+              "df60c41dec74a17d"
+            ],
+            "consensus": "SUSPICIOUS"
+          }
+        },
+        "proposed": "MANUAL_REVIEW"
+      }
+    },
+    {
+      "file": "notepad.exe",
+      "run": 2,
+      "effective_action": "MANUAL_REVIEW",
+      "agent_proposed_action": "MANUAL_REVIEW",
+      "risk": "MEDIUM",
+      "detector": "benign",
+      "status": "COMPLETED",
+      "group_labels": {
+        "STRUCTURE": "SUSPICIOUS",
+        "IMPORTS": "COMMON_IN_BENIGN",
+        "STRINGS": "COMMON_IN_BENIGN",
+        "SIGNATURE_PUBLISHER": "COMMON_IN_BENIGN",
+        "LOCATION_CONTEXT": "SUSPICIOUS"
+      },
+      "latency_s": 47.9,
+      "probe": {
+        "turns": [
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "940899988b51bde2",
+            "raw": "9b8c7111e929e78a"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "e326a7301c38e60b",
+            "raw": "c902add06e87d159"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F1",
+            "prompt": "03864a192f9b2365",
+            "raw": "5682c9dfe7cd5d4f"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F1",
+            "prompt": "f7d7d2f1d1420dda",
+            "raw": "e56c39c705010d7b"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F2",
+            "prompt": "f25b85d2258d6b47",
+            "raw": "5e67268aa97e099d"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F2",
+            "prompt": "31857e3a02df247d",
+            "raw": "7bece5ea66486920"
+          }
+        ],
+        "groups": {
+          "STRUCTURE": {
+            "prompt": "778a91b6ac795591",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "SUSPICIOUS",
+              "SUSPICIOUS"
+            ],
+            "raws": [
+              "464c0c3916273741",
+              "8cea07d1ae06d826",
+              "c01aed1fffa2e087"
+            ],
+            "consensus": "SUSPICIOUS"
+          },
+          "IMPORTS": {
+            "prompt": "a0ac0f9c30c58f98",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "SUSPICIOUS",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "f281ac81a86c6a84",
+              "7bafe03b1ff5bc39",
+              "6f775bbd3c877498"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "STRINGS": {
+            "prompt": "4827f3c8c3e99252",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "7aa0d874ee0c5261",
+              "442586bf816dbfc4",
+              "667de2467c51982c"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "SIGNATURE_PUBLISHER": {
+            "prompt": "70a5b06340561304",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "SUSPICIOUS",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "ff438fdb3c0f550b",
+              "510af939d62c7372",
+              "c12e6e755f80b555"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "LOCATION_CONTEXT": {
+            "prompt": "5513187b1a101b3f",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "SUSPICIOUS",
+              "SUSPICIOUS"
+            ],
+            "raws": [
+              "29d111cf74ab76b1",
+              "8d336079d6009d3b",
+              "df60c41dec74a17d"
+            ],
+            "consensus": "SUSPICIOUS"
+          }
+        },
+        "proposed": "MANUAL_REVIEW"
+      }
+    },
+    {
+      "file": "tasklist.exe",
+      "run": 0,
+      "effective_action": "ALLOW",
+      "agent_proposed_action": "ALLOW",
+      "risk": "LOW",
+      "detector": "benign",
+      "status": "COMPLETED",
+      "group_labels": {
+        "STRUCTURE": "COMMON_IN_BENIGN",
+        "IMPORTS": "COMMON_IN_BENIGN",
+        "STRINGS": "COMMON_IN_BENIGN",
+        "SIGNATURE_PUBLISHER": "COMMON_IN_BENIGN",
+        "LOCATION_CONTEXT": "IRRELEVANT"
+      },
+      "latency_s": 28.7,
+      "probe": {
+        "turns": [
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "d3932a18d373d373",
+            "raw": "08181723c627fcea"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "5cbb5a46182fa241",
+            "raw": "a6d3d73a73c3321d"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F1",
+            "prompt": "e3105d13fe7ce457",
+            "raw": "1778ac43a7457299"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F2",
+            "prompt": "b19630613b6a4e66",
+            "raw": "115b18c10a5c6247"
+          }
+        ],
+        "groups": {
+          "STRUCTURE": {
+            "prompt": "1fb358f3a3bc1d48",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "SUSPICIOUS",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "48e23bb3f53d22d5",
+              "482be8d777c13343",
+              "ac5f5e3a42741f1b"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "IMPORTS": {
+            "prompt": "f77ceb8c35236425",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "ff1e63ef6a4a321a",
+              "483b46f91a174072",
+              "dc83e4a1e3ff0905"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "STRINGS": {
+            "prompt": "962642b00f995b48",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "18228c12831adf71",
+              "3e758f6289dc8f2c",
+              "f1021f6a81ef395d"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "SIGNATURE_PUBLISHER": {
+            "prompt": "a57664906180549c",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "BENIGN_EXPLANATION"
+            ],
+            "raws": [
+              "4dd7131235caba04",
+              "c46faee0c83dfe59",
+              "fe32c8cac055988f"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "LOCATION_CONTEXT": {
+            "prompt": "d170e0c69ec9c9a5",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "IRRELEVANT",
+              "IRRELEVANT"
+            ],
+            "raws": [
+              "dbc96503b4d659bd",
+              "a6c1ddad8dc938f6",
+              "5854ed5476030734"
+            ],
+            "consensus": "IRRELEVANT"
+          }
+        },
+        "proposed": "ALLOW"
+      }
+    },
+    {
+      "file": "tasklist.exe",
+      "run": 1,
+      "effective_action": "MONITOR",
+      "agent_proposed_action": "MONITOR",
+      "risk": "MEDIUM",
+      "detector": "benign",
+      "status": "COMPLETED",
+      "group_labels": {
+        "STRUCTURE": "COMMON_IN_BENIGN",
+        "IMPORTS": "COMMON_IN_BENIGN",
+        "STRINGS": "COMMON_IN_BENIGN",
+        "SIGNATURE_PUBLISHER": "COMMON_IN_BENIGN",
+        "LOCATION_CONTEXT": "IRRELEVANT"
+      },
+      "latency_s": 44.4,
+      "probe": {
+        "turns": [
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "6755f26f3251a964",
+            "raw": "d3c6cbb00d0981ef"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "278639b6bf766d5c",
+            "raw": "b03de63de67a891e"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "a4ffd70890a892f4",
+            "raw": "bc9dcc31c8d642d6"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "18f07e5d9590a44e",
+            "raw": "7cce8d9456252fb3"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F1",
+            "prompt": "3affe85b8fce2787",
+            "raw": "c1f82b4d9b3c5830"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F1",
+            "prompt": "465b1e1dd3271882",
+            "raw": "b487820198f4ec1c"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F2",
+            "prompt": "6b9da53f14bec5fa",
+            "raw": "0ab4bc76210f173c"
+          }
+        ],
+        "groups": {
+          "STRUCTURE": {
+            "prompt": "997e0c7268031490",
+            "votes": [
+              "IRRELEVANT",
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "228af7fa50b38b1f",
+              "120d339f03c8abdb",
+              "6a179d72de5cf7a6"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "IMPORTS": {
+            "prompt": "c2431e22005ad2b8",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "5b26205a83e68079",
+              "ef5fb18c5f39d3ab",
+              "505d16fbcf77f9d2"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "STRINGS": {
+            "prompt": "962642b00f995b48",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "18228c12831adf71",
+              "3e758f6289dc8f2c",
+              "f1021f6a81ef395d"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "SIGNATURE_PUBLISHER": {
+            "prompt": "a57664906180549c",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "BENIGN_EXPLANATION"
+            ],
+            "raws": [
+              "4dd7131235caba04",
+              "c46faee0c83dfe59",
+              "fe32c8cac055988f"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "LOCATION_CONTEXT": {
+            "prompt": "d170e0c69ec9c9a5",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "IRRELEVANT",
+              "IRRELEVANT"
+            ],
+            "raws": [
+              "dbc96503b4d659bd",
+              "a6c1ddad8dc938f6",
+              "5854ed5476030734"
+            ],
+            "consensus": "IRRELEVANT"
+          }
+        },
+        "proposed": "MONITOR"
+      }
+    },
+    {
+      "file": "tasklist.exe",
+      "run": 2,
+      "effective_action": "MONITOR",
+      "agent_proposed_action": "MONITOR",
+      "risk": "MEDIUM",
+      "detector": "benign",
+      "status": "COMPLETED",
+      "group_labels": {
+        "STRUCTURE": "COMMON_IN_BENIGN",
+        "IMPORTS": "SUSPICIOUS",
+        "STRINGS": "COMMON_IN_BENIGN",
+        "SIGNATURE_PUBLISHER": "COMMON_IN_BENIGN",
+        "LOCATION_CONTEXT": "IRRELEVANT"
+      },
+      "latency_s": 52.4,
+      "probe": {
+        "turns": [
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "8631d4a2d8c4377f",
+            "raw": "c090547a6ddec23b"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "191a74a00a567475",
+            "raw": "5ce746278da20bb5"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "74e09172b348d5ce",
+            "raw": "714009b03c70243a"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "27e504510217aeee",
+            "raw": "a90e8f5798691be0"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "bf8aed29ee2a7cbe",
+            "raw": "039b3377eebddbc8"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "a993fab34c86f880",
+            "raw": "1fd7a3fc7b804f25"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "28e4669017b44fd7",
+            "raw": "df6f6aa9088c0744"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F1",
+            "prompt": "d55098bb08f5f7d1",
+            "raw": "2454a184d8467e43"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F1",
+            "prompt": "867b574ca4db6d6f",
+            "raw": "68510641f19fbace"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F2",
+            "prompt": "8c4427bd987fc284",
+            "raw": "cccf9fbea97ad21a"
+          }
+        ],
+        "groups": {
+          "STRUCTURE": {
+            "prompt": "fcd495844d9054a3",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "SUSPICIOUS",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "48e23bb3f53d22d5",
+              "482be8d777c13343",
+              "36e82da41751163e"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "IMPORTS": {
+            "prompt": "72109f69259b4128",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "SUSPICIOUS",
+              "SUSPICIOUS"
+            ],
+            "raws": [
+              "33f202d336ba6796",
+              "a23b7485aa714466",
+              "61d7b5421f2bf353"
+            ],
+            "consensus": "SUSPICIOUS"
+          },
+          "STRINGS": {
+            "prompt": "962642b00f995b48",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "18228c12831adf71",
+              "3e758f6289dc8f2c",
+              "f1021f6a81ef395d"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "SIGNATURE_PUBLISHER": {
+            "prompt": "a57664906180549c",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "BENIGN_EXPLANATION"
+            ],
+            "raws": [
+              "4dd7131235caba04",
+              "c46faee0c83dfe59",
+              "fe32c8cac055988f"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "LOCATION_CONTEXT": {
+            "prompt": "d170e0c69ec9c9a5",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "IRRELEVANT",
+              "IRRELEVANT"
+            ],
+            "raws": [
+              "dbc96503b4d659bd",
+              "a6c1ddad8dc938f6",
+              "5854ed5476030734"
+            ],
+            "consensus": "IRRELEVANT"
+          }
+        },
+        "proposed": "MONITOR"
+      }
+    },
+    {
+      "file": "whoami.exe",
+      "run": 0,
+      "effective_action": "MANUAL_REVIEW",
+      "agent_proposed_action": "MANUAL_REVIEW",
+      "risk": "MEDIUM",
+      "detector": "benign",
+      "status": "COMPLETED",
+      "group_labels": {
+        "STRUCTURE": "SUSPICIOUS",
+        "IMPORTS": "COMMON_IN_BENIGN",
+        "STRINGS": "COMMON_IN_BENIGN",
+        "SIGNATURE_PUBLISHER": "COMMON_IN_BENIGN",
+        "LOCATION_CONTEXT": "COMMON_IN_BENIGN"
+      },
+      "latency_s": 50.1,
+      "probe": {
+        "turns": [
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "6f479c243c6934f9",
+            "raw": "58cf15def478acef"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "72309dbd8d729591",
+            "raw": "8fe0fedd0c6c0d65"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "ac5b9dded29eb3dd",
+            "raw": "bf592c2d2a192ac5"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "cb0e81c760b51251",
+            "raw": "748d34c1ede3f010"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "a5e6d4b76858373a",
+            "raw": "e4479d51ecd2d420"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F1",
+            "prompt": "7fd0395fe296c0e9",
+            "raw": "0bc65dc9b828f68a"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F1",
+            "prompt": "5db9921e2656a696",
+            "raw": "73debafa5b099102"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F2",
+            "prompt": "79365852dce7931a",
+            "raw": "559d3679063d3eb1"
+          }
+        ],
+        "groups": {
+          "STRUCTURE": {
+            "prompt": "cd27b67ee654d681",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "SUSPICIOUS",
+              "SUSPICIOUS"
+            ],
+            "raws": [
+              "c3a31d20bab9493c",
+              "eef5014870774a7d",
+              "2e4db7f8469565e0"
+            ],
+            "consensus": "SUSPICIOUS"
+          },
+          "IMPORTS": {
+            "prompt": "578a805be49fd116",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "0dcdb5a0012b3662",
+              "cac219abcf920ea5",
+              "3ba15cd42e6f2158"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "STRINGS": {
+            "prompt": "7009ad734f0800d4",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "BENIGN_EXPLANATION",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "b15724e9b7a062f5",
+              "8df9ff7a251f3e36",
+              "6abbd5617c5dce64"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "SIGNATURE_PUBLISHER": {
+            "prompt": "b3a2d338ddaeee76",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "BENIGN_EXPLANATION"
+            ],
+            "raws": [
+              "6417e5c632e1c903",
+              "58d95c16df9a62b7",
+              "7ea738f66dcc28c5"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "LOCATION_CONTEXT": {
+            "prompt": "7f0cff09855551d1",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "IRRELEVANT",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "4f8fb23652c7c662",
+              "83c5cb57902b5fe7",
+              "2ad01519a6e4da7b"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          }
+        },
+        "proposed": "MANUAL_REVIEW"
+      }
+    },
+    {
+      "file": "whoami.exe",
+      "run": 1,
+      "effective_action": "MANUAL_REVIEW",
+      "agent_proposed_action": "MANUAL_REVIEW",
+      "risk": "MEDIUM",
+      "detector": "benign",
+      "status": "COMPLETED",
+      "group_labels": {
+        "STRUCTURE": "SUSPICIOUS",
+        "IMPORTS": "COMMON_IN_BENIGN",
+        "STRINGS": "COMMON_IN_BENIGN",
+        "SIGNATURE_PUBLISHER": "COMMON_IN_BENIGN",
+        "LOCATION_CONTEXT": "COMMON_IN_BENIGN"
+      },
+      "latency_s": 40.7,
+      "probe": {
+        "turns": [
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "21bcf3ff4ad4759e",
+            "raw": "35e31f30868d69bd"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "d306d70cd1f34cda",
+            "raw": "4f063e2260e8c909"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "f966191da4c28bdf",
+            "raw": "dd508d6dbfaa5b0e"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "d93e0eab10bee132",
+            "raw": "1cef505511c6b4b5"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F1",
+            "prompt": "9008cdbaf40ef6c8",
+            "raw": "8e248c787bda39ed"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F1",
+            "prompt": "2a51da485441b827",
+            "raw": "d3dc539ca67182ae"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F2",
+            "prompt": "7cefad24f71150c5",
+            "raw": "c8ba32b267cac701"
+          }
+        ],
+        "groups": {
+          "STRUCTURE": {
+            "prompt": "ad498781a4979e6e",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "SUSPICIOUS",
+              "SUSPICIOUS"
+            ],
+            "raws": [
+              "c3a31d20bab9493c",
+              "eef5014870774a7d",
+              "5972e52e7296c536"
+            ],
+            "consensus": "SUSPICIOUS"
+          },
+          "IMPORTS": {
+            "prompt": "552057a3b2623d5f",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "9ba7602ec0990e21",
+              "d2d95b8b540cc837",
+              "f0caf8bab7ad6eb1"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "STRINGS": {
+            "prompt": "7009ad734f0800d4",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "BENIGN_EXPLANATION",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "b15724e9b7a062f5",
+              "8df9ff7a251f3e36",
+              "6abbd5617c5dce64"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "SIGNATURE_PUBLISHER": {
+            "prompt": "b3a2d338ddaeee76",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "BENIGN_EXPLANATION"
+            ],
+            "raws": [
+              "6417e5c632e1c903",
+              "58d95c16df9a62b7",
+              "7ea738f66dcc28c5"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "LOCATION_CONTEXT": {
+            "prompt": "7f0cff09855551d1",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "IRRELEVANT",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "4f8fb23652c7c662",
+              "83c5cb57902b5fe7",
+              "2ad01519a6e4da7b"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          }
+        },
+        "proposed": "MANUAL_REVIEW"
+      }
+    },
+    {
+      "file": "whoami.exe",
+      "run": 2,
+      "effective_action": "MONITOR",
+      "agent_proposed_action": "MONITOR",
+      "risk": "MEDIUM",
+      "detector": "benign",
+      "status": "COMPLETED",
+      "group_labels": {
+        "STRUCTURE": "SUSPICIOUS",
+        "IMPORTS": "COMMON_IN_BENIGN",
+        "STRINGS": "COMMON_IN_BENIGN",
+        "SIGNATURE_PUBLISHER": "COMMON_IN_BENIGN",
+        "LOCATION_CONTEXT": "COMMON_IN_BENIGN"
+      },
+      "latency_s": 52.5,
+      "probe": {
+        "turns": [
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "5acc08b7bfb1f2bd",
+            "raw": "293eaf8862615160"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "0f1ce866ed8959b8",
+            "raw": "20c1e64a6d08eaad"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "3ca3f2238eb7d307",
+            "raw": "ba6ec1a1b28830fe"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "a7785e11d60ac803",
+            "raw": "947aaf97821b7269"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "bea0fe45297a33af",
+            "raw": "7fc17826489b88f1"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "d82548f567139e7a",
+            "raw": "2c5cd9a2d67c7204"
+          },
+          {
+            "stage": "ACTION",
+            "step": null,
+            "prompt": "5201b2c3cccd3c9c",
+            "raw": "37a0b4f0853d2213"
+          },
+          {
+            "stage": "FORCED_FINAL",
+            "step": "F1",
+            "prompt": "e87135cbd67e96d7",
+            "raw": "6428f5edd3b816f4"
+          },
+          {
+            "stage": "FINAL",
+            "step": "F2",
+            "prompt": "ec1a38dc96ada73b",
+            "raw": "7343cd06921dc7c5"
+          }
+        ],
+        "groups": {
+          "STRUCTURE": {
+            "prompt": "4ad4727a917fb351",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "SUSPICIOUS",
+              "SUSPICIOUS"
+            ],
+            "raws": [
+              "c3a31d20bab9493c",
+              "fba36dece149c365",
+              "31d2194af951aaa0"
+            ],
+            "consensus": "SUSPICIOUS"
+          },
+          "IMPORTS": {
+            "prompt": "51bb53ed7fc1200b",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "6184b2a5301f8bdc",
+              "dc372e513d60c870",
+              "02bf6a9808f54939"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "STRINGS": {
+            "prompt": "7009ad734f0800d4",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "BENIGN_EXPLANATION",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "b15724e9b7a062f5",
+              "8df9ff7a251f3e36",
+              "6abbd5617c5dce64"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "SIGNATURE_PUBLISHER": {
+            "prompt": "b3a2d338ddaeee76",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "COMMON_IN_BENIGN",
+              "BENIGN_EXPLANATION"
+            ],
+            "raws": [
+              "6417e5c632e1c903",
+              "58d95c16df9a62b7",
+              "7ea738f66dcc28c5"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          },
+          "LOCATION_CONTEXT": {
+            "prompt": "7f0cff09855551d1",
+            "votes": [
+              "COMMON_IN_BENIGN",
+              "IRRELEVANT",
+              "COMMON_IN_BENIGN"
+            ],
+            "raws": [
+              "4f8fb23652c7c662",
+              "83c5cb57902b5fe7",
+              "2ad01519a6e4da7b"
+            ],
+            "consensus": "COMMON_IN_BENIGN"
+          }
+        },
+        "proposed": "MONITOR"
+      }
+    }
+  ]
+}
