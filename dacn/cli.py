@@ -74,6 +74,9 @@ def build_parser() -> argparse.ArgumentParser:
     w.add_argument("--dir", required=True)
     w.add_argument("--lab-root", default=None)
     w.add_argument("--duration", type=float, default=120.0, help="Seconds to watch (bounded)")
+    w.add_argument("--drain-timeout", type=float, default=None,
+                   help="On stop, seconds to keep processing queued files (default: until the queue is empty); "
+                        "files left are reported as pending_at_stop")
     pr = sub.add_parser("prevention", help="Execution-block requests: list / request / approve / rollback")
     prs = pr.add_subparsers(dest="pcmd", required=True)
     prs.add_parser("list")
@@ -202,8 +205,8 @@ def _mvp(args, config) -> int:
             except KeyboardInterrupt:
                 pass
             finally:
-                pipe.stop()
-            _print({"scanned": len(sink.results)})
+                metrics = pipe.stop(drain=True, drain_timeout=args.drain_timeout)
+            _print({"scanned": len(sink.results), "metrics": metrics})
             return 0
         if args.pcmd == "list":
             _print({"requests": mvp.list_requests(config)})

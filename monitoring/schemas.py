@@ -174,6 +174,10 @@ class MonitorMetrics:
     retry_exhausted: int = 0
     errors: int = 0
     queue_peak: int = 0
+    # TASK 10: stop accounting (never a silent loss)
+    pending_at_stop: int = 0
+    debounce_flushed_at_stop: int = 0
+    sink_errors: int = 0
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)

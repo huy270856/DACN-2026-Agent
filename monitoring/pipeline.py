@@ -74,6 +74,11 @@ class MonitoringPipeline:
         # Debounce state: key -> (Timer, ObservationEvent)
         self._debounce_lock = threading.Lock()
         self._pending_debounce: Dict[str, Tuple[threading.Timer, ObservationEvent]] = {}
+        # TASK 10: debounce callbacks that popped their event but have not finished enqueueing it.
+        # flush()/stop() wait on this so an in-flight event is never lost or missed (root cause of the
+        # 09C flaky test: flush() saw pending==0 and unfinished_tasks==0 in that window).
+        self._inflight = 0
+        self._abandon_event = threading.Event()
 
         # Dedup cache: dedup_key -> monotonic_expiry
         self._dedup_lock = threading.Lock()
@@ -121,6 +126,7 @@ class MonitoringPipeline:
         if self._consumer_thread is not None:
             return
         self._stop_event.clear()
+        self._abandon_event.clear()
         self._consumer_thread = threading.Thread(
             target=self._consume_loop, name="monitoring-consumer", daemon=True
         )
@@ -130,39 +136,74 @@ class MonitoringPipeline:
         if self._process_monitor is not None:
             self._process_monitor.start()
 
-    def stop(self, timeout: float = 5.0) -> None:
+    def stop(self, timeout: float = 5.0, drain: bool = True,
+             drain_timeout: Optional[float] = None) -> Dict[str, Any]:
+        """Stop observing and finish the queue (TASK 10).
+
+        * New events are refused; pending debounce events are flushed into the queue (not cancelled).
+        * drain=True: the consumer processes the queue until ``drain_timeout`` (None = no limit). Items still
+          queued after that are counted in ``metrics.pending_at_stop``, never silently lost.
+        * drain=False: queued items are counted as ``pending_at_stop`` right away.
+        * The item being processed by the consumer is never interrupted (join without timeout).
+        Returns the final metrics dict.
+        """
         self._stop_event.set()
         if self._file_watcher is not None:
             self._file_watcher.stop(timeout=timeout)
         if self._process_monitor is not None:
             self._process_monitor.stop(timeout=timeout)
 
-        # Cancel pending debounce timers cleanly
+        # Flush (not cancel) pending debounce events, then wait for in-flight callbacks.
         with self._debounce_lock:
-            for timer, _ in self._pending_debounce.values():
-                timer.cancel()
+            pending = list(self._pending_debounce.values())
             self._pending_debounce.clear()
+            for timer, _ in pending:
+                timer.cancel()
+            self._inflight += len(pending)
+        for _, event in pending:
+            try:
+                with self._metrics_lock:
+                    self.metrics.debounce_flushed_at_stop += 1
+                self._process_event(event)
+            finally:
+                self._done_inflight()
+        while True:
+            with self._debounce_lock:
+                if self._inflight == 0:
+                    break
+            time.sleep(0.005)
 
         if self._consumer_thread is not None:
-            # Put sentinel; if queue is full, drain one slot or wait briefly
+            deadline = None if drain_timeout is None else time.monotonic() + max(0.0, drain_timeout)
+            if not drain:
+                self._abandon_event.set()
             try:
-                self._queue.put(None, timeout=0.5)
+                self._queue.put(None, timeout=None if deadline is None else max(0.0, deadline - time.monotonic()))
             except queue.Full:
-                try:
-                    self._queue.get_nowait()
-                    self._queue.task_done()
-                except queue.Empty:
+                self._abandon_event.set()
+            if deadline is not None and not self._abandon_event.is_set():
+                self._consumer_thread.join(timeout=max(0.0, deadline - time.monotonic()))
+                if self._consumer_thread.is_alive():
+                    self._abandon_event.set()
+            if self._abandon_event.is_set():
+                try:  # wake a consumer blocked on an empty queue
+                    self._queue.put_nowait(None)
+                except queue.Full:
                     pass
-                self._queue.put_nowait(None)
-            self._consumer_thread.join(timeout=timeout)
+            self._consumer_thread.join()  # never cut the current item
             self._consumer_thread = None
+        return self.metrics.to_dict()
+
+    def _done_inflight(self) -> None:
+        with self._debounce_lock:
+            self._inflight -= 1
 
     def flush(self, timeout: float = 5.0) -> None:
         """Wait until pending debounce timers and queued items are processed (for tests)."""
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             with self._debounce_lock:
-                pending = len(self._pending_debounce)
+                pending = len(self._pending_debounce) + self._inflight
             if pending == 0 and self._queue.unfinished_tasks == 0:
                 return
             time.sleep(0.01)
@@ -194,9 +235,13 @@ class MonitoringPipeline:
     def _on_debounce_fired(self, key: str) -> None:
         with self._debounce_lock:
             entry = self._pending_debounce.pop(key, None)
-        if entry is None or self._stop_event.is_set():
-            return
-        self._process_event(entry[1])
+            if entry is None:
+                return
+            self._inflight += 1
+        try:
+            self._process_event(entry[1])  # popped events are always processed, even during stop()
+        finally:
+            self._done_inflight()
 
     def _is_in_scope_file(self, path: Optional[str]) -> Tuple[bool, str]:
         if not path:
@@ -290,7 +335,6 @@ class MonitoringPipeline:
         while (
             probe.status in RETRYABLE_PE_STATUSES
             and attempts < self.config.max_retries
-            and not self._stop_event.is_set()
         ):
             attempts += 1
             with self._metrics_lock:
@@ -356,9 +400,14 @@ class MonitoringPipeline:
 
     def _consume_loop(self) -> None:
         while True:
+            if self._abandon_event.is_set():
+                self._count_pending_and_exit()
+                return
             item = self._queue.get()
             try:
                 if item is None:
+                    if self._abandon_event.is_set():
+                        self._count_pending_and_exit()
                     return
                 self.sink.submit_candidate(item)
                 with self._metrics_lock:
@@ -366,6 +415,18 @@ class MonitoringPipeline:
             except Exception:
                 with self._metrics_lock:
                     self.metrics.errors += 1
+                    self.metrics.sink_errors += 1
             finally:
                 self._queue.task_done()
 
+    def _count_pending_and_exit(self) -> None:
+        """Abandoned drain: count (never silently drop) whatever is still queued."""
+        while True:
+            try:
+                item = self._queue.get_nowait()
+            except queue.Empty:
+                return
+            if item is not None:
+                with self._metrics_lock:
+                    self.metrics.pending_at_stop += 1
+            self._queue.task_done()
