@@ -12,3 +12,5 @@ Mode **legacy** (chỉ opt-in, in cảnh báo `dacn warning: ... LEGACY` ra stde
 Mặc định `investigate`: xem `dacn/cli.py` (`--agent-mode`). Thay đổi contract phải có version mới, lý do và Owner duyệt (CLAUDE.md §5).
 
 Cache kết quả `scan` (TASK 10) có khóa gồm SHA-256 target, model, rules/policy và contract; đổi một thành phần là cache cũ không còn khớp.
+
+Rules `pe-structure-rules-v1.3` (RAW_PE): thời điểm phân tích không nằm trong fact; chỉ khôi phục được từ timestamp lần chạy tool ở D-layer (D1–D9).
