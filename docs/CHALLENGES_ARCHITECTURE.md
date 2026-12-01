@@ -82,3 +82,10 @@ Mỗi mục: Task · Vấn đề · Bằng chứng · Quyết định/hướng x
 - **Vấn đề:** trên mọi fixture lành tính, kể cả bản svchost.exe giả có MOTW và NAME_MASQUERADE, Agent v5.1/v5.2 chỉ đề xuất MONITOR hoặc MANUAL_REVIEW. Luồng "Agent đề xuất BLOCK → người duyệt → chặn" vì vậy không thể minh hoạ bằng mẫu thật hiện có, và không được ép model.
 - **Quyết định (Owner):** demo dùng luồng do NGƯỜI DÙNG yêu cầu (`prevention request`, requester=USER), vẫn đi qua D8. Luồng AGENT chỉ được kiểm bằng MOCK planner. Luồng AGENT trên mẫu thật chờ có mẫu SOREL đã disarm và có văn bản cho phép.
 - **Trạng thái:** PARTIAL. Ngoài ra: rollback chưa có request D8 riêng, và file request/journal chưa được ký; phải xử lý cả hai trước khi bật live NTFS.
+
+## A11. Quyết định của Agent không lặp lại vì đồng hồ hệ thống lọt vào prompt
+- **Task:** 10
+- **Vấn đề:** cùng file, cùng đường dẫn, quét 3 lần cho `effective_action` khác nhau ở 3/5 file System32 (ví dụ hostname.exe: ALLOW / MANUAL_REVIEW / MONITOR). Không thể đánh giá E1–E4 nếu một lần chạy đã không ổn định.
+- **Nguyên nhân:** fact `HDR_TIMESTAMP_UNUSUAL` của `pe-structure-rules-v1.2` mang `now_ts` (giờ hệ thống tính theo giây). File Windows build tái lập có timestamp lạ nên dính fact này, làm prompt T0 và J khác byte mỗi lần quét. J chạy temperature 0.7 nên seed cố định không đủ. Với prompt giống hệt: 55/55 lượt J và 10/12 lượt F cho output giống hệt (Ollama gần như tất định theo seed).
+- **Cách xử lý:** chưa sửa, vì sửa là đổi nội dung bằng chứng của rules v1.2 (contract), cần Owner duyệt. Đề xuất: bỏ `now_ts` khỏi payload hiển thị (giữ quyết định) hoặc làm tròn theo ngày, ra `pe-structure-rules-v1.3`, rồi đo lại 5 × 3. PROTOCOL E1–E4 bắt buộc báo độ bất định.
+- **Trạng thái:** OPEN (chờ Owner).

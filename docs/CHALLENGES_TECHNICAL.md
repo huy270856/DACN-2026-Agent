@@ -37,3 +37,10 @@ Mỗi mục: Task · Vấn đề · Nguyên nhân · Cách xử lý · Bài họ
 - **Cách xử lý:** v1 giữ nguyên làm kết quả chính, đúng theo PROTOCOL; không sửa sau khi đã thấy kết quả. Thêm phân tích độ nhạy S1, ghi rõ POST-HOC (`sensitivity.py`). Theo S1, NOGROUND có FAB(i) 0–1/17 và độ chính xác 14–15/20, ngang v4.3. REPORT ghi thẳng điều này.
 - **Bài học:** mọi so khớp chuỗi tự do phải được kiểm tay trên vài ca của từng arm TRƯỚC khi freeze, nhất là với arm có schema khác.
 - **Trạng thái:** PARTIAL (cần semantic/human grading để thay proxy).
+
+## T6. `watch` bỏ file im lặng khi dừng và test debounce flaky
+- **Task:** 10
+- **Vấn đề:** khi dừng, `MonitoringPipeline.stop()` hủy timer debounce, `join(timeout=5)` cắt consumer đang chạy Agent (mỗi file khoảng 45 s), item còn trong hàng đợi biến mất mà không có metric. Cùng lỗi gốc làm `test_debounce_coalesce_and_dedup` fail 8/30 lần.
+- **Nguyên nhân:** lỗi ở module, không phải ở test. Timer đã pop event khỏi `_pending_debounce` nhưng chưa enqueue; trong khoảng đó `flush()` thấy pending = 0 và unfinished = 0 nên trả về sớm, còn `stop()` bỏ luôn event đó.
+- **Cách xử lý:** đếm callback in-flight; `stop()` flush (không hủy) debounce, xử lý hết hàng đợi hoặc đếm phần còn lại vào `pending_at_stop`, không cắt item đang chạy, trả metric. Sau sửa: flaky 0/30; stress 20 file System32 → 20/20 (drain) hoặc 6 + 14 `pending_at_stop` (drain-timeout 2 s), luôn đủ 20.
+- **Trạng thái:** RESOLVED.
