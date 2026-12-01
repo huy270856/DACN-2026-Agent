@@ -92,7 +92,7 @@ def cache_components(path: str) -> Optional[Dict[str, Any]]:
     return {"cache_version": SCAN_CACHE_VERSION, "target_sha256": _sha256_file(path),
             "path": os.path.normcase(str(Path(path).resolve())), "motw_sha256": _motw_digest(path),
             "slm_model": AgentConfig.from_env().model, "detector_model_sha256": detector,
-            "rules": structure_rules.RULES_VERSION_12,
+            "rules": structure_rules.RULES_VERSION_13,
             "policy": f"{action_policy.POLICY_V21}/{action_policy.FLAG_CLASSES_VERSION}",
             "contract": f"{contract.VERSION_52}/{v5_judge.V52_CONFIG.version}"}
 

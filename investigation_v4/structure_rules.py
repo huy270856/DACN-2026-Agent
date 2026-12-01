@@ -12,7 +12,9 @@ from typing import Any, Dict, List
 RULES_VERSION = "pe-structure-rules-v1"        # TASK 08 replay (frozen results use this)
 RULES_VERSION_11 = "pe-structure-rules-v1.1"   # TASK 09A: RAW_PE; timestamp rule fixed (see HDR_TIMESTAMP_UNUSUAL)
 RULES_VERSION_12 = "pe-structure-rules-v1.2"   # TASK 09A (Owner): RAW_PE; sourced section names, weak timestamp
-VERSIONS = (RULES_VERSION, RULES_VERSION_11, RULES_VERSION_12)
+RULES_VERSION_13 = "pe-structure-rules-v1.3"   # TASK 10 (Owner 2026-12-01): v1.2 minus now_ts in fact content
+VERSIONS = (RULES_VERSION, RULES_VERSION_11, RULES_VERSION_12, RULES_VERSION_13)
+_NOW_RULES = (RULES_VERSION_11, RULES_VERSION_12, RULES_VERSION_13)
 HIGH_ENTROPY = 7.2
 VSIZE_RATIO = 10.0
 FEW_FUNCTIONS = 10
@@ -74,7 +76,8 @@ STRONG_V12 = frozenset({"SEC_WX", "SEC_HIGH_ENTROPY", "SEC_VSIZE_RATIO", "ENTRY_
 def descriptions(version: str = RULES_VERSION):
     if version not in VERSIONS:
         raise ValueError("unknown rules version")
-    return {RULES_VERSION_11: DESCRIPTIONS_11, RULES_VERSION_12: DESCRIPTIONS_12}.get(version, DESCRIPTIONS)
+    return {RULES_VERSION_11: DESCRIPTIONS_11, RULES_VERSION_12: DESCRIPTIONS_12,
+            RULES_VERSION_13: DESCRIPTIONS_12}.get(version, DESCRIPTIONS)
 
 
 def _functions(imports: Dict[str, List[str]]) -> List[str]:
@@ -96,7 +99,10 @@ def profile(raw: Dict[str, Any]) -> Dict[str, Any]:
 def facts(raw: Dict[str, Any], version: str = RULES_VERSION, now_ts: int = None) -> List[Dict[str, Any]]:
     out: List[Dict[str, Any]] = []
     desc = descriptions(version)
-    if version in (RULES_VERSION_11, RULES_VERSION_12) and now_ts is None:
+    # v1.3: same trigger as v1.2 (ts == 0 or ts > analysis time) but the analysis time is NOT part of the fact
+    # content (it made every prompt differ per second -> non-repeatable decisions, TASK 10 A11). The analysis time stays
+    # in provenance as the D1-D9 tool-run timestamps (pe-structure-output-v1 schema unchanged).
+    if version in _NOW_RULES and now_ts is None:
         import time
         now_ts = int(time.time())
 
@@ -113,7 +119,7 @@ def facts(raw: Dict[str, Any], version: str = RULES_VERSION, now_ts: int = None)
             add("SEC_HIGH_ENTROPY", {"section": s.get("name") or "", "entropy": round(float(s["entropy"]), 3)})
     for s in secs:
         name = s.get("name") or ""
-        std = STANDARD_SECTIONS_12 if version == RULES_VERSION_12 else STANDARD_SECTIONS
+        std = STANDARD_SECTIONS_12 if version in (RULES_VERSION_12, RULES_VERSION_13) else STANDARD_SECTIONS
         if not name.strip() or name.strip().lower() not in std:
             add("SEC_NAME_UNUSUAL", {"section": name})
     for s in secs:
@@ -142,7 +148,7 @@ def facts(raw: Dict[str, Any], version: str = RULES_VERSION, now_ts: int = None)
     if "RELOCS_STRIPPED" in (coff.get("characteristics") or []):
         add("HDR_RELOCS_STRIPPED", {"characteristic": "RELOCS_STRIPPED"})
     ts = int(coff.get("timestamp") or 0)
-    if (ts == 0 or ts > now_ts) if version in (RULES_VERSION_11, RULES_VERSION_12) else (ts == 0 or ts < TS_MIN or ts > TS_MAX):
+    if (ts == 0 or ts > now_ts) if version in _NOW_RULES else (ts == 0 or ts < TS_MIN or ts > TS_MAX):
         add("HDR_TIMESTAMP_UNUSUAL", {"timestamp": ts, "now_ts": now_ts} if version == RULES_VERSION_12 else {"timestamp": ts})
     st = raw["strings"]
     for rule, key in (("STR_URLS", "urls"), ("STR_REGISTRY", "registry"), ("STR_PATHS", "paths")):

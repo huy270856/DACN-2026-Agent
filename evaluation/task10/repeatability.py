@@ -8,7 +8,7 @@ Usage: python evaluation/task10/repeatability.py --home <scratch> --files f1 f2 
 """
 from __future__ import annotations
 
-import argparse, hashlib, json, sys, time
+import argparse, difflib, hashlib, json, sys, time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -18,6 +18,29 @@ from dacn import mvp  # noqa: E402
 
 def _h(s):
     return hashlib.sha256(s.encode("utf-8")).hexdigest()[:16]
+
+
+def prompts(report_json):
+    """Full prompt texts (system + user) in order: SLM turns, then J groups. Benign PE content only."""
+    rep = json.loads(Path(report_json).read_text(encoding="utf-8"))
+    out = [[f"turn{i}:{t.get('stage')}:{t.get('final_step')}", t["context"]["system"] + "\n" + t["context"]["user"]]
+           for i, t in enumerate(rep.get("turns", []))]
+    out += [[f"J:{g}", v["context"]["system"] + "\n" + v["context"]["user"]]
+            for g, v in (rep.get("group_judgments") or {}).get("groups", {}).items() if v.get("status") == "JUDGED"]
+    return out
+
+
+def prompt_diff(base, other):
+    """Per prompt slot: identical, or a unified diff (JSON split on ', ') against run 0."""
+    res = {}
+    b, o = dict(map(tuple, base)), dict(map(tuple, other))
+    for k in list(b) + [k for k in o if k not in b]:
+        if b.get(k) == o.get(k):
+            res[k] = "IDENTICAL"
+        else:
+            res[k] = list(difflib.unified_diff((b.get(k) or "").split(", "), (o.get(k) or "").split(", "),
+                                               "run0", "this", lineterm="", n=0))[:60]
+    return res
 
 
 def probe(report_json):
@@ -42,6 +65,8 @@ def main():
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--label", default="before")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--full-prompts", action="store_true",
+                    help="store run-0 full prompts and per-run prompt diffs vs run 0 (verifiable artifact)")
     a = ap.parse_args()
     cfg = AppConfig.from_home(a.home)
     rows = []
@@ -55,12 +80,27 @@ def main():
                              "agent_proposed_action": rec.get("agent_proposed_action"),
                              "risk": rec.get("risk_assessment"), "detector": rec.get("detector_verdict"),
                              "status": rec.get("overall_status"), "group_labels": rec.get("group_labels"),
-                             "latency_s": round(time.monotonic() - t0, 1), "probe": probe(jp) if jp else None})
+                             "latency_s": round(time.monotonic() - t0, 1), "probe": probe(jp) if jp else None,
+                             "_prompts": prompts(jp) if (jp and a.full_prompts) else None})
             except Exception as exc:  # recorded, never hidden
                 rows.append({"file": Path(f).name, "run": r, "error": f"{type(exc).__name__}: {exc}"})
             print(json.dumps({k: rows[-1].get(k) for k in ("file", "run", "effective_action",
                                                          "agent_proposed_action", "risk", "latency_s", "error")}),
                   flush=True)
+    if a.full_prompts:
+        first = {}
+        for x in rows:
+            pr = x.pop("_prompts", None)
+            if pr is None:
+                continue
+            if x["file"] not in first:
+                first[x["file"]] = pr
+                x["prompts_full"] = pr
+            else:
+                x["prompt_diff_vs_run0"] = prompt_diff(first[x["file"]], pr)
+    else:
+        for x in rows:
+            x.pop("_prompts", None)
     by = {}
     for x in rows:
         by.setdefault(x["file"], []).append(x)

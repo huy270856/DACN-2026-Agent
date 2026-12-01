@@ -36,7 +36,7 @@ def _raw_pe(data):
     return res.raw, None, "LIEF " + pe_extractor.lief_version()
 
 
-RULES_FOR = {"RAW_PE": structure_rules.RULES_VERSION_12, feature_record.FORMAT: structure_rules.RULES_VERSION}
+RULES_FOR = {"RAW_PE": structure_rules.RULES_VERSION_13, feature_record.FORMAT: structure_rules.RULES_VERSION}
 
 
 def build(data, source_format):

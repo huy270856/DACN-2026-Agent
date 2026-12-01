@@ -29,7 +29,7 @@ def test_v43_cli_path_mock(cfg):
     assert md.splitlines()[2].startswith("Kết luận detector: BENIGN")
     rep = json.loads(Path(res["report_paths"]["json"]).read_text(encoding="utf-8"))
     st = next(e["value"] for e in rep["final_state"]["evidence"] if e["facet"] == "static.pe_structure")
-    assert st["rules_version"] == "pe-structure-rules-v1.2" and st["track"] == "RAW_PE_E2E"
+    assert st["rules_version"] == "pe-structure-rules-v1.3" and st["track"] == "RAW_PE_E2E"
     assert rep["effective_recommendation"]["execution_status"] == "NOT_EXECUTED"
     assert rep["detector_context"]["predicted_label"] == "benign"   # never relabelled
 
