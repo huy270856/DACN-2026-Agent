@@ -14,6 +14,7 @@ Security invariants kept here:
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import time
@@ -57,19 +58,104 @@ def _journal(config, entry: Dict[str, Any]) -> None:
         f.write(json.dumps(dict(entry, at=_now()), ensure_ascii=False, default=str) + "\n")
 
 
+# ----------------------------------------------------------------------------------------------- scan cache
+SCAN_CACHE_VERSION = "scan-cache-v1"   # TASK 10: bump when the record layout or key semantics change
+
+
+def _sha256_file(path: str) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:   # read-only; the target is never executed
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _motw_digest(path: str) -> Optional[str]:
+    """SHA-256 of the Zone.Identifier ADS (read-only) - part of the v5.2 LOCATION context, so part of the key."""
+    try:
+        with open(str(path) + ":Zone.Identifier", "rb") as f:
+            return hashlib.sha256(f.read(64 * 1024)).hexdigest()
+    except OSError:
+        return None
+
+
+def cache_components(path: str) -> Optional[Dict[str, Any]]:
+    """Everything that can change a v5.2 scan result for the same bytes. None = not cacheable (fail-closed)."""
+    from agent.config import AgentConfig
+    from dacn import investigation as inv
+    from investigation_v4 import action_policy, contract, structure_rules, v5_judge
+    try:
+        manifest = json.loads(inv.MANIFEST_PATH.read_text(encoding="utf-8"))
+        detector = manifest["model_sha256"]
+    except (OSError, ValueError, KeyError):
+        return None
+    return {"cache_version": SCAN_CACHE_VERSION, "target_sha256": _sha256_file(path),
+            "path": os.path.normcase(str(Path(path).resolve())), "motw_sha256": _motw_digest(path),
+            "slm_model": AgentConfig.from_env().model, "detector_model_sha256": detector,
+            "rules": structure_rules.RULES_VERSION_12,
+            "policy": f"{action_policy.POLICY_V21}/{action_policy.FLAG_CLASSES_VERSION}",
+            "contract": f"{contract.VERSION_52}/{v5_judge.V52_CONFIG.version}"}
+
+
+def _cache_key(components: Dict[str, Any]) -> str:
+    return digest(components)
+
+
+def _cache_lookup(config, components) -> Optional[Dict[str, Any]]:
+    key = _cache_key(components)
+    p = _dir(config, "scan_cache") / f"{key}.json"
+    try:
+        entry = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if entry.get("key") != key or entry.get("components") != components:
+        return None   # stale / tampered / different version -> miss, never a wrong reuse
+    return entry
+
+
+def _cache_store(config, components, rec) -> None:
+    key = _cache_key(components)
+    entry = {"key": key, "components": components, "stored_at": _now(),
+             "record": {k: rec.get(k) for k in _CACHED_FIELDS}, "source_scan_id": rec["scan_id"]}
+    try:
+        _write_new(_dir(config, "scan_cache") / f"{key}.json", entry)
+    except FileExistsError:
+        pass   # first entry wins; entries are never overwritten
+
+
+_CACHED_FIELDS = ("case_id", "overall_status", "detector_verdict", "agent_proposed_action", "effective_action",
+                  "risk_assessment", "group_labels", "report_paths")
+
+
 # ----------------------------------------------------------------------------------------------- scan
 def scan_file(config, path: str, *, investigate: Optional[Callable] = None, lab_root: Optional[str] = None,
-              source: str = "CLI") -> Dict[str, Any]:
-    """Node B intake + Agent v5.2 on one PE; persists a scan record; AGENT request only from TRUSTED policy output."""
-    from investigation_v4 import application_v5 as v5
+              source: str = "CLI", use_cache: bool = False) -> Dict[str, Any]:
+    """Node B intake + Agent v5.2 on one PE; persists a scan record; AGENT request only from TRUSTED policy output.
+
+    use_cache (opt-in, TASK 10): reuse a COMPLETED result whose key (target SHA-256 + path + MOTW + SLM model +
+    detector model + rules + policy + contract) matches exactly; the hit is labelled ``cache_hit``. Evaluation
+    runs must keep it off."""
     t0 = time.monotonic()
-    res = (investigate or v5.investigate)(config, file=str(path))
-    rec = {"scan_id": "SCAN-" + uuid.uuid4().hex[:16], "source": source, "path": str(path), "scanned_at": _now(),
-           "case_id": res.get("case_id"), "overall_status": res.get("overall_status"),
-           "detector_verdict": res.get("detector_verdict"), "agent_proposed_action": res.get("agent_proposed_action"),
-           "effective_action": res.get("recommendation_action"), "risk_assessment": res.get("risk_assessment"),
-           "group_labels": res.get("group_labels"), "report_paths": res.get("report_paths"),
-           "latency_s": round(time.monotonic() - t0, 2)}
+    comps = cache_components(path) if use_cache else None
+    hit = _cache_lookup(config, comps) if comps else None
+    if hit is not None:
+        rec = {"scan_id": "SCAN-" + uuid.uuid4().hex[:16], "source": source, "path": str(path), "scanned_at": _now(),
+               **hit["record"], "cache_hit": True, "cache_key": hit["key"], "cached_from_scan_id": hit["source_scan_id"],
+               "latency_s": round(time.monotonic() - t0, 2)}
+    else:
+        from investigation_v4 import application_v5 as v5
+        res = (investigate or v5.investigate)(config, file=str(path))
+        rec = {"scan_id": "SCAN-" + uuid.uuid4().hex[:16], "source": source, "path": str(path), "scanned_at": _now(),
+               "case_id": res.get("case_id"), "overall_status": res.get("overall_status"),
+               "detector_verdict": res.get("detector_verdict"), "agent_proposed_action": res.get("agent_proposed_action"),
+               "effective_action": res.get("recommendation_action"), "risk_assessment": res.get("risk_assessment"),
+               "group_labels": res.get("group_labels"), "report_paths": res.get("report_paths"),
+               "latency_s": round(time.monotonic() - t0, 2)}
+        if use_cache:
+            rec["cache_hit"] = False
+            # bytes must not have changed while the Agent ran; only COMPLETED results are cached
+            if comps and rec["overall_status"] == "COMPLETED" and cache_components(path) == comps:
+                _cache_store(config, comps, rec)
     _write_new(_dir(config, "scans") / f"{rec['scan_id']}.json", rec)
     if rec["effective_action"] == "BLOCK_EXECUTION_PROPOSED" and rec["case_id"]:
         try:
@@ -85,12 +171,14 @@ def rank(records: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
                                           RISK_RANK.get(r.get("risk_assessment"), 9), str(r.get("path"))))
 
 
-def scan_dir(config, folder: str, *, investigate=None, lab_root=None, max_files: int = 50) -> Dict[str, Any]:
+def scan_dir(config, folder: str, *, investigate=None, lab_root=None, max_files: int = 50,
+             use_cache: bool = False) -> Dict[str, Any]:
     files = sorted(p for p in Path(folder).iterdir() if p.is_file() and p.suffix.lower() in (".exe", ".dll"))[:max_files]
     out = []
     for p in files:
         try:
-            out.append(scan_file(config, str(p), investigate=investigate, lab_root=lab_root, source="SCAN_DIR"))
+            out.append(scan_file(config, str(p), investigate=investigate, lab_root=lab_root, source="SCAN_DIR",
+                                 use_cache=use_cache))
         except Exception as exc:   # recorded, never hidden
             out.append({"path": str(p), "overall_status": "SCAN_ERROR", "error": f"{type(exc).__name__}: {exc}"})
     return {"folder": str(folder), "n_files": len(files), "ranked": rank(out)}

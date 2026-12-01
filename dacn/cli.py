@@ -75,6 +75,9 @@ def build_parser() -> argparse.ArgumentParser:
     sct.add_argument("--dir", help="Folder: scan every .exe/.dll (non-recursive) and print a ranked summary")
     sc.add_argument("--lab-root", default=None, help="Lab root for prevention requests (default <home>/mvp-lab)")
     sc.add_argument("--max-files", type=int, default=50)
+    sc.add_argument("--use-cache", action="store_true",
+                    help="Reuse a prior COMPLETED result keyed by SHA-256 + path + MOTW + models + rules + contract "
+                         "(scan-cache-v1; hits are labelled cache_hit). Keep off for evaluation runs")
     w = sub.add_parser("watch", help="Watch a folder; new PE files go to Node B + Agent v5.2")
     w.add_argument("--dir", required=True)
     w.add_argument("--lab-root", default=None)
@@ -185,9 +188,10 @@ def _mvp(args, config) -> int:
     try:
         if args.command == "scan":
             if args.file:
-                _print(mvp.scan_file(config, args.file, lab_root=args.lab_root))
+                _print(mvp.scan_file(config, args.file, lab_root=args.lab_root, use_cache=args.use_cache))
                 return 0
-            res = mvp.scan_dir(config, args.dir, lab_root=args.lab_root, max_files=args.max_files)
+            res = mvp.scan_dir(config, args.dir, lab_root=args.lab_root, max_files=args.max_files,
+                               use_cache=args.use_cache)
             print(f"Ranked triage of {res['n_files']} file(s) in {res['folder']} (trusted action, then model risk):")
             print(f"{'#':>2}  {'effective':<26} {'risk':<6} {'detector':<9} {'agent proposed':<26} file")
             for i, r in enumerate(res["ranked"], 1):
