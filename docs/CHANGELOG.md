@@ -3,7 +3,7 @@
 Mỗi mục tóm tắt trong 1–2 dòng. Chi tiết nằm trong REPORT của từng task và trong [`HISTORY.md`](HISTORY.md) (README cũ). Mọi kết quả Agent là DEV, trừ chỗ ghi khác.
 
 ## Tuần 2026-11-30 → 2026-12-06 (TASK 10)
-- **10:** `watch` không còn bỏ file im lặng (xử lý hết hàng đợi khi dừng, hoặc báo `pending_at_stop`/`dropped_queue_full`, in metric); sửa race gây flaky `test_debounce_coalesce_and_dedup`; cache SHA-256 opt-in cho `scan` (`--use-cache`); freeze contract (v5.2 cho scan/watch, v4.3 cho hỏi đáp, `docs/CONTRACTS.md`), mode cũ in cảnh báo LEGACY. **Đổi mặc định:** `investigate` giờ chạy `--agent-mode v5` (investigation-v5.2) thay vì `v1`. Độ lặp lại quyết định: 2/5 file ổn định qua 3 lần; nguyên nhân là `now_ts` trong fact rules v1.2, bản sửa chờ Owner duyệt.
+- **10:** `watch` không còn bỏ file im lặng (xử lý hết hàng đợi khi dừng, hoặc báo `pending_at_stop`/`dropped_queue_full`, in metric); sửa race gây flaky `test_debounce_coalesce_and_dedup`; cache SHA-256 opt-in cho `scan` (`--use-cache`); freeze contract (v5.2 cho scan/watch, v4.3 cho hỏi đáp, `docs/CONTRACTS.md`), mode cũ in cảnh báo LEGACY. **Đổi mặc định:** `investigate` giờ chạy `--agent-mode v5` (investigation-v5.2) thay vì `v1`. Độ lặp lại quyết định (DEV, 5 file × 3 lần): 2/5 → 3/5 file ổn định sau `pe-structure-rules-v1.3` (bỏ `now_ts` khỏi fact, Owner duyệt); phần bất định còn lại do runtime (lượt F/ACTION khác output với prompt giống hệt), ghi là giới hạn đã biết.
 
 ## Tuần 2026-11-23 → 2026-11-29 (TASK 07 → 09D)
 - **07:** v4.3 grounding, gồm query có chỉ mục, final hai bước, ledger, absence có scope và renderer. **08:** kết quả âm, Agent không hơn rule tất định.

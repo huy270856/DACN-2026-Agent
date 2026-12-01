@@ -83,9 +83,11 @@ Mỗi mục: Task · Vấn đề · Bằng chứng · Quyết định/hướng x
 - **Quyết định (Owner):** demo dùng luồng do NGƯỜI DÙNG yêu cầu (`prevention request`, requester=USER), vẫn đi qua D8. Luồng AGENT chỉ được kiểm bằng MOCK planner. Luồng AGENT trên mẫu thật chờ có mẫu SOREL đã disarm và có văn bản cho phép.
 - **Trạng thái:** PARTIAL. Ngoài ra: rollback chưa có request D8 riêng, và file request/journal chưa được ký; phải xử lý cả hai trước khi bật live NTFS.
 
-## A11. Quyết định của Agent không lặp lại vì đồng hồ hệ thống lọt vào prompt
+## A11. Quyết định của Agent không lặp lại giữa các lần quét
 - **Task:** 10
-- **Vấn đề:** cùng file, cùng đường dẫn, quét 3 lần cho `effective_action` khác nhau ở 3/5 file System32 (ví dụ hostname.exe: ALLOW / MANUAL_REVIEW / MONITOR). Không thể đánh giá E1–E4 nếu một lần chạy đã không ổn định.
-- **Nguyên nhân:** fact `HDR_TIMESTAMP_UNUSUAL` của `pe-structure-rules-v1.2` mang `now_ts` (giờ hệ thống tính theo giây). File Windows build tái lập có timestamp lạ nên dính fact này, làm prompt T0 và J khác byte mỗi lần quét. J chạy temperature 0.7 nên seed cố định không đủ. Với prompt giống hệt: 55/55 lượt J và 10/12 lượt F cho output giống hệt (Ollama gần như tất định theo seed).
-- **Cách xử lý:** chưa sửa, vì sửa là đổi nội dung bằng chứng của rules v1.2 (contract), cần Owner duyệt. Đề xuất: bỏ `now_ts` khỏi payload hiển thị (giữ quyết định) hoặc làm tròn theo ngày, ra `pe-structure-rules-v1.3`, rồi đo lại 5 × 3. PROTOCOL E1–E4 bắt buộc báo độ bất định.
-- **Trạng thái:** OPEN (chờ Owner).
+- **Vấn đề:** cùng file, cùng đường dẫn, quét 3 lần cho `effective_action` khác nhau (trước sửa: chỉ 2/5 file System32 ổn định; ví dụ hostname.exe ra ALLOW / MANUAL_REVIEW / MONITOR). Không thể đánh giá E1–E4 nếu một lần chạy đã không ổn định.
+- **Nguyên nhân 1 (đã sửa):** fact `HDR_TIMESTAMP_UNUSUAL` của `pe-structure-rules-v1.2` mang `now_ts` (giờ hệ thống theo giây), làm prompt T0 khác byte mỗi lần quét. Owner duyệt `pe-structure-rules-v1.3`: bỏ `now_ts` khỏi nội dung fact, giữ nguyên điều kiện kích hoạt; v1.2 giữ làm lịch sử.
+- **Nguyên nhân 2 (giới hạn đã biết):** sau v1.3, prompt lượt đầu giống hệt ở 5/5 file nhưng chỉ 3/5 file ổn định. Theo `evaluation/task10/repeatability_after.json` (có prompt đầy đủ và diff), với prompt giống hệt thì 14/51 cặp lượt F/ACTION (temperature 0.1, seed cố định) vẫn cho output khác nhau, còn J thì 0/69. Đây là bất định của runtime Ollama, không phải của k-vote. Không tinh chỉnh thêm, không đổi contract.
+- **Ghi chú về số liệu cũ:** các con số chi tiết của lần đo trước (rút từ hash, không có nội dung prompt) đã được thay bằng số từ artifact sau sửa, vì artifact cũ không cho kiểm chứng nội dung.
+- **Theo dõi tiếp (Owner, không sửa ở TASK 10):** khóa cache dùng tag model Ollama thay vì digest; `stop()` của watch có thể chặn lâu khi sink treo.
+- **Trạng thái:** PARTIAL (nguyên nhân 1 RESOLVED; nguyên nhân 2 OPEN, được báo cáo như giới hạn ở PROTOCOL §5).

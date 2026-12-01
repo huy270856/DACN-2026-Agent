@@ -9,7 +9,7 @@ Phiên bản 2026-11-29 (Planner). Bản này lập ra từ đợt audit [`docs/
 ## Milestone và điểm dừng
 | Milestone | Điều kiện đạt (đo được) | Task |
 |---|---|---|
-| **MVP Complete** | Có `scan`/`watch`/`prevention`, D8, rollback (đã xong ở 09D; prevention chỉ ở chế độ **MOCK/dry-run**, live NTFS chỉ chạy trong lab VM). Thêm: (1) watch không bỏ sót file mà không báo; (2) suite test xanh ổn định 3 lần liên tiếp; (3) mỗi contract sản phẩm chỉ còn 1 bản mặc định (v4.3 cho hỏi đáp, v5.2 cho scan) | TASK 10 |
+| **MVP Complete** | Có `scan`/`watch`/`prevention`, D8, rollback (đã xong ở 09D; prevention chỉ ở chế độ **MOCK/dry-run**, live NTFS chỉ chạy trong lab VM). Thêm: (1) watch không bỏ sót file mà không báo; (2) suite test xanh ổn định 3 lần liên tiếp; (3) mỗi contract sản phẩm chỉ còn 1 bản mặc định (investigate mặc định v5.2, v4.3 là opt-in, v5.2 cho scan) | TASK 10 |
 | **Research Complete** | Đủ 4 thí nghiệm bắt buộc E1–E4 (xem audit §5), đăng ký trước, cohort mới. Có Precision/Recall/F1/FPR/FNR cho detector và cho đề xuất hành động. Có so sánh AGENT với RULES và NOGROUND. Có human grading thử (≥ 30 báo cáo, 2 người chấm, có κ). Báo cáo trung thực dù kết quả âm | TASK 11, TASK 13 |
 | **Presentation Ready** | Dashboard local chỉ đọc chạy với dữ liệu thật. README có ảnh hoặc GIF thật. Kịch bản trình diễn khoảng 5 phút gồm 1 file lành tính, 1 file giả danh và 1 mẫu SOREL (nếu E3 đã có), ghi rõ phần nào là mock | TASK 12 |
 | **Full Project Complete** | Đạt cả ba milestone trên. Có báo cáo tổng kết cuối, CHANGELOG, đóng gói chạy được trên một máy Windows sạch theo hướng dẫn | TASK 13 |
