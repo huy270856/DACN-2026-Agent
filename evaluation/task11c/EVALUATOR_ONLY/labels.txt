@@ -75,7 +75,7 @@ CORE | mailcat | mailcat.c | remote_message | NW | send of a command, then a rec
 SPARE | mailcat | mailcat.c | dial | NW | socket and connect to one address
 SPARE | mailcat | mailcat.c | save_part | FW | CreateFileA(CREATE_NEW) and one WriteFile
 CORE | mailcat | mailcat.c | show_in_editor | PC | CreateProcessA on a formatted command line
-SPARE | mailcat | mailcat.c | soft_text | DD | reverses quoted-printable text (=XX and soft line ends)
+CORE | mailcat | mailcat.c | soft_text | DD | reverses quoted-printable text (=XX and soft line ends)
 CORE | mailcat | mailcat.c | uu_lines | DD | reverses uuencoded lines
 SPARE | mailcat | mailcat.c | five_bit | DD | reverses base-32 text
 CORE | mailcat | mailcat.c | next_field | CP | reads one "Name: value" header with folded lines into two buffers
@@ -151,7 +151,7 @@ CORE | zipkeep | @miniz/miniz_zip.c | mz_zip_file_write_func | FW | fwrite at a 
 CORE | zipkeep | @miniz/miniz.c | mz_crc32#1 | CS | table-driven CRC-32
 CORE | zipkeep | @miniz/miniz.c | mz_adler32 | CS | Adler-32
 CORE | zipkeep | @miniz/miniz_zip.c | mz_zip_reader_locate_header_sig | PM | scans blocks backwards for a 32-bit signature and returns its offset; blocks come through a caller supplied reader
-CORE | zipkeep | @miniz/miniz_zip.c | mz_zip_locate_file_binary_search | PM | binary search of a name table, returns the index; the comparison is a callee
+CORE | zipkeep | @miniz/miniz_zip.c | mz_zip_locate_file_binary_search | PM | binary search of a name table, returns the index; the name comparison is always inlined and so part of the body
 CORE | sesskeep | @putty/windows/utils/registry.c | open_regkey_fn | RG | RegCreateKeyExA/RegOpenKeyExA along a path
 CORE | sesskeep | @putty/windows/utils/registry.c | enum_regkey | RG | RegEnumKeyA with a growing buffer
 CORE | sesskeep | @putty/windows/utils/registry.c | get_reg_sz | RG | RegQueryValueExA twice, size then data
@@ -159,7 +159,7 @@ SPARE | sesskeep | @putty/windows/utils/registry.c | get_reg_dword | RG | RegQue
 CORE | sesskeep | @putty/windows/storage.c | read_random_seed | FR | ReadFile loop handing blocks to a callback
 CORE | sesskeep | @putty/windows/storage.c | write_random_seed | FW | WriteFile
 CORE | sesskeep | @putty/utils/wildcard.c | wc_match_fragment | PM | matches literals, ?, \x and [sets] up to the next star
-CORE | sesskeep | @putty/utils/wildcard.c | wc_unescape | DD | removes backslash escapes and yields the literal text, refusing real wildcards
+SPARE | sesskeep | @putty/utils/wildcard.c | wc_unescape | DD | removes backslash escapes and yields the literal text, refusing real wildcards; held back because that refusal may also be read as PATTERN_MATCH
 
 # ---------------- DEV
 CORE | notekeep | notekeep.c | take_note | FR | fread of header and body; unscrambling and the seal are callees

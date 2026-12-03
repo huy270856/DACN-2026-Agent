@@ -386,7 +386,7 @@
   "split": "TEST",
   "program": "p013",
   "address": "0x402080",
-  "use": "SPARE",
+  "use": "CORE",
   "labels": [
    "DATA_DECODE"
   ],
@@ -718,7 +718,7 @@
    1349,
    1387
   ],
-  "justification": "binary search of a name table, returns the index; the comparison is a callee",
+  "justification": "binary search of a name table, returns the index; the name comparison is always inlined and so part of the body",
   "licence": "MIT",
   "source_url": "https://github.com/richgel999/miniz@293d4db1b7d0ffee9756d035b9ac6f7431ef8492",
   "size_bytes": 349,
@@ -3890,7 +3890,7 @@
   "source": "@dyad/src/dyad.c",
   "lines": [
    518,
-   586
+   587
   ],
   "justification": "recv loop; splitting buffered text at line ends is not configuration parsing",
   "licence": "MIT",
@@ -4075,7 +4075,7 @@
   "source": "@libuv/src/win/util.c",
   "lines": [
    1517,
-   1582
+   1672
   ],
   "justification": "RegOpenKeyExW and RegGetValueW for the product name",
   "licence": "MIT",
@@ -4289,7 +4289,7 @@
   "source": "@civetweb/src/civetweb.c",
   "lines": [
    10724,
-   10797
+   10799
   ],
   "justification": "splits \"Name: value\" lines into an array of name/value fields",
   "licence": "MIT",
@@ -4457,7 +4457,7 @@
   "source": "mailcat.c",
   "lines": [
    120,
-   137
+   140
   ],
   "justification": "reads one \"Name: value\" header with folded lines into two buffers",
   "licence": "self-written for this project",
@@ -4558,7 +4558,7 @@
   "split": "TEST",
   "program": "p004",
   "address": "0x402dc0",
-  "use": "CORE",
+  "use": "SPARE",
   "labels": [
    "DATA_DECODE"
   ],
@@ -4571,7 +4571,7 @@
    322,
    345
   ],
-  "justification": "removes backslash escapes and yields the literal text, refusing real wildcards",
+  "justification": "removes backslash escapes and yields the literal text, refusing real wildcards; held back because that refusal may also be read as PATTERN_MATCH",
   "licence": "MIT",
   "source_url": "https://git.tartarus.org/simon/putty.git@b26077b1aee0d0ee5d0f20750f86cff047287ac1",
   "size_bytes": 120,

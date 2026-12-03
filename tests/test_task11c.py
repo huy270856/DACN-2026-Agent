@@ -59,6 +59,7 @@ def test_correct_needs_exact_set_in_both_seeds():
     r = S.score_arm({'a': {'42': full, '7': full}, 'b': {'42': full, '7': missing}, 'c': {'42': extra, '7': extra},
                      'd': {'42': full, '7': {'status': 'TIMEOUT'}}, 'e': {'42': ok([]), '7': ok([])}}, t)
     assert r['correct'] == {'a': 1, 'b': 0, 'c': 0, 'd': 0, 'e': 0}
+    assert r['per_seed']['7']['failure_rate'] == 0.2
     assert (r['n'], r['per_seed']['42']['correct'], r['per_seed']['7']['correct']) == (5, 3, 1)
     assert r['per_seed']['7']['failures'] == 1
     assert r['same_answer_in_both_seeds'] == 3                       # a, c, e
@@ -117,6 +118,10 @@ def test_score_1a_end_to_end():
     r = S.score_1a({'A0': det(t, none), 'A1': det(t, none), 'A2': slm(t, none), 'A3': slm(t, lambda i: True)}, t)
     assert r['decision'] == 'PASS' and r['A3_minus']['A0'] == {'difference': 1.0, 'ci95': [1.0, 1.0], 'better': True, 'worse': False, 'n': 16}
     assert r['parts']['API_EXPOSED']['n'] == 8 and r['parts']['oss']['n_correct']['A3'] == 8
+    arms = {'A0': det(t, none), 'A1': det(t, none), 'A2': slm(t, none), 'A3': slm(t, lambda i: True)}
+    arms['A3']['f00_0']['7'] = {'status': 'TIMEOUT'}                                      # 1 of 16 = 6.25% if it counted as a false claim
+    r = S.score_1a(arms, t)
+    assert (r['decision'], r['decision_if_failures_are_false_claims']) == ('PASS', 'CONDITIONAL')
     # only as good as one baseline: not enough
     r = S.score_1a({'A0': det(t, lambda i: True), 'A1': det(t, none), 'A2': slm(t, none), 'A3': slm(t, lambda i: True)}, t)
     assert r['decision'] == 'FAIL' and not r['A3_minus']['A0']['better'] and r['A3_minus']['A1']['better']
@@ -188,6 +193,19 @@ def test_source_lookup_ignores_calls_comments_and_split_braces():
             '    return 1; }\n  return 0;\n}\nint h(void) { return 2; }\n')
     (first, last, body), = src.find_all(text, 'f')
     assert (first, last) == (4, 14) and 'int h' not in body
+
+
+def test_source_lookup_skips_braces_in_literals_with_escapes():
+    text = r"""int f(char *s)
+{
+  if (*s == '\n' || *s == '}' || *s == '\'') s++;
+  puts("\"}\\");
+  return 1;
+}
+int g(void) { return 2; }
+"""
+    assert [h[:2] for h in src.find_all(text, 'f')] == [(1, 6)]
+    assert src.blank(r"""x = '\n'; y = "a\"}\n";""").split() == ['x', '=', ';', 'y', '=', ';']
 
 
 def record(*symbols):
@@ -262,6 +280,30 @@ def test_self_written_sources_match_the_build():
         for name, digest in p['sources'].items():
             if not name.startswith('@'):
                 assert C.hashlib.sha256((DIR / 'EVALUATOR_ONLY' / 'src' / name).read_bytes().replace(b'\r\n', b'\n')).hexdigest() == digest, name
+
+
+def test_labels_shown_to_arms_are_the_evaluator_definitions_and_nothing_else():
+    text = (DIR / 'inputs' / 'LABELS.md').read_text(encoding='utf-8')
+    assert text.replace('
+', '
+') == C.visible_labels() and all('| %s |' % l in text for l in S.LABELS)
+    assert not any('_' in a['function'] and a['function'] in text for a in load('EVALUATOR_ONLY/functions.json'))
+
+
+def test_dev_view_is_exactly_the_dev_part():
+    for name in ('functions.json', 'questions.json'):
+        view, full = load('dev_view/' + name), load('EVALUATOR_ONLY/' + name)
+        assert [{k: v for k, v in r.items() if k != 'source_copy'} for r in view] == [r for r in full if r['split'] == 'DEV']
+    text = ''.join(p.read_text(encoding='utf-8') for p in (DIR / 'dev_view').iterdir())
+    assert 'EVALUATOR_ONLY' not in text and 'TEST' not in text
+    assert not any('"%s"' % p['program'] in text for p in load('EVALUATOR_ONLY/functions.json') if p['split'] == 'TEST')
+
+
+def test_question_target_with_a_compiler_clone_is_refused():
+    rec = record(('u00_a.o', 'scan', 0), ('u00_a.o', 'scan.specialized.1', 64), ('u00_a.o', 'top', 128))
+    exp = {'functions': [{'address': a, 'callees': ['0x1000'], 'strings': []} for a in ('0x1000', '0x1040', '0x1080')]}
+    q = {'question': 'How is it done?', 'targets': ['top', 'scan'], 'edges': [['top', 'scan']]}
+    assert C.check_question(q, rec, exp) == ['TARGET_HAS_CLONE_scan.specialized.1']
 
 
 def test_no_binaries_in_repo():

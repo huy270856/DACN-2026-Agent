@@ -1,0 +1,218 @@
+[
+ {
+  "id": "q002",
+  "split": "DEV",
+  "program": "p003",
+  "question": "How is a single character tested against one element of an expression, including bracketed sets?",
+  "program_name": "jobpick",
+  "origin": "oss",
+  "targets": [
+   "0x403180",
+   "0x403220"
+  ],
+  "target_names": [
+   "matchone",
+   "matchcharclass"
+  ],
+  "call_edges": [
+   [
+    "matchone",
+    "matchcharclass"
+   ]
+  ],
+  "justification": "element types and sets"
+ },
+ {
+  "id": "q011",
+  "split": "DEV",
+  "program": "p016",
+  "question": "When a stored note is opened, how is it made readable and how is it checked?",
+  "program_name": "notekeep",
+  "origin": "self",
+  "targets": [
+   "0x401190",
+   "0x401720",
+   "0x401830"
+  ],
+  "target_names": [
+   "take_note",
+   "unscramble",
+   "seal_of"
+  ],
+  "call_edges": [
+   [
+    "take_note",
+    "unscramble"
+   ],
+   [
+    "take_note",
+    "seal_of"
+   ]
+  ],
+  "justification": "access, scrambling, check value"
+ },
+ {
+  "id": "q017",
+  "split": "DEV",
+  "program": "p009",
+  "question": "How are arriving bytes taken over from a client, and how are waiting bytes handed out?",
+  "program_name": "relay",
+  "origin": "oss",
+  "targets": [
+   "0x401970",
+   "0x401ba0"
+  ],
+  "target_names": [
+   "stream_handleReceivedData",
+   "stream_flushWriteBuffer"
+  ],
+  "call_edges": [
+   [
+    "dyad_update",
+    "stream_handleReceivedData"
+   ],
+   [
+    "dyad_update",
+    "stream_flushWriteBuffer"
+   ]
+  ],
+  "justification": "one function per direction"
+ },
+ {
+  "id": "q018",
+  "split": "DEV",
+  "program": "p009",
+  "question": "How is the place opened where clients can arrive, and how is a newly arriving client taken over?",
+  "program_name": "relay",
+  "origin": "oss",
+  "targets": [
+   "0x4023c0",
+   "0x401ee0"
+  ],
+  "target_names": [
+   "dyad_listenEx",
+   "stream_acceptPendingConnections"
+  ],
+  "call_edges": [
+   [
+    "main",
+    "dyad_listenEx"
+   ],
+   [
+    "dyad_update",
+    "stream_acceptPendingConnections"
+   ]
+  ],
+  "justification": "opening and taking over"
+ },
+ {
+  "id": "q019",
+  "split": "DEV",
+  "program": "p016",
+  "question": "How is the list of recently used notes kept and shown?",
+  "program_name": "notekeep",
+  "origin": "self",
+  "targets": [
+   "0x401550",
+   "0x4010e0"
+  ],
+  "target_names": [
+   "note_recent",
+   "show_recent"
+  ],
+  "call_edges": [
+   [
+    "main",
+    "note_recent"
+   ],
+   [
+    "main",
+    "show_recent"
+   ]
+  ],
+  "justification": "keeping and showing"
+ },
+ {
+  "id": "q026",
+  "split": "DEV",
+  "program": "p015",
+  "question": "How is the record of past positions extended, and how is the newest one recovered?",
+  "program_name": "wxpoll",
+  "origin": "self",
+  "targets": [
+   "0x401690",
+   "0x4015c0"
+  ],
+  "target_names": [
+   "add_history",
+   "last_history"
+  ],
+  "call_edges": [
+   [
+    "main",
+    "add_history"
+   ],
+   [
+    "main",
+    "last_history"
+   ]
+  ],
+  "justification": "extension and recovery"
+ },
+ {
+  "id": "q029",
+  "split": "DEV",
+  "program": "p015",
+  "question": "How is one received line verified, and how is a position taken out of it?",
+  "program_name": "wxpoll",
+  "origin": "self",
+  "targets": [
+   "0x4018f0",
+   "0x401960"
+  ],
+  "target_names": [
+   "sentence_ok",
+   "degrees_field"
+  ],
+  "call_edges": [
+   [
+    "each_sentence",
+    "sentence_ok"
+   ],
+   [
+    "each_sentence",
+    "degrees_field"
+   ]
+  ],
+  "justification": "verification and extraction"
+ },
+ {
+  "id": "q040",
+  "split": "DEV",
+  "program": "p003",
+  "question": "How is the list text broken into tokens?",
+  "program_name": "jobpick",
+  "origin": "oss",
+  "targets": [
+   "0x401000",
+   "0x401320",
+   "0x401530"
+  ],
+  "target_names": [
+   "jsmn_parse",
+   "jsmn_parse_string",
+   "jsmn_parse_primitive"
+  ],
+  "call_edges": [
+   [
+    "jsmn_parse",
+    "jsmn_parse_string"
+   ],
+   [
+    "jsmn_parse",
+    "jsmn_parse_primitive"
+   ]
+  ],
+  "justification": "main loop and the two token kinds"
+ }
+]

@@ -7,11 +7,12 @@ import collections
 import hashlib
 import json
 import re
+import shutil
 from pathlib import Path
 
 import csource
 from build import ANSWERS, HERE, ROOT, source_root
-from pe import PE
+from pe import PE, sha256
 
 CODES = {'FR': 'FILE_READ', 'FW': 'FILE_WRITE', 'RG': 'REGISTRY', 'NW': 'NETWORK', 'PC': 'PROCESS_CREATE',
          'DD': 'DATA_DECODE', 'CS': 'CHECKSUM', 'CP': 'CONFIG_PARSE', 'PM': 'PATTERN_MATCH'}
@@ -224,6 +225,8 @@ def check_question(q, record, export):
             return None
         return hits[0]
 
+    for t in q['targets']:                                  # the compiler may keep a second, specialised copy of a function
+        out += ['TARGET_HAS_CLONE_' + n for n in sorted(addr) if n.startswith(t + '.')]
     q['target_addresses'] = [one(t) for t in q['targets']]
     if len(set(q['targets'])) < 2:
         out.append('FEWER_THAN_TWO_TARGETS')
@@ -290,6 +293,33 @@ def opaque(prefix, keys):
     return {k: '%s%03d' % (prefix, n) for n, k in enumerate(order, 1)}
 
 
+def visible_labels():
+    text = (ANSWERS / 'LABELING.md').read_text(encoding='utf-8').replace('\r\n', '\n')
+    return '# Labels\n\nA label states what the function\'s **own body** does. A function can have several labels.\n\n' + \
+        text.split('<!-- LABELS BEGIN -->\n')[1].split('<!-- LABELS END -->')[0]
+
+
+def source_copy_name(opaque_program, source):
+    return opaque_program + '_' + Path(source).name
+
+
+def split_dirs(programs, pid, rows):
+    """ROOT/dev and ROOT/test: exports and stripped binaries under neutral ids; DEV also gets its labelled source files."""
+    for s in ('dev', 'test'):
+        shutil.rmtree(ROOT / s, ignore_errors=True)
+        for d in ('export', 'stripped'):
+            (ROOT / s / d).mkdir(parents=True)
+    (ROOT / 'dev' / 'src').mkdir()
+    prog = {p['id']: p for p in programs['programs']}
+    for p in prog:
+        d = ROOT / prog[p]['split'].lower()
+        shutil.copyfile(ROOT / 'export' / (p + '.json'), d / 'export' / (pid[p] + '.json'))
+        shutil.copyfile(ROOT / 'build' / 'stripped' / (p + '.exe'), d / 'stripped' / (pid[p] + '.exe'))
+    for r in rows:
+        if r['split'] == 'DEV' and r['use'] != 'DROPPED':
+            shutil.copyfile(source_root(prog[r['program']], r['source']), ROOT / 'dev' / 'src' / source_copy_name(pid[r['program']], r['source']))
+
+
 def write_manifests(programs, rec, exp, rows, questions, leaks, similar, copies, build_info):
     def dump(path, data):
         path.parent.mkdir(exist_ok=True)
@@ -317,12 +347,22 @@ def write_manifests(programs, rec, exp, rows, questions, leaks, similar, copies,
     qa = [dict(x, program_name=q['program'], origin=prog[q['program']]['origin'], targets=q['target_addresses'],
                target_names=q['targets'], call_edges=q['edges'], justification=q['why']) for x, q in zip(qs, questions)]
     by_id = lambda l: sorted(l, key=lambda x: x['id'])
-    inputs = [{'id': pid[p], 'split': prog[p]['split'], 'binary_sha256': rec[p]['binary_sha256']} for p in prog]
+    split_dirs(programs, pid, rows)
+    inputs = [{'id': pid[p], 'split': prog[p]['split'], 'binary_sha256': rec[p]['binary_sha256'],
+               'export_sha256': sha256(ROOT / prog[p]['split'].lower() / 'export' / (pid[p] + '.json'))} for p in prog]
     dump(HERE / 'inputs' / 'programs.json', by_id(inputs))
     dump(HERE / 'inputs' / 'functions.json', by_id(funcs))
     dump(HERE / 'inputs' / 'questions.json', by_id(qs))
     dump(ANSWERS / 'functions.json', by_id(answers))
     dump(ANSWERS / 'questions.json', by_id(qa))
+    # DEV answers for whoever writes the arms: nothing about TEST, no path into EVALUATOR_ONLY
+    dev = lambda rows: [dict(r) for r in by_id(rows) if r['split'] == 'DEV']
+    dev_functions = dev(answers)
+    for a in dev_functions:
+        a['source_copy'] = (ROOT / 'dev' / 'src' / source_copy_name(a['program'], a['source'])).as_posix()
+    dump(HERE / 'dev_view' / 'functions.json', dev_functions)
+    dump(HERE / 'dev_view' / 'questions.json', dev(qa))
+    (HERE / 'inputs' / 'LABELS.md').write_text(visible_labels(), encoding='utf-8', newline='\n')
     info = {k: v for k, v in build_info.items() if k != 'programs'}
     info['programs'] = []
     for p in prog:

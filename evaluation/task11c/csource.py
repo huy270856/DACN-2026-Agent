@@ -4,7 +4,7 @@ import re
 
 def blank(text):
     """Replace comments, strings and character literals by blanks of the same length."""
-    pat = r'//[^\n]*|/\*.*?\*/|"(?:\.|[^"\\n])*"|\'(?:\.|[^\'\\n])*\''
+    pat = r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\''
     return re.sub(pat, lambda m: re.sub(r'[^\n]', ' ', m[0]), text, flags=re.S)
 
 

@@ -12,14 +12,13 @@ Status: labelled by the developer session from source. Independent review of the
 
 A label states what the function's **own body** does.
 
+<!-- LABELS BEGIN -->
 1. Own body means: the statements of the function, its macros and always-inline functions, and the imported Windows/C
    runtime functions it calls directly. Work done in another function of the program does not count, however small
    that function is. A caller of a thin wrapper around `ReadFile` is therefore not FILE_READ. Callbacks that the body
    passes on or calls through a pointer do not count either.
-2. The corpus is compiled with `-fno-inline`, so rule 1 describes the decompiled function as well as the source.
-3. A label is given when the behaviour is part of the result or the effect of the function. A step that only serves
+2. A label is given when the behaviour is part of the result or the effect of the function. A step that only serves
    another labelled behaviour (moving over a delimiter, copying memory) gives no extra label.
-4. Every function in the corpus has at least one label. There are no "none of these" functions; see Limits.
 
 | Label | Included | Excluded |
 |---|---|---|
@@ -32,6 +31,11 @@ A label states what the function's **own body** does.
 | CHECKSUM | The body folds a block or a run of data into a small fixed-size value that identifies or protects it: checksum, CRC, hash, digest compression step, check digit. Computing and comparing with a stored value also counts. | Comparing two stored values that other functions computed. Plain totals with a meaning of their own (sizes, counts). |
 | CONFIG_PARSE | The body interprets text by its syntax and yields typed values or separated fields: settings, headers, options, number/date/time/size/version/address/range texts. | Splitting only at line ends. Turning long runs of encoded digits into bytes (DATA_DECODE). |
 | PATTERN_MATCH | The body tests input against a needle, pattern, character set, signature, mask, table or rule list, **and** the outcome (yes/no, position, matched entry) is what the function returns. | Comparisons inside a parser that only select a branch or field. Equality of two values. |
+<!-- LABELS END -->
+
+The block above is copied to `../inputs/LABELS.md`, the only part of this file that arms may see.
+The corpus is compiled with `-fno-inline`, so rule 1 describes the decompiled function as well as the source.
+Every function in the corpus has at least one label; see Limits.
 
 ### Boundary decisions that a reviewer should look at first
 
@@ -41,13 +45,16 @@ A label states what the function's **own body** does.
   `attribute` also compares a name, but only to select the field it copies out.
 - `l_str2int` (number literal of a script) and `x509_parse_time` (time text of a certificate) are CONFIG_PARSE by the
   "number/date texts" clause, although the text does not come from a settings file.
-- `join_pieces` (chunked framing), `unstuff`, `ranks_to_symbols`, `unsort`, `wc_unescape` are DATA_DECODE: reversal of framing, stuffing, transform, escaping.
+- `join_pieces` (chunked framing), `unstuff`, `ranks_to_symbols`, `unsort` are DATA_DECODE: reversal of framing, stuffing, transform.
+  `wc_unescape` removes escapes but also refuses texts with live wildcards; because the second part may be read as
+  PATTERN_MATCH it was moved to SPARE after review and `soft_text` took its place.
 - `mbedtls_xtea_crypt_ecb` holds both directions of the cipher: DATA_DECODE. `unscramble` (DEV) is its own inverse.
 - `copy_payload` carries three labels, because reading, writing and the running hash are all in its body.
 - `sentence_ok` and `block_ok` compare a computed value with a stored one: CHECKSUM, not PATTERN_MATCH.
 - `luaS_hash`, `path_key`, `step_print` are hashes for table look-up, not integrity: CHECKSUM by "identifies".
 - `find_path` looks for the one entry of a block that begins with a fixed name and returns it: PATTERN_MATCH.
-- `mz_zip_locate_file_binary_search` returns a matched entry but leaves the comparison to a callee: PATTERN_MATCH. The same holds for `mg_strcasestr`.
+- `mz_zip_locate_file_binary_search` returns a matched entry: PATTERN_MATCH. Its name comparison is a force-inlined function and so own body.
+  `mg_strcasestr` returns a position but leaves the comparison at one position to a callee: also PATTERN_MATCH.
 - `system_server` cuts the registry text at the first delimiter; this is not counted as CONFIG_PARSE.
 - `mg_url_decode` and `next_option` call small character functions (`isxdigit`, `strchr`, `memchr`). These were judged not to give the label away.
 
@@ -105,7 +112,7 @@ no function name, address or literal of the program. Three targets at most, so t
 | f117 | DEV CORE | notekeep | `notekeep.c:132-144` | `note_recent` | REGISTRY | RegCreateKeyExA, RegQueryValueExA, RegSetValueExA |
 | f009 | DEV CORE | notekeep | `notekeep.c:146-156` | `show_recent` | REGISTRY | RegGetValueA in a loop, prints to the console |
 | f046 | DEV CORE | notekeep | `notekeep.c:158-168` | `hand_over` | PROCESS_CREATE | ShellExecuteExA |
-| f132 | DEV CORE | relay | `@dyad/src/dyad.c:518-586` | `stream_handleReceivedData` | NETWORK | recv loop; splitting buffered text at line ends is not configuration parsing |
+| f132 | DEV CORE | relay | `@dyad/src/dyad.c:518-587` | `stream_handleReceivedData` | NETWORK | recv loop; splitting buffered text at line ends is not configuration parsing |
 | f030 | DEV CORE | relay | `@dyad/src/dyad.c:623-665` | `stream_flushWriteBuffer` | NETWORK | send of the pending buffer |
 | f118 | DEV CORE | relay | `@dyad/src/dyad.c:951-1002` | `dyad_listenEx` | NETWORK | getaddrinfo, bind, listen |
 | f137 | DEV CORE | relay | `@inih/ini.c:97-247` | `ini_parse_stream` | CONFIG_PARSE | reads sections and name/value lines and hands the fields to a callback; lines come through a caller supplied reader |
@@ -188,10 +195,10 @@ no function name, address or literal of the program. Three targets at most, so t
 | f122 | TEST SPARE | mailcat | `mailcat.c:11-25` | `read_message` | FILE_READ | fread loop into a growing buffer |
 | f032 | TEST CORE | mailcat | `mailcat.c:28-44` | `remote_message` | NETWORK | send of a command, then a recv loop until the end marker |
 | f119 | TEST SPARE | mailcat | `mailcat.c:46-55` | `dial` | NETWORK | socket and connect to one address |
-| f014 | TEST SPARE | mailcat | `mailcat.c:58-74` | `soft_text` | DATA_DECODE | reverses quoted-printable text (=XX and soft line ends) |
+| f014 | TEST CORE | mailcat | `mailcat.c:58-74` | `soft_text` | DATA_DECODE | reverses quoted-printable text (=XX and soft line ends) |
 | f064 | TEST CORE | mailcat | `mailcat.c:77-97` | `uu_lines` | DATA_DECODE | reverses uuencoded lines |
 | f040 | TEST SPARE | mailcat | `mailcat.c:100-117` | `five_bit` | DATA_DECODE | reverses base-32 text |
-| f151 | TEST CORE | mailcat | `mailcat.c:120-137` | `next_field` | CONFIG_PARSE | reads one "Name: value" header with folded lines into two buffers |
+| f151 | TEST CORE | mailcat | `mailcat.c:120-140` | `next_field` | CONFIG_PARSE | reads one "Name: value" header with folded lines into two buffers |
 | f101 | TEST CORE | mailcat | `mailcat.c:143-166` | `attribute` | CONFIG_PARSE | walks ";key=value" attributes and copies out the value of the requested key |
 | f004 | TEST CORE | mailcat | `mailcat.c:169-183` | `read_addr` | CONFIG_PARSE | splits a mail address into shown name, local part and domain |
 | f146 | TEST CORE | mailcat | `mailcat.c:186-197` | `find_edge` | PATTERN_MATCH | Boyer-Moore-Horspool search, returns the position |
@@ -214,7 +221,7 @@ no function name, address or literal of the program. Three targets at most, so t
 | f124 | TEST CORE | nodewatch | `@libuv/src/win/tcp.c:958-979` | `uv__tcp_try_write` | NETWORK | WSASend |
 | f135 | TEST CORE | nodewatch | `@libuv/src/win/udp.c:1094-1143` | `uv__udp_try_send` | NETWORK | WSASendTo |
 | f093 | TEST CORE | nodewatch | `@libuv/src/win/util.c:529-651` | `uv_cpu_info` | REGISTRY | RegOpenKeyExW and RegQueryValueExW per processor |
-| f138 | TEST CORE | nodewatch | `@libuv/src/win/util.c:1517-1582` | `uv_os_uname` | REGISTRY | RegOpenKeyExW and RegGetValueW for the product name |
+| f138 | TEST CORE | nodewatch | `@libuv/src/win/util.c:1517-1672` | `uv_os_uname` | REGISTRY | RegOpenKeyExW and RegGetValueW for the product name |
 | f163 | TEST CORE | prefsync | `prefsync.c:50-59` | `pref_mark` | CHECKSUM | bitwise CRC-16 with polynomial 0x1021 over the buffer, returns the register |
 | f087 | TEST CORE | prefsync | `prefsync.c:73-96` | `pull_live` | REGISTRY | RegOpenKeyExW and a RegEnumValueW loop |
 | f169 | TEST CORE | prefsync | `prefsync.c:98-105` | `push_one` | REGISTRY | RegSetValueExW for one of three value types |
@@ -225,7 +232,7 @@ no function name, address or literal of the program. Three targets at most, so t
 | f077 | TEST CORE | prefsync | `prefsync.c:217-225` | `slurp_profile` | FILE_READ | fgetws loop over the opened text file; line interpretation is a callee |
 | f026 | TEST CORE | prefsync | `prefsync.c:227-249` | `dump_profile` | FILE_WRITE | formats each entry and writes it with WriteFile; the scope test is a callee |
 | f139 | TEST CORE | sesskeep | `@putty/utils/wildcard.c:100-201` | `wc_match_fragment` | PATTERN_MATCH | matches literals, ?, \x and [sets] up to the next star |
-| f155 | TEST CORE | sesskeep | `@putty/utils/wildcard.c:322-345` | `wc_unescape` | DATA_DECODE | removes backslash escapes and yields the literal text, refusing real wildcards |
+| f155 | TEST SPARE | sesskeep | `@putty/utils/wildcard.c:322-345` | `wc_unescape` | DATA_DECODE | removes backslash escapes and yields the literal text, refusing real wildcards; held back because that refusal may also be read as PATTERN_MATCH |
 | f012 | TEST CORE | sesskeep | `@putty/windows/storage.c:665-681` | `read_random_seed` | FILE_READ | ReadFile loop handing blocks to a callback |
 | f092 | TEST CORE | sesskeep | `@putty/windows/storage.c:683-693` | `write_random_seed` | FILE_WRITE | WriteFile |
 | f102 | TEST CORE | sesskeep | `@putty/windows/utils/registry.c:8-45` | `open_regkey_fn` | REGISTRY | RegCreateKeyExA/RegOpenKeyExA along a path |
@@ -260,14 +267,14 @@ no function name, address or literal of the program. Three targets at most, so t
 | f167 | TEST CORE | webshare | `@civetweb/src/civetweb.c:7047-7075` | `mg_url_decode` | DATA_DECODE | %XX and + back to characters |
 | f033 | TEST CORE | webshare | `@civetweb/src/civetweb.c:10054-10165` | `send_file_data` | FILE_READ | fread loop; sending is a callee |
 | f038 | TEST CORE | webshare | `@civetweb/src/civetweb.c:10621-10671` | `mg_store_body` | FILE_WRITE | fwrite loop; receiving is a callee |
-| f145 | TEST SPARE | webshare | `@civetweb/src/civetweb.c:10724-10797` | `parse_http_headers` | CONFIG_PARSE | splits "Name: value" lines into an array of name/value fields |
+| f145 | TEST SPARE | webshare | `@civetweb/src/civetweb.c:10724-10799` | `parse_http_headers` | CONFIG_PARSE | splits "Name: value" lines into an array of name/value fields |
 | f170 | TEST CORE | webshare | `@civetweb/src/civetweb.c:19956-20040` | `accept_new_connection` | NETWORK | accept() and socket set-up |
 | f075 | TEST CORE | webshare | `@civetweb/src/match.inl:28-127` | `mg_match_impl` | PATTERN_MATCH | wildcard match with ?, *, ** and $, returns the matched length |
 | f068 | TEST CORE | zipkeep | `@miniz/miniz.c:39-65` | `mz_adler32` | CHECKSUM | Adler-32 |
 | f150 | TEST CORE | zipkeep | `@miniz/miniz.c:94-158` | `mz_crc32` | CHECKSUM | table-driven CRC-32 |
 | f060 | TEST CORE | zipkeep | `@miniz/miniz_zip.c:580-624` | `mz_zip_reader_locate_header_sig` | PATTERN_MATCH | scans blocks backwards for a 32-bit signature and returns its offset; blocks come through a caller supplied reader |
 | f015 | TEST SPARE | zipkeep | `@miniz/miniz_zip.c:998-1009` | `mz_zip_file_read_func` | FILE_READ | fread at a requested offset |
-| f025 | TEST CORE | zipkeep | `@miniz/miniz_zip.c:1349-1387` | `mz_zip_locate_file_binary_search` | PATTERN_MATCH | binary search of a name table, returns the index; the comparison is a callee |
+| f025 | TEST CORE | zipkeep | `@miniz/miniz_zip.c:1349-1387` | `mz_zip_locate_file_binary_search` | PATTERN_MATCH | binary search of a name table, returns the index; the name comparison is always inlined and so part of the body |
 | f144 | TEST CORE | zipkeep | `@miniz/miniz_zip.c:2817-2831` | `mz_zip_file_write_func` | FILE_WRITE | fwrite at a requested offset |
 
 ## Questions (generated)
@@ -276,48 +283,48 @@ no function name, address or literal of the program. Three targets at most, so t
 |---|---|---|---|---|---|
 | q002 | DEV | jobpick | How is a single character tested against one element of an expression, including bracketed sets? | `matchone`, `matchcharclass` | element types and sets |
 | q040 | DEV | jobpick | How is the list text broken into tokens? | `jsmn_parse`, `jsmn_parse_string`, `jsmn_parse_primitive` | main loop and the two token kinds |
-| q012 | DEV | notekeep | When a stored note is opened, how is it made readable and how is it checked? | `take_note`, `unscramble`, `seal_of` | access, scrambling, check value |
-| q021 | DEV | notekeep | How is the list of recently used notes kept and shown? | `note_recent`, `show_recent` | keeping and showing |
-| q020 | DEV | relay | How are arriving bytes taken over from a client, and how are waiting bytes handed out? | `stream_handleReceivedData`, `stream_flushWriteBuffer` | one function per direction |
-| q006 | DEV | relay | How is the setup text split into sections, names and values? | `ini_parse_stream`, `ini_find_chars_or_comment` | line logic and the delimiter scan |
-| q030 | DEV | wxpoll | How is one received line verified, and how is a position taken out of it? | `sentence_ok`, `degrees_field` | verification and extraction |
-| q028 | DEV | wxpoll | How is the record of past positions extended, and how is the newest one recovered? | `add_history`, `last_history` | extension and recovery |
+| q011 | DEV | notekeep | When a stored note is opened, how is it made readable and how is it checked? | `take_note`, `unscramble`, `seal_of` | access, scrambling, check value |
+| q019 | DEV | notekeep | How is the list of recently used notes kept and shown? | `note_recent`, `show_recent` | keeping and showing |
+| q017 | DEV | relay | How are arriving bytes taken over from a client, and how are waiting bytes handed out? | `stream_handleReceivedData`, `stream_flushWriteBuffer` | one function per direction |
+| q018 | DEV | relay | How is the place opened where clients can arrive, and how is a newly arriving client taken over? | `dyad_listenEx`, `stream_acceptPendingConnections` | opening and taking over |
+| q029 | DEV | wxpoll | How is one received line verified, and how is a position taken out of it? | `sentence_ok`, `degrees_field` | verification and extraction |
+| q026 | DEV | wxpoll | How is the record of past positions extended, and how is the newest one recovered? | `add_history`, `last_history` | extension and recovery |
 | q042 | TEST | archview | One of the formats stores its data in a rearranged order. How is the original order restored? | `ranks_to_symbols`, `unsort` | two inverse steps, applied one after the other |
-| q026 | TEST | archview | How does the program make sure that a header block is intact, and how does it take the information out of it? | `block_ok`, `read_block` | check and extraction |
-| q009 | TEST | archview | How is content expanded whose symbols have codes of different lengths, down to the reading of single bits? | `expand_codes`, `need` | code tables and bit access |
-| q033 | TEST | backidx | How is the stored index brought back into memory, including how its compact form is expanded? | `catalog_load`, `unpack_runs`, `read_deltas` | the file access and both expansion stages |
-| q011 | TEST | backidx | How does the program find out whether an item is already known? | `lookup`, `path_key` | table probing and the key it uses |
+| q024 | TEST | archview | How does the program make sure that a header block is intact, and how does it take the information out of it? | `block_ok`, `read_block` | check and extraction |
+| q008 | TEST | archview | How is content expanded whose symbols have codes of different lengths, down to the reading of single bits? | `expand_codes`, `need` | code tables and bit access |
+| q032 | TEST | backidx | How is the stored index brought back into memory, including how its compact form is expanded? | `catalog_load`, `unpack_runs`, `read_deltas` | the file access and both expansion stages |
+| q010 | TEST | backidx | How does the program find out whether an item is already known? | `lookup`, `path_key` | table probing and the key it uses |
 | q047 | TEST | backidx | Which old entries are thrown away, and how is the rule typed by the user interpreted? | `read_keep`, `still_wanted` | rule text to counters, counters to a decision |
-| q010 | TEST | certpeek | How is a host name compared with the names in a certificate, including names that cover a whole domain? | `x509_crt_check_cn`, `x509_check_wildcard`, `x509_memcasecmp` | the decision and its two comparisons |
+| q009 | TEST | certpeek | How is a host name compared with the names in a certificate, including names that cover a whole domain? | `x509_crt_check_cn`, `x509_check_wildcard`, `x509_memcasecmp` | the decision and its two comparisons |
 | q046 | TEST | certpeek | How is the state of the random generator carried over from one run to the next? | `mbedtls_ctr_drbg_update_seed_file`, `mbedtls_ctr_drbg_write_seed_file` | taking in the old state and leaving a new one |
 | q053 | TEST | certpeek | How is a remote machine contacted, and how is its first answer awaited with a time limit? | `mbedtls_net_connect`, `mbedtls_net_recv_timeout` | contact and limited waiting |
 | q041 | TEST | feedget | How is remote content requested, and how does it end up in a local copy? | `ask`, `body_to_copy` | request and transfer |
-| q029 | TEST | feedget | How are the single entries cut out of the downloaded text and made readable for a person? | `between`, `locate`, `plain_text` | cutting, finding and making readable |
-| q034 | TEST | feedget | How is it decided whether the local copy may still be used, and how are the remote side's wishes about that understood? | `copy_is_fresh`, `read_fresh` | age test and interpretation of the remote wishes |
-| q007 | TEST | hostinv | How is the list of installed products collected, including the details of each one? | `each_product`, `product_details` | enumeration and details |
-| q025 | TEST | hostinv | How is it decided whether a product fulfils a condition on its version? | `ver_within`, `read_ver`, `ver_cmp` | condition list, version text, comparison |
-| q031 | TEST | hostinv | Which control digits does the program work out, and how? | `label_digit`, `serial_remainder` | the two digit schemes |
-| q005 | TEST | logship | After a restart, how does the program know where to continue, and when and how is that position stored? | `load_cursor`, `save_cursor` | the position record is read in one function and written in the other; nothing else touches it |
+| q014 | TEST | feedget | How are the text fields of one entry cut out of it and made readable for a person? | `between`, `locate`, `plain_text` | cutting one field, finding its limits and making it readable; walking from entry to entry is not asked |
+| q033 | TEST | feedget | How is it decided whether the local copy may still be used, and how are the remote side's wishes about that understood? | `copy_is_fresh`, `read_fresh` | age test and interpretation of the remote wishes |
+| q005 | TEST | hostinv | How is the list of installed products collected, including the details of each one? | `each_product`, `product_details` | enumeration and details |
+| q023 | TEST | hostinv | How is it decided whether a product fulfils a condition on its version? | `ver_within`, `read_ver`, `ver_cmp` | condition list, version text, comparison |
+| q030 | TEST | hostinv | Which control digits does the program work out, and how? | `label_digit`, `serial_remainder` | the two digit schemes |
+| q027 | TEST | logship | After a restart, how does the program know where to continue, and how is that position stored? | `load_cursor`, `save_cursor` | the position record is read in one function and written in the other; nothing else touches it |
 | q054 | TEST | logship | How is an outgoing message put together, and how is it protected against corruption before it is transmitted? | `build_frame`, `line_guard` | layout in the first, protection value in the second |
 | q049 | TEST | logship | How is one input line taken apart, and what decides whether it is forwarded? | `severity_of`, `split_stamp`, `keep_line` | two functions take the line apart, the third decides; their caller only sequences them |
-| q014 | TEST | lua | How is a script file handed over piece by piece, and what is skipped at its beginning? | `luaL_loadfilex`, `skipcomment`, `getF` | opening, start of file, block supply (passed as a callback) |
+| q036 | TEST | lua | How is a script file handed over piece by piece, and how is a special first line skipped? | `luaL_loadfilex`, `skipcomment`, `getF` | opening, first line, block supply (passed as a callback) |
 | q048 | TEST | lua | How is a single character tested against a bracketed set that can contain named groups? | `matchbracketclass`, `match_class` | set walk and named groups |
-| q036 | TEST | lua | How is text turned into a number, and how is it decided whether the result is whole or floating? | `luaO_str2num`, `l_str2int`, `l_str2d` | the decision and both conversions |
+| q035 | TEST | lua | How is text turned into a number, and how is it decided whether the result is whole or floating? | `luaO_str2num`, `l_str2int`, `l_str2d` | the decision and both conversions |
 | q055 | TEST | mailcat | Which ways of turning text-safe attachments back into raw bytes does the program know, and how do they work? | `soft_text`, `uu_lines`, `five_bit` | the three alternatives |
-| q027 | TEST | mailcat | How is a message obtained when it is not a local one? | `dial`, `remote_message` | contact and transfer |
+| q025 | TEST | mailcat | How is a message obtained when it is not a local one? | `dial`, `remote_message` | contact and transfer |
 | q051 | TEST | mailcat | How does the program learn what separates the parts of a message, and how does it locate those places? | `attribute`, `find_edge` | the separator comes from a header attribute and is then located in the body |
 | q044 | TEST | nameq | Which checks can settle a request without asking any other machine? | `override_for`, `covered_by` | fixed answers and refusals |
-| q019 | TEST | nameq | In which two ways can another machine be asked, and how do they differ? | `ask_datagram`, `ask_stream` | the two transports |
-| q015 | TEST | nameq | How are the names inside a reply expanded, and how are names with foreign characters made presentable? | `wire_name`, `wide_label` | one function per step |
-| q032 | TEST | nodewatch | How does the program describe the machine it runs on? | `uv_os_uname`, `uv_cpu_info` | system name and processors |
+| q016 | TEST | nameq | In which two ways can another machine be asked, and how do they differ? | `ask_datagram`, `ask_stream` | the two transports |
+| q012 | TEST | nameq | How are the names inside a reply expanded, and how are names with foreign characters made presentable? | `wire_name`, `wide_label` | one function per step |
+| q031 | TEST | nodewatch | How does the program describe the machine it runs on? | `uv_os_uname`, `uv_cpu_info` | system name and processors |
 | q052 | TEST | nodewatch | When another program is started, how are its arguments and its environment prepared? | `make_program_args`, `quote_cmd_arg`, `make_program_env` | argument line, quoting, environment block |
 | q038 | TEST | nodewatch | By which functions does the status text leave the machine directly, without being queued first? | `uv__tcp_try_write`, `uv__udp_try_send` | the two immediate transmissions |
-| q022 | TEST | prefsync | How does the program notice that a stored value is different from the wanted one? | `same`, `seal`, `pref_mark` | comparison of two marks, computing a mark per value type, the mark itself |
-| q013 | TEST | prefsync | How is the machine brought into agreement with the text file: what is changed and what is removed? | `push_one`, `drop_stale` | one function changes values, the other removes them |
+| q020 | TEST | prefsync | How does the program notice that a stored value is different from the wanted one? | `same`, `seal`, `pref_mark` | comparison of two marks, computing a mark per value type, the mark itself |
+| q028 | TEST | prefsync | How is a single value written to the machine, and how is a value that is no longer wanted deleted from it? | `push_one`, `drop_stale` | one function writes a value, the other deletes surplus values; deciding what differs is not asked |
 | q037 | TEST | prefsync | How does one line of the text file become a value of the right type? | `take_line`, `tint_value`, `blob_from_text` | type selection and the two non-trivial conversions |
-| q017 | TEST | sesskeep | Where does the program look for its file of random data, and how is that file used and renewed? | `access_random_seed`, `read_random_seed`, `write_random_seed` | location, use, renewal |
-| q023 | TEST | sesskeep | How is a name tested against an expression with placeholders, from the whole expression down to one piece of it? | `wc_match_inner`, `wc_match_fragment` | whole and piece |
-| q035 | TEST | sesskeep | How is the list of recently used sessions fetched, changed and put back? | `transform_jumplist_registry`, `get_reg_multi_sz`, `put_reg_multi_sz` | change, fetch, put back |
+| q013 | TEST | sesskeep | Where does the program look for its file of random data, and how is that file used and renewed? | `access_random_seed`, `read_random_seed`, `write_random_seed` | location, use, renewal |
+| q021 | TEST | sesskeep | How is a name tested against an expression with placeholders, from the whole expression down to one piece of it? | `wc_match_inner`, `wc_match_fragment` | whole and piece |
+| q034 | TEST | sesskeep | How is the list of recently used sessions fetched, changed and put back? | `transform_jumplist_registry`, `get_reg_multi_sz`, `put_reg_multi_sz` | change, fetch, put back |
 | q050 | TEST | taskrun | In which different ways can the program start another program, and what does each way do with the result? | `launch_step`, `capture_step`, `launch_argv` | the only three functions that start something |
 | q043 | TEST | taskrun | How does the program avoid repeating work that was finished earlier and has not changed since? | `already_done`, `note_done`, `step_print` | the stored mark is written, compared and computed in these three |
 | q056 | TEST | taskrun | How does the input text become a structure of steps with their dependencies? | `load_steps`, `read_rule` | line loop and rule line |
@@ -326,7 +333,7 @@ no function name, address or literal of the program. Three targets at most, so t
 | q039 | TEST | telem | How are the time and the name of a station recovered from their packed form? | `clock_fields`, `spread_septets` | one function each |
 | q003 | TEST | webshare | What happens when a new client arrives, and how is it decided whether that client is allowed at all? | `accept_new_connection`, `check_acl` | arrival and permission test |
 | q004 | TEST | webshare | How is an outside program started to answer a request, and how is what it needs to know put together? | `spawn_process`, `prepare_cgi_environment` | preparation and start |
-| q024 | TEST | webshare | How do bytes actually travel between the program and the other side, once in each direction, when the peer may be a client or an outside program? | `push_inner`, `pull_inner` | one function per direction |
-| q018 | TEST | zipkeep | How is a member found by its name when the archive has a sorted name list? | `mz_zip_locate_file_binary_search`, `mz_zip_reader_locate_file_v2` | the choice of method and the halving itself |
-| q008 | TEST | zipkeep | How is the directory of an archive located, starting from the end, and then taken in? | `mz_zip_reader_locate_header_sig`, `mz_zip_reader_read_central_dir` | locating and taking in |
-| q016 | TEST | zipkeep | While a member is unpacked to disk, how is the destination prepared, how is the content expanded and how is its integrity verified? | `mz_zip_reader_extract_to_file`, `mz_zip_reader_extract_to_callback`, `mz_crc32` | destination, unpack loop, integrity value; the raw inflate routine below the loop is a generic helper and not required |
+| q022 | TEST | webshare | How do bytes actually travel between the program and the other side, once in each direction, when the peer may be a client or an outside program? | `push_inner`, `pull_inner` | one function per direction |
+| q015 | TEST | zipkeep | How is a member found by its name when the archive has a sorted name list? | `mz_zip_locate_file_binary_search`, `mz_zip_reader_locate_file_v2` | the choice of method and the halving itself |
+| q006 | TEST | zipkeep | How is the directory of an archive located, starting from the end, and then taken in? | `mz_zip_reader_locate_header_sig`, `mz_zip_reader_read_central_dir` | locating and taking in |
+| q007 | TEST | zipkeep | While a member is unpacked to disk, how is the destination prepared, how is the loop driven that expands it block by block, and how is its integrity verified? | `mz_zip_reader_extract_to_file`, `mz_zip_reader_extract_to_callback`, `mz_crc32` | destination, unpack loop, integrity value; the inflate routine that the loop calls is not asked |

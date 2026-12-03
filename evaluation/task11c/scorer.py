@@ -11,7 +11,8 @@ Interpretations where the plan leaves room (to be confirmed at protocol freeze):
      the programs that have functions in it.
  I4  "Better" and "not worse" are strict at 0 as written: lower bound 0 is not better; upper bound 0 is not worse.
  I5  An SLM failure is wrong and stays in every denominator. It asserts nothing, so it is not a false claim;
-     the failure rate is reported beside the false-claim rate so that failing cannot hide.
+     the failure rate is reported beside the false-claim rate so that failing cannot hide, and
+     `decision_if_failures_are_false_claims` (secondary) gives the outcome if every failure were a false claim.
  I6  "Worse seed" is the seed with the higher point estimate; on a tie the one listed first.
  I7  An empty answer (no label) is a valid but wrong answer, because every function of the corpus has a label.
  I8  1B: the two mandatory opens count towards the targets and towards the 6 opens; opening a function again uses a
@@ -95,6 +96,7 @@ def score_arm(results, answers, deterministic=False):
         times = [runs[i][s]['seconds'] for i in ids if 'seconds' in runs[i][s]]
         per_seed[s] = {
             'correct': sum(said[i, s] == truth[i] for i in ids), 'failures': sum(said[i, s] is None for i in ids),
+            'failure_rate': sum(said[i, s] is None for i in ids) / len(ids),
             'false_claims': sum(false), 'false_claim_rate': sum(false) / len(ids),
             'false_claim_ci95': list(bootstrap_ci(false, prog)), 'per_label': f1,
             'citations': {'correct': sum(cites), 'total': len(cites)}, 'mean_seconds': sum(times) / len(times) if times else None}
@@ -131,8 +133,10 @@ def score_1a(arms, answers):
     api_ok = all(not parts['API_EXPOSED']['A3_minus'][b]['worse'] for b in ('A0', 'A1'))
     args = (overall['A0']['better'], overall['A1']['better'])
     false, n = s['A3']['false_claims'], len(answers)
+    worst_with_failures = max(s['A3']['per_seed'][k]['false_claims'] + s['A3']['per_seed'][k]['failures'] for k in SEEDS)
     literal = decide_1a(*args, True if PASS_MAX < Fraction(false, n) <= CONDITIONAL_MAX else api_ok, false, n)
     return {'decision': decide_1a(*args, api_ok, false, n), 'decision_if_conditional_ignores_api': literal,
+            'decision_if_failures_are_false_claims': decide_1a(*args, api_ok, worst_with_failures, n),
             'api_stratum_not_worse': api_ok, 'arms': s, 'A3_minus': overall, 'parts': parts}
 
 
