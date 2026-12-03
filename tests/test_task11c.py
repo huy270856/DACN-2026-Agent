@@ -284,9 +284,7 @@ def test_self_written_sources_match_the_build():
 
 def test_labels_shown_to_arms_are_the_evaluator_definitions_and_nothing_else():
     text = (DIR / 'inputs' / 'LABELS.md').read_text(encoding='utf-8')
-    assert text.replace('
-', '
-') == C.visible_labels() and all('| %s |' % l in text for l in S.LABELS)
+    assert text == C.visible_labels() and all('| %s |' % l in text for l in S.LABELS)
     assert not any('_' in a['function'] and a['function'] in text for a in load('EVALUATOR_ONLY/functions.json'))
 
 
