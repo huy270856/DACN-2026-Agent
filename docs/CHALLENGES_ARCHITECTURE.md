@@ -90,6 +90,7 @@ Mỗi mục: Task · Vấn đề · Bằng chứng · Quyết định/hướng x
 - **Nguyên nhân 2 (giới hạn đã biết):** sau v1.3, prompt lượt đầu giống hệt ở 5/5 file nhưng chỉ 3/5 file ổn định. Theo `evaluation/task10/repeatability_after.json` (có prompt đầy đủ và diff), với prompt giống hệt thì 14/51 cặp lượt F/ACTION (temperature 0.1, seed cố định) vẫn cho output khác nhau, còn J thì 0/69. Đây là bất định của runtime Ollama, không phải của k-vote. Lưu ý: 2/5 → 3/5 **không đơn điệu** (notepad.exe từ ổn định thành không ổn định, tasklist.exe từ không ổn định thành ổn định); chênh 1 file ở n = 5 nằm trong nhiễu. whoami.exe ổn định (MANUAL_REVIEW ×3) chỉ vì policy chặn ở MANUAL_REVIEW: Agent đề xuất BLOCK_EXECUTION_PROPOSED 2/3 lần với risk HIGH (lần còn lại ALLOW, LOW). Không tinh chỉnh thêm, không đổi contract.
 - **Ghi chú về số liệu cũ:** các con số chi tiết của lần đo trước (rút từ hash, không có nội dung prompt) đã được thay bằng số từ artifact sau sửa, vì artifact cũ không cho kiểm chứng nội dung.
 - **Theo dõi tiếp (Owner, không sửa ở TASK 10):** khóa cache dùng tag model Ollama thay vì digest; `stop()` của watch có thể chặn lâu khi sink treo.
+- **TASK 11 (confirmatory, cohort mới):** 66/100 file đổi `effective_action` giữa seed 42 và 7; 12/20 file đổi qua 3 lần chạy cùng seed 42 (NOGROUND: 67/100 và 5/20).
 - **Trạng thái:** PARTIAL (nguyên nhân 1 RESOLVED; nguyên nhân 2 OPEN, được báo cáo như giới hạn ở PROTOCOL §5).
 
 ## A12. Baseline NOGROUND của 07D không dùng được cho đánh giá hành động
@@ -97,4 +98,11 @@ Mỗi mục: Task · Vấn đề · Bằng chứng · Quyết định/hướng x
 - **Vấn đề:** `investigation-nog-1` là contract hỏi đáp, không có `proposed_action`, nên không tính được metric hành động của E4. Ngoài ra, v5.2 chỉ đưa chữ ký, version info và vị trí file cho model qua bước J; bỏ J thì baseline mất luôn phần bằng chứng T0 này và so sánh bị lệch.
 - **Quyết định:** thêm `investigation-nog-2` (opt-in, v5.2 không đổi): final của nog-1 + `risk_assessment` + `proposed_action`, và các item T0 đó được đưa thẳng vào context.
 - **Giới hạn:** arm này khác AGENT ở cả grounding, J, verifier lẫn policy, nên không tách được riêng tác dụng của grounding.
-- **Trạng thái:** PARTIAL (harness sẵn sàng, chưa chạy confirmatory).
+- **Trạng thái:** RESOLVED (đã chạy confirmatory ở TASK 11; giới hạn trên vẫn còn).
+
+## A13. Kiến trúc hiện tại không cho SLM bớt việc khi detector đã đúng
+- **Task:** 11
+- **Vấn đề:** policy chỉ giữ ALLOW khi detector báo benign, nên SLM chỉ có thể giữ nguyên hoặc nâng mức một file mà detector cho là lành tính. Trên 100 file lành tính mới, detector báo nhầm 0 file, còn AGENT đưa thêm 31–32 file vào diện người phải xem. E2 cũng không đạt: đối chứng bị nâng mức 9/10, gần bằng biến thể nghi vấn (10/10).
+- **Bằng chứng:** `evaluation/task11/REPORT.md` mục 5 và 7. So với RULES thì số ca phải xem giảm (96 xuống 31–32), nhưng RULES rất ồn trên file lành tính.
+- **Hướng xử lý:** chưa quyết; không tinh chỉnh trên cohort đánh giá. Chờ Owner và Planner quyết vai trò của SLM, cùng dữ liệu W2 và E3.
+- **Trạng thái:** OPEN (negative result, confirmatory trên file lành tính).

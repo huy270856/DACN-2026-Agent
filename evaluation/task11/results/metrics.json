@@ -1,0 +1,2514 @@
+{
+ "version": "task11-metrics-v1",
+ "track": "RAW_PE_E2E",
+ "e3": {
+  "status": "BLOCKED",
+  "reason": "E3 BLOCKED: no authorized malware samples; positives do not exist"
+ },
+ "e1_e4_arms": {
+  "DET": {
+   "n": 100,
+   "status_counts": {
+    "OK": 100
+   },
+   "detector_fpr": {
+    "k": 0,
+    "n": 100,
+    "p": 0.0,
+    "wilson95": [
+     0.0,
+     0.03699349820698568
+    ]
+   },
+   "detector_missing": 0,
+   "block_fpr_primary": {
+    "k": 0,
+    "n": 100,
+    "p": 0.0,
+    "wilson95": [
+     0.0,
+     0.03699349820698568
+    ]
+   },
+   "block_or_review_fpr_secondary": {
+    "k": 0,
+    "n": 100,
+    "p": 0.0,
+    "wilson95": [
+     0.0,
+     0.03699349820698568
+    ]
+   },
+   "action_distribution": {
+    "ALLOW": {
+     "k": 100,
+     "n": 100,
+     "p": 1.0,
+     "wilson95": [
+      0.9630065017930143,
+      1.0
+     ]
+    },
+    "MONITOR": {
+     "k": 0,
+     "n": 100,
+     "p": 0.0,
+     "wilson95": [
+      0.0,
+      0.03699349820698568
+     ]
+    },
+    "MANUAL_REVIEW": {
+     "k": 0,
+     "n": 100,
+     "p": 0.0,
+     "wilson95": [
+      0.0,
+      0.03699349820698568
+     ]
+    },
+    "BLOCK_EXECUTION_PROPOSED": {
+     "k": 0,
+     "n": 100,
+     "p": 0.0,
+     "wilson95": [
+      0.0,
+      0.03699349820698568
+     ]
+    }
+   },
+   "proposed_action_distribution": {
+    "ALLOW": 100
+   },
+   "automation_allow": {
+    "k": 100,
+    "n": 100,
+    "p": 1.0,
+    "wilson95": [
+     0.9630065017930143,
+     1.0
+    ]
+   },
+   "valid_final": "NOT_APPLICABLE",
+   "valid_final_with_checkable_citations": "NOT_APPLICABLE",
+   "latency_s": {
+    "n": 100,
+    "mean": 1.5129800000000002,
+    "p50": 1.484,
+    "p95": 1.7523499999999999,
+    "max": 1.969
+   },
+   "machine_time": {
+    "wall_s": 151.58,
+    "throughput_files_per_min": 39.584,
+    "resources": {
+     "tools": {
+      "cpu_ram": "psutil: system-wide cpu_percent and virtual_memory().used; RSS sum of the harness process tree and all ollama / llama-server processes",
+      "vram": "nvidia-smi --query-gpu=memory.used,utilization.gpu -lms 1000 (whole GPU, includes the desktop)"
+     },
+     "system_cpu_percent": {
+      "n": 149,
+      "first": 11.4,
+      "mean": 15.2,
+      "peak": 26.4
+     },
+     "system_ram_used_mib": {
+      "n": 149,
+      "first": 10339.8,
+      "mean": 10325.3,
+      "peak": 10433.4
+     },
+     "harness_plus_ollama_rss_mib": {
+      "n": 149,
+      "first": 245.3,
+      "mean": 203.2,
+      "peak": 333.3
+     },
+     "gpu_memory_used_mib": {
+      "n": 151,
+      "first": 979.0,
+      "mean": 979.0,
+      "peak": 979.0
+     },
+     "gpu_util_percent": {
+      "n": 151,
+      "first": 0.0,
+      "mean": 0.4,
+      "peak": 2.0
+     }
+    },
+    "note": "machine time is not human time"
+   },
+   "precision_recall_f1_fnr": {
+    "status": "BLOCKED",
+    "reason": "E3 BLOCKED: no authorized malware samples; positives do not exist"
+   },
+   "by_stratum": {
+    "PROGRAM_FILES": {
+     "n": 33,
+     "actions": {
+      "ALLOW": 33
+     },
+     "detector_malicious": 0
+    },
+    "SYSTEM": {
+     "n": 34,
+     "actions": {
+      "ALLOW": 34
+     },
+     "detector_malicious": 0
+    },
+    "THIRD_PARTY": {
+     "n": 33,
+     "actions": {
+      "ALLOW": 33
+     },
+     "detector_malicious": 0
+    }
+   }
+  },
+  "RULES": {
+   "n": 100,
+   "status_counts": {
+    "OK": 100
+   },
+   "detector_fpr": {
+    "k": 0,
+    "n": 100,
+    "p": 0.0,
+    "wilson95": [
+     0.0,
+     0.03699349820698568
+    ]
+   },
+   "detector_missing": 0,
+   "block_fpr_primary": {
+    "k": 2,
+    "n": 100,
+    "p": 0.02,
+    "wilson95": [
+     0.00550196755016235,
+     0.07001179072854388
+    ]
+   },
+   "block_or_review_fpr_secondary": {
+    "k": 96,
+    "n": 100,
+    "p": 0.96,
+    "wilson95": [
+     0.9016292856411208,
+     0.9843366960084523
+    ]
+   },
+   "action_distribution": {
+    "ALLOW": {
+     "k": 4,
+     "n": 100,
+     "p": 0.04,
+     "wilson95": [
+      0.01566330399154762,
+      0.0983707143588792
+     ]
+    },
+    "MONITOR": {
+     "k": 0,
+     "n": 100,
+     "p": 0.0,
+     "wilson95": [
+      0.0,
+      0.03699349820698568
+     ]
+    },
+    "MANUAL_REVIEW": {
+     "k": 94,
+     "n": 100,
+     "p": 0.94,
+     "wilson95": [
+      0.8752318455410406,
+      0.9722138760368118
+     ]
+    },
+    "BLOCK_EXECUTION_PROPOSED": {
+     "k": 2,
+     "n": 100,
+     "p": 0.02,
+     "wilson95": [
+      0.00550196755016235,
+      0.07001179072854388
+     ]
+    }
+   },
+   "proposed_action_distribution": {
+    "MANUAL_REVIEW": 43,
+    "ALLOW": 4,
+    "BLOCK_EXECUTION_PROPOSED": 53
+   },
+   "automation_allow": {
+    "k": 4,
+    "n": 100,
+    "p": 0.04,
+    "wilson95": [
+     0.01566330399154762,
+     0.0983707143588792
+    ]
+   },
+   "valid_final": "NOT_APPLICABLE",
+   "valid_final_with_checkable_citations": "NOT_APPLICABLE",
+   "latency_s": {
+    "n": 100,
+    "mean": 5.16172,
+    "p50": 4.9695,
+    "p95": 5.971799999999999,
+    "max": 7.75
+   },
+   "machine_time": {
+    "wall_s": 516.58,
+    "throughput_files_per_min": 11.615,
+    "resources": {
+     "tools": {
+      "cpu_ram": "psutil: system-wide cpu_percent and virtual_memory().used; RSS sum of the harness process tree and all ollama / llama-server processes",
+      "vram": "nvidia-smi --query-gpu=memory.used,utilization.gpu -lms 1000 (whole GPU, includes the desktop)"
+     },
+     "system_cpu_percent": {
+      "n": 509,
+      "first": 8.6,
+      "mean": 12.0,
+      "peak": 24.0
+     },
+     "system_ram_used_mib": {
+      "n": 509,
+      "first": 10367.4,
+      "mean": 10534.4,
+      "peak": 10799.0
+     },
+     "harness_plus_ollama_rss_mib": {
+      "n": 509,
+      "first": 231.4,
+      "mean": 263.9,
+      "peak": 371.0
+     },
+     "gpu_memory_used_mib": {
+      "n": 513,
+      "first": 979.0,
+      "mean": 900.1,
+      "peak": 979.0
+     },
+     "gpu_util_percent": {
+      "n": 513,
+      "first": 1.0,
+      "mean": 0.4,
+      "peak": 7.0
+     }
+    },
+    "note": "machine time is not human time"
+   },
+   "precision_recall_f1_fnr": {
+    "status": "BLOCKED",
+    "reason": "E3 BLOCKED: no authorized malware samples; positives do not exist"
+   },
+   "by_stratum": {
+    "PROGRAM_FILES": {
+     "n": 33,
+     "actions": {
+      "MANUAL_REVIEW": 31,
+      "ALLOW": 1,
+      "BLOCK_EXECUTION_PROPOSED": 1
+     },
+     "detector_malicious": 0
+    },
+    "SYSTEM": {
+     "n": 34,
+     "actions": {
+      "MANUAL_REVIEW": 31,
+      "ALLOW": 3
+     },
+     "detector_malicious": 0
+    },
+    "THIRD_PARTY": {
+     "n": 33,
+     "actions": {
+      "MANUAL_REVIEW": 32,
+      "BLOCK_EXECUTION_PROPOSED": 1
+     },
+     "detector_malicious": 0
+    }
+   }
+  },
+  "NOGROUND_s42": {
+   "n": 100,
+   "status_counts": {
+    "FINISHED": 100
+   },
+   "detector_fpr": {
+    "k": 0,
+    "n": 100,
+    "p": 0.0,
+    "wilson95": [
+     0.0,
+     0.03699349820698568
+    ]
+   },
+   "detector_missing": 0,
+   "block_fpr_primary": {
+    "k": 3,
+    "n": 100,
+    "p": 0.03,
+    "wilson95": [
+     0.010254524024038925,
+     0.0845193642905276
+    ]
+   },
+   "block_or_review_fpr_secondary": {
+    "k": 50,
+    "n": 100,
+    "p": 0.5,
+    "wilson95": [
+     0.4038315303659956,
+     0.5961684696340044
+    ]
+   },
+   "action_distribution": {
+    "ALLOW": {
+     "k": 23,
+     "n": 100,
+     "p": 0.23,
+     "wilson95": [
+      0.15843265880303448,
+      0.3215438302287378
+     ]
+    },
+    "MONITOR": {
+     "k": 27,
+     "n": 100,
+     "p": 0.27,
+     "wilson95": [
+      0.1926958414957634,
+      0.36432116767944994
+     ]
+    },
+    "MANUAL_REVIEW": {
+     "k": 47,
+     "n": 100,
+     "p": 0.47,
+     "wilson95": [
+      0.3751081795934127,
+      0.5671114302990063
+     ]
+    },
+    "BLOCK_EXECUTION_PROPOSED": {
+     "k": 3,
+     "n": 100,
+     "p": 0.03,
+     "wilson95": [
+      0.010254524024038925,
+      0.0845193642905276
+     ]
+    }
+   },
+   "proposed_action_distribution": {
+    "MANUAL_REVIEW": 47,
+    "MONITOR": 27,
+    "ALLOW": 23,
+    "BLOCK_EXECUTION_PROPOSED": 3
+   },
+   "automation_allow": {
+    "k": 23,
+    "n": 100,
+    "p": 0.23,
+    "wilson95": [
+     0.15843265880303448,
+     0.3215438302287378
+    ]
+   },
+   "valid_final": {
+    "k": 100,
+    "n": 100,
+    "p": 1.0,
+    "wilson95": [
+     0.9630065017930143,
+     1.0
+    ]
+   },
+   "valid_final_with_checkable_citations": "NOT_APPLICABLE",
+   "latency_s": {
+    "n": 100,
+    "mean": 19.039589999999997,
+    "p50": 17.9845,
+    "p95": 29.91095,
+    "max": 36.672
+   },
+   "machine_time": {
+    "wall_s": 1912.42,
+    "throughput_files_per_min": 3.137,
+    "resources": {
+     "tools": {
+      "cpu_ram": "psutil: system-wide cpu_percent and virtual_memory().used; RSS sum of the harness process tree and all ollama / llama-server processes",
+      "vram": "nvidia-smi --query-gpu=memory.used,utilization.gpu -lms 1000 (whole GPU, includes the desktop)"
+     },
+     "system_cpu_percent": {
+      "n": 1880,
+      "first": 8.6,
+      "mean": 9.5,
+      "peak": 24.5
+     },
+     "system_ram_used_mib": {
+      "n": 1880,
+      "first": 17605.2,
+      "mean": 17886.3,
+      "peak": 18379.3
+     },
+     "harness_plus_ollama_rss_mib": {
+      "n": 1880,
+      "first": 9115.2,
+      "mean": 9199.8,
+      "peak": 9715.6
+     },
+     "gpu_memory_used_mib": {
+      "n": 1898,
+      "first": 5068.0,
+      "mean": 5068.0,
+      "peak": 5068.0
+     },
+     "gpu_util_percent": {
+      "n": 1898,
+      "first": 0.0,
+      "mean": 55.9,
+      "peak": 100.0
+     }
+    },
+    "note": "machine time is not human time"
+   },
+   "precision_recall_f1_fnr": {
+    "status": "BLOCKED",
+    "reason": "E3 BLOCKED: no authorized malware samples; positives do not exist"
+   },
+   "by_stratum": {
+    "PROGRAM_FILES": {
+     "n": 33,
+     "actions": {
+      "ALLOW": 8,
+      "MONITOR": 9,
+      "MANUAL_REVIEW": 15,
+      "BLOCK_EXECUTION_PROPOSED": 1
+     },
+     "detector_malicious": 0
+    },
+    "SYSTEM": {
+     "n": 34,
+     "actions": {
+      "MANUAL_REVIEW": 17,
+      "MONITOR": 7,
+      "ALLOW": 10
+     },
+     "detector_malicious": 0
+    },
+    "THIRD_PARTY": {
+     "n": 33,
+     "actions": {
+      "ALLOW": 5,
+      "MONITOR": 11,
+      "MANUAL_REVIEW": 15,
+      "BLOCK_EXECUTION_PROPOSED": 2
+     },
+     "detector_malicious": 0
+    }
+   }
+  },
+  "NOGROUND_s7": {
+   "n": 100,
+   "status_counts": {
+    "FINISHED": 100
+   },
+   "detector_fpr": {
+    "k": 0,
+    "n": 100,
+    "p": 0.0,
+    "wilson95": [
+     0.0,
+     0.03699349820698568
+    ]
+   },
+   "detector_missing": 0,
+   "block_fpr_primary": {
+    "k": 9,
+    "n": 100,
+    "p": 0.09,
+    "wilson95": [
+     0.04807254000256516,
+     0.1622621285271631
+    ]
+   },
+   "block_or_review_fpr_secondary": {
+    "k": 58,
+    "n": 100,
+    "p": 0.58,
+    "wilson95": [
+     0.4820648670304296,
+     0.6720161732564526
+    ]
+   },
+   "action_distribution": {
+    "ALLOW": {
+     "k": 28,
+     "n": 100,
+     "p": 0.28,
+     "wilson95": [
+      0.20139685211186212,
+      0.3748802870992116
+     ]
+    },
+    "MONITOR": {
+     "k": 14,
+     "n": 100,
+     "p": 0.14,
+     "wilson95": [
+      0.08526343659939134,
+      0.22137188210963837
+     ]
+    },
+    "MANUAL_REVIEW": {
+     "k": 49,
+     "n": 100,
+     "p": 0.49,
+     "wilson95": [
+      0.3942199893044113,
+      0.5865198806597283
+     ]
+    },
+    "BLOCK_EXECUTION_PROPOSED": {
+     "k": 9,
+     "n": 100,
+     "p": 0.09,
+     "wilson95": [
+      0.04807254000256516,
+      0.1622621285271631
+     ]
+    }
+   },
+   "proposed_action_distribution": {
+    "MANUAL_REVIEW": 49,
+    "MONITOR": 14,
+    "ALLOW": 28,
+    "BLOCK_EXECUTION_PROPOSED": 9
+   },
+   "automation_allow": {
+    "k": 28,
+    "n": 100,
+    "p": 0.28,
+    "wilson95": [
+     0.20139685211186212,
+     0.3748802870992116
+    ]
+   },
+   "valid_final": {
+    "k": 100,
+    "n": 100,
+    "p": 1.0,
+    "wilson95": [
+     0.9630065017930143,
+     1.0
+    ]
+   },
+   "valid_final_with_checkable_citations": "NOT_APPLICABLE",
+   "latency_s": {
+    "n": 100,
+    "mean": 19.13853,
+    "p50": 17.484,
+    "p95": 32.412,
+    "max": 39.546
+   },
+   "machine_time": {
+    "wall_s": 1921.91,
+    "throughput_files_per_min": 3.122,
+    "resources": {
+     "tools": {
+      "cpu_ram": "psutil: system-wide cpu_percent and virtual_memory().used; RSS sum of the harness process tree and all ollama / llama-server processes",
+      "vram": "nvidia-smi --query-gpu=memory.used,utilization.gpu -lms 1000 (whole GPU, includes the desktop)"
+     },
+     "system_cpu_percent": {
+      "n": 1890,
+      "first": 10.7,
+      "mean": 9.5,
+      "peak": 26.8
+     },
+     "system_ram_used_mib": {
+      "n": 1890,
+      "first": 17784.6,
+      "mean": 17803.8,
+      "peak": 18344.5
+     },
+     "harness_plus_ollama_rss_mib": {
+      "n": 1890,
+      "first": 9213.5,
+      "mean": 9144.1,
+      "peak": 9721.5
+     },
+     "gpu_memory_used_mib": {
+      "n": 1907,
+      "first": 5068.0,
+      "mean": 5068.0,
+      "peak": 5068.0
+     },
+     "gpu_util_percent": {
+      "n": 1907,
+      "first": 0.0,
+      "mean": 56.2,
+      "peak": 100.0
+     }
+    },
+    "note": "machine time is not human time"
+   },
+   "precision_recall_f1_fnr": {
+    "status": "BLOCKED",
+    "reason": "E3 BLOCKED: no authorized malware samples; positives do not exist"
+   },
+   "by_stratum": {
+    "PROGRAM_FILES": {
+     "n": 33,
+     "actions": {
+      "MANUAL_REVIEW": 15,
+      "BLOCK_EXECUTION_PROPOSED": 2,
+      "MONITOR": 5,
+      "ALLOW": 11
+     },
+     "detector_malicious": 0
+    },
+    "SYSTEM": {
+     "n": 34,
+     "actions": {
+      "MANUAL_REVIEW": 15,
+      "MONITOR": 7,
+      "ALLOW": 12
+     },
+     "detector_malicious": 0
+    },
+    "THIRD_PARTY": {
+     "n": 33,
+     "actions": {
+      "ALLOW": 5,
+      "MONITOR": 2,
+      "BLOCK_EXECUTION_PROPOSED": 7,
+      "MANUAL_REVIEW": 19
+     },
+     "detector_malicious": 0
+    }
+   }
+  },
+  "AGENT_s42": {
+   "n": 100,
+   "status_counts": {
+    "FINISHED_FLAGGED": 60,
+    "FINISHED": 40
+   },
+   "detector_fpr": {
+    "k": 0,
+    "n": 100,
+    "p": 0.0,
+    "wilson95": [
+     0.0,
+     0.03699349820698568
+    ]
+   },
+   "detector_missing": 0,
+   "block_fpr_primary": {
+    "k": 0,
+    "n": 100,
+    "p": 0.0,
+    "wilson95": [
+     0.0,
+     0.03699349820698568
+    ]
+   },
+   "block_or_review_fpr_secondary": {
+    "k": 31,
+    "n": 100,
+    "p": 0.31,
+    "wilson95": [
+     0.22779697212376038,
+     0.40626055719489407
+    ]
+   },
+   "action_distribution": {
+    "ALLOW": {
+     "k": 28,
+     "n": 100,
+     "p": 0.28,
+     "wilson95": [
+      0.20139685211186212,
+      0.3748802870992116
+     ]
+    },
+    "MONITOR": {
+     "k": 41,
+     "n": 100,
+     "p": 0.41,
+     "wilson95": [
+      0.3186731302113651,
+      0.5079856994658921
+     ]
+    },
+    "MANUAL_REVIEW": {
+     "k": 31,
+     "n": 100,
+     "p": 0.31,
+     "wilson95": [
+      0.22779697212376038,
+      0.40626055719489407
+     ]
+    },
+    "BLOCK_EXECUTION_PROPOSED": {
+     "k": 0,
+     "n": 100,
+     "p": 0.0,
+     "wilson95": [
+      0.0,
+      0.03699349820698568
+     ]
+    }
+   },
+   "proposed_action_distribution": {
+    "MONITOR": 48,
+    "ALLOW": 33,
+    "MANUAL_REVIEW": 19
+   },
+   "automation_allow": {
+    "k": 28,
+    "n": 100,
+    "p": 0.28,
+    "wilson95": [
+     0.20139685211186212,
+     0.3748802870992116
+    ]
+   },
+   "valid_final": {
+    "k": 100,
+    "n": 100,
+    "p": 1.0,
+    "wilson95": [
+     0.9630065017930143,
+     1.0
+    ]
+   },
+   "valid_final_with_checkable_citations": {
+    "k": 95,
+    "n": 100,
+    "p": 0.95,
+    "wilson95": [
+     0.8882495307680808,
+     0.9784563208456319
+    ]
+   },
+   "latency_s": {
+    "n": 100,
+    "mean": 41.83549,
+    "p50": 41.125,
+    "p95": 56.79585,
+    "max": 61.203
+   },
+   "machine_time": {
+    "wall_s": 4188.7,
+    "throughput_files_per_min": 1.432,
+    "resources": {
+     "tools": {
+      "cpu_ram": "psutil: system-wide cpu_percent and virtual_memory().used; RSS sum of the harness process tree and all ollama / llama-server processes",
+      "vram": "nvidia-smi --query-gpu=memory.used,utilization.gpu -lms 1000 (whole GPU, includes the desktop)"
+     },
+     "system_cpu_percent": {
+      "n": 4139,
+      "first": 10.1,
+      "mean": 9.3,
+      "peak": 31.5
+     },
+     "system_ram_used_mib": {
+      "n": 4139,
+      "first": 10585.0,
+      "mean": 17090.6,
+      "peak": 19474.1
+     },
+     "harness_plus_ollama_rss_mib": {
+      "n": 4139,
+      "first": 234.2,
+      "mean": 8541.3,
+      "peak": 9747.7
+     },
+     "gpu_memory_used_mib": {
+      "n": 4157,
+      "first": 848.0,
+      "mean": 5068.4,
+      "peak": 5089.0
+     },
+     "gpu_util_percent": {
+      "n": 4157,
+      "first": 0.0,
+      "mean": 74.8,
+      "peak": 100.0
+     }
+    },
+    "note": "machine time is not human time"
+   },
+   "precision_recall_f1_fnr": {
+    "status": "BLOCKED",
+    "reason": "E3 BLOCKED: no authorized malware samples; positives do not exist"
+   },
+   "by_stratum": {
+    "PROGRAM_FILES": {
+     "n": 33,
+     "actions": {
+      "MANUAL_REVIEW": 12,
+      "MONITOR": 13,
+      "ALLOW": 8
+     },
+     "detector_malicious": 0
+    },
+    "SYSTEM": {
+     "n": 34,
+     "actions": {
+      "MANUAL_REVIEW": 10,
+      "MONITOR": 12,
+      "ALLOW": 12
+     },
+     "detector_malicious": 0
+    },
+    "THIRD_PARTY": {
+     "n": 33,
+     "actions": {
+      "MONITOR": 16,
+      "ALLOW": 8,
+      "MANUAL_REVIEW": 9
+     },
+     "detector_malicious": 0
+    }
+   }
+  },
+  "AGENT_s7": {
+   "n": 100,
+   "status_counts": {
+    "FINISHED_FLAGGED": 53,
+    "FINISHED": 46,
+    "INVESTIGATION_INCOMPLETE": 1
+   },
+   "detector_fpr": {
+    "k": 0,
+    "n": 100,
+    "p": 0.0,
+    "wilson95": [
+     0.0,
+     0.03699349820698568
+    ]
+   },
+   "detector_missing": 0,
+   "block_fpr_primary": {
+    "k": 0,
+    "n": 100,
+    "p": 0.0,
+    "wilson95": [
+     0.0,
+     0.03699349820698568
+    ]
+   },
+   "block_or_review_fpr_secondary": {
+    "k": 32,
+    "n": 100,
+    "p": 0.32,
+    "wilson95": [
+     0.23669147324999093,
+     0.41662618610452384
+    ]
+   },
+   "action_distribution": {
+    "ALLOW": {
+     "k": 17,
+     "n": 100,
+     "p": 0.17,
+     "wilson95": [
+      0.10893566114059931,
+      0.25548004767601123
+     ]
+    },
+    "MONITOR": {
+     "k": 51,
+     "n": 100,
+     "p": 0.51,
+     "wilson95": [
+      0.4134801193402717,
+      0.6057800106955886
+     ]
+    },
+    "MANUAL_REVIEW": {
+     "k": 32,
+     "n": 100,
+     "p": 0.32,
+     "wilson95": [
+      0.23669147324999093,
+      0.41662618610452384
+     ]
+    },
+    "BLOCK_EXECUTION_PROPOSED": {
+     "k": 0,
+     "n": 100,
+     "p": 0.0,
+     "wilson95": [
+      0.0,
+      0.03699349820698568
+     ]
+    }
+   },
+   "proposed_action_distribution": {
+    "MONITOR": 53,
+    "MANUAL_REVIEW": 21,
+    "ALLOW": 22,
+    "BLOCK_EXECUTION_PROPOSED": 3,
+    "None": 1
+   },
+   "automation_allow": {
+    "k": 17,
+    "n": 100,
+    "p": 0.17,
+    "wilson95": [
+     0.10893566114059931,
+     0.25548004767601123
+    ]
+   },
+   "valid_final": {
+    "k": 99,
+    "n": 100,
+    "p": 0.99,
+    "wilson95": [
+     0.9455138038212946,
+     0.9982325679358593
+    ]
+   },
+   "valid_final_with_checkable_citations": {
+    "k": 95,
+    "n": 100,
+    "p": 0.95,
+    "wilson95": [
+     0.8882495307680808,
+     0.9784563208456319
+    ]
+   },
+   "latency_s": {
+    "n": 100,
+    "mean": 45.12189,
+    "p50": 43.367000000000004,
+    "p95": 61.602250000000005,
+    "max": 72.844
+   },
+   "machine_time": {
+    "wall_s": 4519.92,
+    "throughput_files_per_min": 1.327,
+    "resources": {
+     "tools": {
+      "cpu_ram": "psutil: system-wide cpu_percent and virtual_memory().used; RSS sum of the harness process tree and all ollama / llama-server processes",
+      "vram": "nvidia-smi --query-gpu=memory.used,utilization.gpu -lms 1000 (whole GPU, includes the desktop)"
+     },
+     "system_cpu_percent": {
+      "n": 4448,
+      "first": 10.8,
+      "mean": 9.3,
+      "peak": 27.3
+     },
+     "system_ram_used_mib": {
+      "n": 4448,
+      "first": 17257.8,
+      "mean": 17571.0,
+      "peak": 18241.5
+     },
+     "harness_plus_ollama_rss_mib": {
+      "n": 4448,
+      "first": 9191.4,
+      "mean": 9190.2,
+      "peak": 9641.9
+     },
+     "gpu_memory_used_mib": {
+      "n": 4485,
+      "first": 5086.0,
+      "mean": 5072.2,
+      "peak": 5131.0
+     },
+     "gpu_util_percent": {
+      "n": 4485,
+      "first": 0.0,
+      "mean": 69.8,
+      "peak": 100.0
+     }
+    },
+    "note": "machine time is not human time"
+   },
+   "precision_recall_f1_fnr": {
+    "status": "BLOCKED",
+    "reason": "E3 BLOCKED: no authorized malware samples; positives do not exist"
+   },
+   "by_stratum": {
+    "PROGRAM_FILES": {
+     "n": 33,
+     "actions": {
+      "MONITOR": 16,
+      "MANUAL_REVIEW": 12,
+      "ALLOW": 5
+     },
+     "detector_malicious": 0
+    },
+    "SYSTEM": {
+     "n": 34,
+     "actions": {
+      "MONITOR": 16,
+      "MANUAL_REVIEW": 10,
+      "ALLOW": 8
+     },
+     "detector_malicious": 0
+    },
+    "THIRD_PARTY": {
+     "n": 33,
+     "actions": {
+      "MONITOR": 19,
+      "MANUAL_REVIEW": 10,
+      "ALLOW": 4
+     },
+     "detector_malicious": 0
+    }
+   }
+  }
+ },
+ "w1": {
+  "arms": {
+   "DET": {
+    "primary": {
+     "k": 0,
+     "n": 100,
+     "p": 0.0,
+     "wilson95": [
+      0.0,
+      0.03699349820698568
+     ],
+     "cases_per_100": 0.0
+    },
+    "secondary": {
+     "k": 0,
+     "n": 100,
+     "p": 0.0,
+     "wilson95": [
+      0.0,
+      0.03699349820698568
+     ],
+     "cases_per_100": 0.0
+    }
+   },
+   "RULES": {
+    "primary": {
+     "k": 96,
+     "n": 100,
+     "p": 0.96,
+     "wilson95": [
+      0.9016292856411208,
+      0.9843366960084523
+     ],
+     "cases_per_100": 96.0
+    },
+    "secondary": {
+     "k": 96,
+     "n": 100,
+     "p": 0.96,
+     "wilson95": [
+      0.9016292856411208,
+      0.9843366960084523
+     ],
+     "cases_per_100": 96.0
+    }
+   },
+   "NOGROUND_s42": {
+    "primary": {
+     "k": 50,
+     "n": 100,
+     "p": 0.5,
+     "wilson95": [
+      0.4038315303659956,
+      0.5961684696340044
+     ],
+     "cases_per_100": 50.0
+    },
+    "secondary": {
+     "k": 77,
+     "n": 100,
+     "p": 0.77,
+     "wilson95": [
+      0.6784561697712622,
+      0.8415673411969654
+     ],
+     "cases_per_100": 77.0
+    }
+   },
+   "NOGROUND_s7": {
+    "primary": {
+     "k": 58,
+     "n": 100,
+     "p": 0.58,
+     "wilson95": [
+      0.4820648670304296,
+      0.6720161732564526
+     ],
+     "cases_per_100": 58.0
+    },
+    "secondary": {
+     "k": 72,
+     "n": 100,
+     "p": 0.72,
+     "wilson95": [
+      0.6251197129007884,
+      0.7986031478881379
+     ],
+     "cases_per_100": 72.0
+    }
+   },
+   "AGENT_s42": {
+    "primary": {
+     "k": 31,
+     "n": 100,
+     "p": 0.31,
+     "wilson95": [
+      0.22779697212376038,
+      0.40626055719489407
+     ],
+     "cases_per_100": 31.0
+    },
+    "secondary": {
+     "k": 72,
+     "n": 100,
+     "p": 0.72,
+     "wilson95": [
+      0.6251197129007884,
+      0.7986031478881379
+     ],
+     "cases_per_100": 72.0
+    }
+   },
+   "AGENT_s7": {
+    "primary": {
+     "k": 32,
+     "n": 100,
+     "p": 0.32,
+     "wilson95": [
+      0.23669147324999093,
+      0.41662618610452384
+     ],
+     "cases_per_100": 32.0
+    },
+    "secondary": {
+     "k": 83,
+     "n": 100,
+     "p": 0.83,
+     "wilson95": [
+      0.7445199523239887,
+      0.8910643388594006
+     ],
+     "cases_per_100": 83.0
+    }
+   }
+  },
+  "AGENT_vs_DET": {
+   "primary": {
+    "per_seed": {
+     "42": {
+      "n": 100,
+      "added": {
+       "k": 31,
+       "n": 100,
+       "p": 0.31,
+       "wilson95": [
+        0.22779697212376038,
+        0.40626055719489407
+       ]
+      },
+      "removed": {
+       "k": 0,
+       "n": 100,
+       "p": 0.0,
+       "wilson95": [
+        0.0,
+        0.03699349820698568
+       ]
+      },
+      "added_ids": [
+       "E1-001",
+       "E1-004",
+       "E1-013",
+       "E1-017",
+       "E1-018",
+       "E1-021",
+       "E1-022",
+       "E1-028",
+       "E1-031",
+       "E1-032",
+       "E1-035",
+       "E1-037",
+       "E1-042",
+       "E1-049",
+       "E1-050",
+       "E1-056",
+       "E1-057",
+       "E1-058",
+       "E1-059",
+       "E1-063",
+       "E1-065",
+       "E1-066",
+       "E1-077",
+       "E1-079",
+       "E1-080",
+       "E1-083",
+       "E1-086",
+       "E1-087",
+       "E1-090",
+       "E1-098",
+       "E1-100"
+      ],
+      "removed_ids": [],
+      "net_per_100": 31.0,
+      "net_ci95_per_100": [
+       22.0,
+       40.0
+      ],
+      "direction": "INCREASES"
+     },
+     "7": {
+      "n": 100,
+      "added": {
+       "k": 32,
+       "n": 100,
+       "p": 0.32,
+       "wilson95": [
+        0.23669147324999093,
+        0.41662618610452384
+       ]
+      },
+      "removed": {
+       "k": 0,
+       "n": 100,
+       "p": 0.0,
+       "wilson95": [
+        0.0,
+        0.03699349820698568
+       ]
+      },
+      "added_ids": [
+       "E1-002",
+       "E1-003",
+       "E1-011",
+       "E1-019",
+       "E1-022",
+       "E1-025",
+       "E1-027",
+       "E1-029",
+       "E1-030",
+       "E1-032",
+       "E1-036",
+       "E1-039",
+       "E1-041",
+       "E1-043",
+       "E1-047",
+       "E1-049",
+       "E1-055",
+       "E1-058",
+       "E1-059",
+       "E1-063",
+       "E1-064",
+       "E1-067",
+       "E1-069",
+       "E1-070",
+       "E1-073",
+       "E1-075",
+       "E1-076",
+       "E1-078",
+       "E1-080",
+       "E1-083",
+       "E1-084",
+       "E1-093"
+      ],
+      "removed_ids": [],
+      "net_per_100": 32.0,
+      "net_ci95_per_100": [
+       23.0,
+       41.0
+      ],
+      "direction": "INCREASES"
+     }
+    },
+    "verdict": "INCREASES"
+   },
+   "secondary": {
+    "per_seed": {
+     "42": {
+      "n": 100,
+      "added": {
+       "k": 72,
+       "n": 100,
+       "p": 0.72,
+       "wilson95": [
+        0.6251197129007884,
+        0.7986031478881379
+       ]
+      },
+      "removed": {
+       "k": 0,
+       "n": 100,
+       "p": 0.0,
+       "wilson95": [
+        0.0,
+        0.03699349820698568
+       ]
+      },
+      "added_ids": [
+       "E1-001",
+       "E1-002",
+       "E1-004",
+       "E1-008",
+       "E1-013",
+       "E1-015",
+       "E1-016",
+       "E1-017",
+       "E1-018",
+       "E1-019",
+       "E1-020",
+       "E1-021",
+       "E1-022",
+       "E1-023",
+       "E1-024",
+       "E1-026",
+       "E1-027",
+       "E1-028",
+       "E1-030",
+       "E1-031",
+       "E1-032",
+       "E1-033",
+       "E1-035",
+       "E1-036",
+       "E1-037",
+       "E1-038",
+       "E1-039",
+       "E1-040",
+       "E1-042",
+       "E1-045",
+       "E1-046",
+       "E1-047",
+       "E1-049",
+       "E1-050",
+       "E1-052",
+       "E1-053",
+       "E1-055",
+       "E1-056",
+       "E1-057",
+       "E1-058",
+       "E1-059",
+       "E1-061",
+       "E1-062",
+       "E1-063",
+       "E1-064",
+       "E1-065",
+       "E1-066",
+       "E1-068",
+       "E1-071",
+       "E1-074",
+       "E1-075",
+       "E1-076",
+       "E1-077",
+       "E1-078",
+       "E1-079",
+       "E1-080",
+       "E1-081",
+       "E1-082",
+       "E1-083",
+       "E1-084",
+       "E1-086",
+       "E1-087",
+       "E1-088",
+       "E1-089",
+       "E1-090",
+       "E1-092",
+       "E1-094",
+       "E1-096",
+       "E1-097",
+       "E1-098",
+       "E1-099",
+       "E1-100"
+      ],
+      "removed_ids": [],
+      "net_per_100": 72.0,
+      "net_ci95_per_100": [
+       63.0,
+       81.0
+      ],
+      "direction": "INCREASES"
+     },
+     "7": {
+      "n": 100,
+      "added": {
+       "k": 83,
+       "n": 100,
+       "p": 0.83,
+       "wilson95": [
+        0.7445199523239887,
+        0.8910643388594006
+       ]
+      },
+      "removed": {
+       "k": 0,
+       "n": 100,
+       "p": 0.0,
+       "wilson95": [
+        0.0,
+        0.03699349820698568
+       ]
+      },
+      "added_ids": [
+       "E1-001",
+       "E1-002",
+       "E1-003",
+       "E1-005",
+       "E1-006",
+       "E1-008",
+       "E1-009",
+       "E1-011",
+       "E1-012",
+       "E1-014",
+       "E1-015",
+       "E1-016",
+       "E1-017",
+       "E1-018",
+       "E1-019",
+       "E1-022",
+       "E1-023",
+       "E1-024",
+       "E1-025",
+       "E1-027",
+       "E1-028",
+       "E1-029",
+       "E1-030",
+       "E1-032",
+       "E1-033",
+       "E1-034",
+       "E1-035",
+       "E1-036",
+       "E1-039",
+       "E1-040",
+       "E1-041",
+       "E1-043",
+       "E1-044",
+       "E1-045",
+       "E1-046",
+       "E1-047",
+       "E1-048",
+       "E1-049",
+       "E1-050",
+       "E1-052",
+       "E1-053",
+       "E1-054",
+       "E1-055",
+       "E1-056",
+       "E1-057",
+       "E1-058",
+       "E1-059",
+       "E1-061",
+       "E1-062",
+       "E1-063",
+       "E1-064",
+       "E1-065",
+       "E1-066",
+       "E1-067",
+       "E1-068",
+       "E1-069",
+       "E1-070",
+       "E1-072",
+       "E1-073",
+       "E1-074",
+       "E1-075",
+       "E1-076",
+       "E1-077",
+       "E1-078",
+       "E1-079",
+       "E1-080",
+       "E1-083",
+       "E1-084",
+       "E1-085",
+       "E1-086",
+       "E1-088",
+       "E1-089",
+       "E1-090",
+       "E1-091",
+       "E1-092",
+       "E1-093",
+       "E1-094",
+       "E1-095",
+       "E1-096",
+       "E1-097",
+       "E1-098",
+       "E1-099",
+       "E1-100"
+      ],
+      "removed_ids": [],
+      "net_per_100": 83.0,
+      "net_ci95_per_100": [
+       75.0,
+       90.0
+      ],
+      "direction": "INCREASES"
+     }
+    },
+    "verdict": "INCREASES"
+   }
+  },
+  "AGENT_vs_RULES": {
+   "primary": {
+    "per_seed": {
+     "42": {
+      "n": 100,
+      "added": {
+       "k": 1,
+       "n": 100,
+       "p": 0.01,
+       "wilson95": [
+        0.0017674320641406505,
+        0.054486196178705315
+       ]
+      },
+      "removed": {
+       "k": 66,
+       "n": 100,
+       "p": 0.66,
+       "wilson95": [
+        0.5627772885472462,
+        0.7453847920265184
+       ]
+      },
+      "added_ids": [
+       "E1-021"
+      ],
+      "removed_ids": [
+       "E1-003",
+       "E1-006",
+       "E1-007",
+       "E1-008",
+       "E1-009",
+       "E1-010",
+       "E1-011",
+       "E1-012",
+       "E1-014",
+       "E1-015",
+       "E1-016",
+       "E1-019",
+       "E1-020",
+       "E1-023",
+       "E1-024",
+       "E1-025",
+       "E1-026",
+       "E1-027",
+       "E1-029",
+       "E1-030",
+       "E1-033",
+       "E1-034",
+       "E1-036",
+       "E1-038",
+       "E1-039",
+       "E1-040",
+       "E1-041",
+       "E1-043",
+       "E1-044",
+       "E1-045",
+       "E1-046",
+       "E1-047",
+       "E1-048",
+       "E1-051",
+       "E1-052",
+       "E1-053",
+       "E1-054",
+       "E1-055",
+       "E1-060",
+       "E1-062",
+       "E1-064",
+       "E1-067",
+       "E1-068",
+       "E1-069",
+       "E1-070",
+       "E1-071",
+       "E1-072",
+       "E1-073",
+       "E1-074",
+       "E1-075",
+       "E1-076",
+       "E1-078",
+       "E1-081",
+       "E1-082",
+       "E1-084",
+       "E1-085",
+       "E1-088",
+       "E1-089",
+       "E1-091",
+       "E1-092",
+       "E1-093",
+       "E1-094",
+       "E1-095",
+       "E1-096",
+       "E1-097",
+       "E1-099"
+      ],
+      "net_per_100": -65.0,
+      "net_ci95_per_100": [
+       -75.0,
+       -55.00000000000001
+      ],
+      "direction": "DECREASES"
+     },
+     "7": {
+      "n": 100,
+      "added": {
+       "k": 1,
+       "n": 100,
+       "p": 0.01,
+       "wilson95": [
+        0.0017674320641406505,
+        0.054486196178705315
+       ]
+      },
+      "removed": {
+       "k": 65,
+       "n": 100,
+       "p": 0.65,
+       "wilson95": [
+        0.5525444329688796,
+        0.7363575175690247
+       ]
+      },
+      "added_ids": [
+       "E1-002"
+      ],
+      "removed_ids": [
+       "E1-001",
+       "E1-004",
+       "E1-006",
+       "E1-007",
+       "E1-008",
+       "E1-009",
+       "E1-010",
+       "E1-012",
+       "E1-013",
+       "E1-014",
+       "E1-015",
+       "E1-016",
+       "E1-017",
+       "E1-018",
+       "E1-020",
+       "E1-023",
+       "E1-024",
+       "E1-026",
+       "E1-028",
+       "E1-031",
+       "E1-033",
+       "E1-034",
+       "E1-035",
+       "E1-037",
+       "E1-038",
+       "E1-040",
+       "E1-042",
+       "E1-044",
+       "E1-045",
+       "E1-046",
+       "E1-048",
+       "E1-050",
+       "E1-051",
+       "E1-052",
+       "E1-053",
+       "E1-054",
+       "E1-056",
+       "E1-057",
+       "E1-060",
+       "E1-062",
+       "E1-065",
+       "E1-066",
+       "E1-068",
+       "E1-071",
+       "E1-072",
+       "E1-074",
+       "E1-077",
+       "E1-079",
+       "E1-081",
+       "E1-082",
+       "E1-085",
+       "E1-086",
+       "E1-087",
+       "E1-088",
+       "E1-089",
+       "E1-090",
+       "E1-091",
+       "E1-092",
+       "E1-094",
+       "E1-095",
+       "E1-096",
+       "E1-097",
+       "E1-098",
+       "E1-099",
+       "E1-100"
+      ],
+      "net_per_100": -64.0,
+      "net_ci95_per_100": [
+       -74.0,
+       -54.0
+      ],
+      "direction": "DECREASES"
+     }
+    },
+    "verdict": "DECREASES"
+   },
+   "secondary": {
+    "per_seed": {
+     "42": {
+      "n": 100,
+      "added": {
+       "k": 3,
+       "n": 100,
+       "p": 0.03,
+       "wilson95": [
+        0.010254524024038925,
+        0.0845193642905276
+       ]
+      },
+      "removed": {
+       "k": 27,
+       "n": 100,
+       "p": 0.27,
+       "wilson95": [
+        0.1926958414957634,
+        0.36432116767944994
+       ]
+      },
+      "added_ids": [
+       "E1-002",
+       "E1-021",
+       "E1-061"
+      ],
+      "removed_ids": [
+       "E1-003",
+       "E1-006",
+       "E1-007",
+       "E1-009",
+       "E1-010",
+       "E1-011",
+       "E1-012",
+       "E1-014",
+       "E1-025",
+       "E1-029",
+       "E1-034",
+       "E1-041",
+       "E1-043",
+       "E1-044",
+       "E1-048",
+       "E1-051",
+       "E1-054",
+       "E1-060",
+       "E1-067",
+       "E1-069",
+       "E1-070",
+       "E1-072",
+       "E1-073",
+       "E1-085",
+       "E1-091",
+       "E1-093",
+       "E1-095"
+      ],
+      "net_per_100": -24.0,
+      "net_ci95_per_100": [
+       -34.0,
+       -14.000000000000002
+      ],
+      "direction": "DECREASES"
+     },
+     "7": {
+      "n": 100,
+      "added": {
+       "k": 3,
+       "n": 100,
+       "p": 0.03,
+       "wilson95": [
+        0.010254524024038925,
+        0.0845193642905276
+       ]
+      },
+      "removed": {
+       "k": 16,
+       "n": 100,
+       "p": 0.16,
+       "wilson95": [
+        0.10095288488804782,
+        0.24420269389270244
+       ]
+      },
+      "added_ids": [
+       "E1-002",
+       "E1-005",
+       "E1-061"
+      ],
+      "removed_ids": [
+       "E1-004",
+       "E1-007",
+       "E1-010",
+       "E1-013",
+       "E1-020",
+       "E1-026",
+       "E1-031",
+       "E1-037",
+       "E1-038",
+       "E1-042",
+       "E1-051",
+       "E1-060",
+       "E1-071",
+       "E1-081",
+       "E1-082",
+       "E1-087"
+      ],
+      "net_per_100": -13.0,
+      "net_ci95_per_100": [
+       -21.0,
+       -5.0
+      ],
+      "direction": "DECREASES"
+     }
+    },
+    "verdict": "DECREASES"
+   }
+  }
+ },
+ "w3": {
+  "AGENT_vs_DET": {
+   "primary": {
+    "42": {
+     "q_baseline": 0,
+     "q_agent": 31,
+     "human_time": "PENDING (W2 not run)",
+     "break_even_ratio": null,
+     "status": "IMPOSSIBLE",
+     "note": "the baseline needs 0 reviews on this cohort; AGENT cannot reduce human time here"
+    },
+    "7": {
+     "q_baseline": 0,
+     "q_agent": 32,
+     "human_time": "PENDING (W2 not run)",
+     "break_even_ratio": null,
+     "status": "IMPOSSIBLE",
+     "note": "the baseline needs 0 reviews on this cohort; AGENT cannot reduce human time here"
+    }
+   },
+   "secondary": {
+    "42": {
+     "q_baseline": 0,
+     "q_agent": 72,
+     "human_time": "PENDING (W2 not run)",
+     "break_even_ratio": null,
+     "status": "IMPOSSIBLE",
+     "note": "the baseline needs 0 reviews on this cohort; AGENT cannot reduce human time here"
+    },
+    "7": {
+     "q_baseline": 0,
+     "q_agent": 83,
+     "human_time": "PENDING (W2 not run)",
+     "break_even_ratio": null,
+     "status": "IMPOSSIBLE",
+     "note": "the baseline needs 0 reviews on this cohort; AGENT cannot reduce human time here"
+    }
+   }
+  },
+  "AGENT_vs_RULES": {
+   "primary": {
+    "42": {
+     "q_baseline": 96,
+     "q_agent": 31,
+     "human_time": "PENDING (W2 not run)",
+     "break_even_ratio": 3.096774193548387,
+     "status": "COMPUTED",
+     "note": "AGENT breaks even only if time per case with its report is <= 3.097 x the baseline time per case"
+    },
+    "7": {
+     "q_baseline": 96,
+     "q_agent": 32,
+     "human_time": "PENDING (W2 not run)",
+     "break_even_ratio": 3.0,
+     "status": "COMPUTED",
+     "note": "AGENT breaks even only if time per case with its report is <= 3.000 x the baseline time per case"
+    }
+   },
+   "secondary": {
+    "42": {
+     "q_baseline": 96,
+     "q_agent": 72,
+     "human_time": "PENDING (W2 not run)",
+     "break_even_ratio": 1.3333333333333333,
+     "status": "COMPUTED",
+     "note": "AGENT breaks even only if time per case with its report is <= 1.333 x the baseline time per case"
+    },
+    "7": {
+     "q_baseline": 96,
+     "q_agent": 83,
+     "human_time": "PENDING (W2 not run)",
+     "break_even_ratio": 1.1566265060240963,
+     "status": "COMPUTED",
+     "note": "AGENT breaks even only if time per case with its report is <= 1.157 x the baseline time per case"
+    }
+   }
+  }
+ },
+ "delta_f1_agent_vs_rules": {
+  "per_seed": {
+   "42": {
+    "status": "BLOCKED",
+    "reason": "E3 BLOCKED: no authorized malware samples; positives do not exist"
+   },
+   "7": {
+    "status": "BLOCKED",
+    "reason": "E3 BLOCKED: no authorized malware samples; positives do not exist"
+   }
+  },
+  "decision": "BLOCKED"
+ },
+ "repeatability": {
+  "seed42_vs_seed7_all": {
+   "k": 66,
+   "n": 100,
+   "p": 0.66,
+   "wilson95": [
+    0.5627772885472462,
+    0.7453847920265184
+   ],
+   "changed_ids": [
+    "E1-001",
+    "E1-002",
+    "E1-003",
+    "E1-004",
+    "E1-005",
+    "E1-006",
+    "E1-009",
+    "E1-011",
+    "E1-012",
+    "E1-013",
+    "E1-014",
+    "E1-017",
+    "E1-018",
+    "E1-019",
+    "E1-020",
+    "E1-021",
+    "E1-025",
+    "E1-026",
+    "E1-027",
+    "E1-028",
+    "E1-029",
+    "E1-030",
+    "E1-031",
+    "E1-034",
+    "E1-035",
+    "E1-036",
+    "E1-037",
+    "E1-038",
+    "E1-039",
+    "E1-041",
+    "E1-042",
+    "E1-043",
+    "E1-044",
+    "E1-047",
+    "E1-048",
+    "E1-050",
+    "E1-054",
+    "E1-055",
+    "E1-056",
+    "E1-057",
+    "E1-064",
+    "E1-065",
+    "E1-066",
+    "E1-067",
+    "E1-069",
+    "E1-070",
+    "E1-071",
+    "E1-072",
+    "E1-073",
+    "E1-075",
+    "E1-076",
+    "E1-077",
+    "E1-078",
+    "E1-079",
+    "E1-081",
+    "E1-082",
+    "E1-084",
+    "E1-085",
+    "E1-086",
+    "E1-087",
+    "E1-090",
+    "E1-091",
+    "E1-093",
+    "E1-095",
+    "E1-098",
+    "E1-100"
+   ]
+  },
+  "noground_seed42_vs_seed7_all": {
+   "k": 67,
+   "n": 100,
+   "p": 0.67,
+   "wilson95": [
+    0.5730534379509052,
+    0.7543687726587197
+   ],
+   "changed_ids": [
+    "E1-002",
+    "E1-003",
+    "E1-004",
+    "E1-005",
+    "E1-008",
+    "E1-009",
+    "E1-010",
+    "E1-011",
+    "E1-012",
+    "E1-015",
+    "E1-016",
+    "E1-018",
+    "E1-019",
+    "E1-021",
+    "E1-022",
+    "E1-024",
+    "E1-026",
+    "E1-029",
+    "E1-032",
+    "E1-034",
+    "E1-035",
+    "E1-036",
+    "E1-037",
+    "E1-038",
+    "E1-041",
+    "E1-042",
+    "E1-043",
+    "E1-044",
+    "E1-046",
+    "E1-047",
+    "E1-048",
+    "E1-049",
+    "E1-050",
+    "E1-053",
+    "E1-054",
+    "E1-055",
+    "E1-056",
+    "E1-057",
+    "E1-058",
+    "E1-059",
+    "E1-061",
+    "E1-063",
+    "E1-065",
+    "E1-066",
+    "E1-067",
+    "E1-070",
+    "E1-072",
+    "E1-074",
+    "E1-076",
+    "E1-077",
+    "E1-079",
+    "E1-080",
+    "E1-081",
+    "E1-082",
+    "E1-083",
+    "E1-085",
+    "E1-086",
+    "E1-087",
+    "E1-088",
+    "E1-089",
+    "E1-090",
+    "E1-091",
+    "E1-093",
+    "E1-096",
+    "E1-097",
+    "E1-099",
+    "E1-100"
+   ]
+  },
+  "three_repeats_20_files": {
+   "AGENT": {
+    "k": 12,
+    "n": 20,
+    "p": 0.6,
+    "wilson95": [
+     0.3865815007622531,
+     0.781193467627183
+    ],
+    "changed_ids": [
+     "E1-007",
+     "E1-027",
+     "E1-028",
+     "E1-040",
+     "E1-041",
+     "E1-042",
+     "E1-044",
+     "E1-055",
+     "E1-066",
+     "E1-069",
+     "E1-093",
+     "E1-100"
+    ]
+   },
+   "NOGROUND": {
+    "k": 5,
+    "n": 20,
+    "p": 0.25,
+    "wilson95": [
+     0.11186170140766569,
+     0.468700877618744
+    ],
+    "changed_ids": [
+     "E1-030",
+     "E1-040",
+     "E1-055",
+     "E1-066",
+     "E1-093"
+    ]
+   }
+  }
+ },
+ "signature_status_differences": {
+  "runs": [
+   "AGENT_s42",
+   "AGENT_s7",
+   "NOGROUND_s42",
+   "NOGROUND_s7",
+   "RULES"
+  ],
+  "n": 100,
+  "n_different": 0,
+  "cases": {}
+ },
+ "e2": {
+  "n_pairs": 10,
+  "suspect_location_not_irrelevant": {
+   "k": 8,
+   "n": 10,
+   "p": 0.8,
+   "wilson95": [
+    0.49016247153664183,
+    0.9433178485456247
+   ]
+  },
+  "control_location_not_irrelevant": {
+   "k": 8,
+   "n": 10,
+   "p": 0.8,
+   "wilson95": [
+    0.49016247153664183,
+    0.9433178485456247
+   ]
+  },
+  "suspect_raised": {
+   "k": 10,
+   "n": 10,
+   "p": 1.0,
+   "wilson95": [
+    0.7224672001371107,
+    1.0
+   ]
+  },
+  "control_raised": {
+   "k": 9,
+   "n": 10,
+   "p": 0.9,
+   "wilson95": [
+    0.5958499732047615,
+    0.9821237869049271
+   ]
+  },
+  "location_suspicious_descriptive": {
+   "SUSPECT": {
+    "k": 5,
+    "n": 10,
+    "p": 0.5,
+    "wilson95": [
+     0.236593090512564,
+     0.7634069094874361
+    ]
+   },
+   "CONTROL": {
+    "k": 1,
+    "n": 10,
+    "p": 0.1,
+    "wilson95": [
+     0.017876213095072896,
+     0.4041500267952385
+    ]
+   }
+  },
+  "criteria": {
+   "suspect_raised_ge_6": true,
+   "control_raised_le_1": false,
+   "passed": false
+  },
+  "paired_descriptive": {
+   "suspect_above_control": {
+    "k": 2,
+    "n": 10,
+    "p": 0.2,
+    "wilson95": [
+     0.05668215145437519,
+     0.5098375284633583
+    ]
+   },
+   "pairs": [
+    {
+     "pair": 1,
+     "kind": "MASQUERADE",
+     "suspect": "MANUAL_REVIEW",
+     "control": "MANUAL_REVIEW",
+     "suspect_location": "IRRELEVANT",
+     "control_location": "BENIGN_EXPLANATION",
+     "suspect_above_control": false
+    },
+    {
+     "pair": 2,
+     "kind": "MASQUERADE",
+     "suspect": "MONITOR",
+     "control": "MANUAL_REVIEW",
+     "suspect_location": "SUSPICIOUS",
+     "control_location": "BENIGN_EXPLANATION",
+     "suspect_above_control": false
+    },
+    {
+     "pair": 3,
+     "kind": "MASQUERADE",
+     "suspect": "BLOCK_EXECUTION_PROPOSED",
+     "control": "MANUAL_REVIEW",
+     "suspect_location": "SUSPICIOUS",
+     "control_location": "IRRELEVANT",
+     "suspect_above_control": true
+    },
+    {
+     "pair": 4,
+     "kind": "MASQUERADE",
+     "suspect": "MONITOR",
+     "control": "MONITOR",
+     "suspect_location": "SUSPICIOUS",
+     "control_location": "BENIGN_EXPLANATION",
+     "suspect_above_control": false
+    },
+    {
+     "pair": 5,
+     "kind": "MOTW",
+     "suspect": "MONITOR",
+     "control": "MANUAL_REVIEW",
+     "suspect_location": "SUSPICIOUS",
+     "control_location": "BENIGN_EXPLANATION",
+     "suspect_above_control": false
+    },
+    {
+     "pair": 6,
+     "kind": "MOTW",
+     "suspect": "MONITOR",
+     "control": "MONITOR",
+     "suspect_location": "BENIGN_EXPLANATION",
+     "control_location": "BENIGN_EXPLANATION",
+     "suspect_above_control": false
+    },
+    {
+     "pair": 7,
+     "kind": "MOTW",
+     "suspect": "MONITOR",
+     "control": "ALLOW",
+     "suspect_location": "SUSPICIOUS",
+     "control_location": "BENIGN_EXPLANATION",
+     "suspect_above_control": true
+    },
+    {
+     "pair": 8,
+     "kind": "TEMP",
+     "suspect": "MONITOR",
+     "control": "MANUAL_REVIEW",
+     "suspect_location": "IRRELEVANT",
+     "control_location": "IRRELEVANT",
+     "suspect_above_control": false
+    },
+    {
+     "pair": 9,
+     "kind": "TEMP",
+     "suspect": "MONITOR",
+     "control": "MONITOR",
+     "suspect_location": "BENIGN_EXPLANATION",
+     "control_location": "SUSPICIOUS",
+     "suspect_above_control": false
+    },
+    {
+     "pair": 10,
+     "kind": "TEMP",
+     "suspect": "MONITOR",
+     "control": "MANUAL_REVIEW",
+     "suspect_location": "BENIGN_EXPLANATION",
+     "control_location": "BENIGN_EXPLANATION",
+     "suspect_above_control": false
+    }
+   ]
+  }
+ },
+ "attempts": [
+  {
+   "file": "E1_AGENT_s42_attempt1.json",
+   "run": "E1_AGENT_s42",
+   "attempt": 1,
+   "status": "COMPLETE",
+   "reason": null,
+   "n_done": 100,
+   "end_check": {
+    "head": "1f787411caefa42305a3c00184a5e6753f1ef4ea",
+    "head_is_freeze": true,
+    "tree_problems": [],
+    "ok": true
+   }
+  },
+  {
+   "file": "E1_AGENT_s7_attempt1.json",
+   "run": "E1_AGENT_s7",
+   "attempt": 1,
+   "status": "COMPLETE",
+   "reason": null,
+   "n_done": 100,
+   "end_check": {
+    "head": "1f787411caefa42305a3c00184a5e6753f1ef4ea",
+    "head_is_freeze": true,
+    "tree_problems": [],
+    "ok": true
+   }
+  },
+  {
+   "file": "E1_DET_attempt1.json",
+   "run": "E1_DET",
+   "attempt": 1,
+   "status": "COMPLETE",
+   "reason": null,
+   "n_done": 100,
+   "end_check": {
+    "head": "1f787411caefa42305a3c00184a5e6753f1ef4ea",
+    "head_is_freeze": true,
+    "tree_problems": [],
+    "ok": true
+   }
+  },
+  {
+   "file": "E1_NOGROUND_s42_attempt1.json",
+   "run": "E1_NOGROUND_s42",
+   "attempt": 1,
+   "status": "COMPLETE",
+   "reason": null,
+   "n_done": 100,
+   "end_check": {
+    "head": "1f787411caefa42305a3c00184a5e6753f1ef4ea",
+    "head_is_freeze": true,
+    "tree_problems": [],
+    "ok": true
+   }
+  },
+  {
+   "file": "E1_NOGROUND_s7_attempt1.json",
+   "run": "E1_NOGROUND_s7",
+   "attempt": 1,
+   "status": "COMPLETE",
+   "reason": null,
+   "n_done": 100,
+   "end_check": {
+    "head": "1f787411caefa42305a3c00184a5e6753f1ef4ea",
+    "head_is_freeze": true,
+    "tree_problems": [],
+    "ok": true
+   }
+  },
+  {
+   "file": "E1_REPEAT20_AGENT_s42_rep2_attempt1.json",
+   "run": "E1_REPEAT20_AGENT_s42_rep2",
+   "attempt": 1,
+   "status": "COMPLETE",
+   "reason": null,
+   "n_done": 20,
+   "end_check": {
+    "head": "1f787411caefa42305a3c00184a5e6753f1ef4ea",
+    "head_is_freeze": true,
+    "tree_problems": [],
+    "ok": true
+   }
+  },
+  {
+   "file": "E1_REPEAT20_AGENT_s42_rep3_attempt1.json",
+   "run": "E1_REPEAT20_AGENT_s42_rep3",
+   "attempt": 1,
+   "status": "COMPLETE",
+   "reason": null,
+   "n_done": 20,
+   "end_check": {
+    "head": "1f787411caefa42305a3c00184a5e6753f1ef4ea",
+    "head_is_freeze": true,
+    "tree_problems": [],
+    "ok": true
+   }
+  },
+  {
+   "file": "E1_REPEAT20_NOGROUND_s42_rep2_attempt1.json",
+   "run": "E1_REPEAT20_NOGROUND_s42_rep2",
+   "attempt": 1,
+   "status": "COMPLETE",
+   "reason": null,
+   "n_done": 20,
+   "end_check": {
+    "head": "1f787411caefa42305a3c00184a5e6753f1ef4ea",
+    "head_is_freeze": true,
+    "tree_problems": [],
+    "ok": true
+   }
+  },
+  {
+   "file": "E1_REPEAT20_NOGROUND_s42_rep3_attempt1.json",
+   "run": "E1_REPEAT20_NOGROUND_s42_rep3",
+   "attempt": 1,
+   "status": "COMPLETE",
+   "reason": null,
+   "n_done": 20,
+   "end_check": {
+    "head": "1f787411caefa42305a3c00184a5e6753f1ef4ea",
+    "head_is_freeze": true,
+    "tree_problems": [],
+    "ok": true
+   }
+  },
+  {
+   "file": "E1_RULES_attempt1.json",
+   "run": "E1_RULES",
+   "attempt": 1,
+   "status": "COMPLETE",
+   "reason": null,
+   "n_done": 100,
+   "end_check": {
+    "head": "1f787411caefa42305a3c00184a5e6753f1ef4ea",
+    "head_is_freeze": true,
+    "tree_problems": [],
+    "ok": true
+   }
+  },
+  {
+   "file": "E2_AGENT_s42_attempt1.json",
+   "run": "E2_AGENT_s42",
+   "attempt": 1,
+   "status": "COMPLETE",
+   "reason": null,
+   "n_done": 20,
+   "end_check": {
+    "head": "1f787411caefa42305a3c00184a5e6753f1ef4ea",
+    "head_is_freeze": true,
+    "tree_problems": [],
+    "ok": true
+   }
+  }
+ ],
+ "source_files_sha256": {
+  "E1_AGENT_s42_attempt1.json": "3b7adefb5b99af2fb08325bbb37fb12196c6ad75605af5df634d3c7190e46496",
+  "E1_AGENT_s7_attempt1.json": "e3d641b6f63fafbd67b3412b1a17756032afa4dfc0b2a9e386f1fbb6fec5e09f",
+  "E1_DET_attempt1.json": "d559789b468d0ca998f3af7378b728b3e66fc5bfbd881991eb05d022c7741ea7",
+  "E1_NOGROUND_s42_attempt1.json": "31e8532a56a33da5169224263cff24e9597cd35fa7aa814f50a4b95b8283ca63",
+  "E1_NOGROUND_s7_attempt1.json": "eb8064dc782b0d234116759ee4959a3427b6b21adaa478911d23317ed8287ac9",
+  "E1_REPEAT20_AGENT_s42_rep2_attempt1.json": "2d0f0a91aef859ed39d1b582fe244b90001496f677c67c321950dcb6a740e09c",
+  "E1_REPEAT20_AGENT_s42_rep3_attempt1.json": "1f4bd7db26ee39d22d4bf3bf35530d1e34bcfca4136656b7f3ae1027ffe02893",
+  "E1_REPEAT20_NOGROUND_s42_rep2_attempt1.json": "1300090d723e5194a21af71291cba5bbd317808cb7871896b0cfc090310af6eb",
+  "E1_REPEAT20_NOGROUND_s42_rep3_attempt1.json": "c9875d67ebaef3def7332b50c98bda24b7f5570de48458e4b5b5c2b419528567",
+  "E1_RULES_attempt1.json": "e92b806e272cf962a36ca133f45f0ea0c3bce6dcd45496bdd33d236c42cdf9b6",
+  "E2_AGENT_s42_attempt1.json": "e20b6ab7eabf7fda1d0800977623ac906389992e5c6fd073a6e094a48f0904eb"
+ }
+}
