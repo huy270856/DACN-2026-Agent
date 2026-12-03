@@ -100,9 +100,9 @@ Mỗi mục: Task · Vấn đề · Bằng chứng · Quyết định/hướng x
 - **Giới hạn:** arm này khác AGENT ở cả grounding, J, verifier lẫn policy, nên không tách được riêng tác dụng của grounding.
 - **Trạng thái:** RESOLVED (đã chạy confirmatory ở TASK 11; giới hạn trên vẫn còn).
 
-## A13. Kiến trúc hiện tại không cho SLM bớt việc khi detector đã đúng
+## A13. Kiến trúc hiện tại không cho SLM bớt việc trên file lành tính mà detector đã đúng
 - **Task:** 11
-- **Vấn đề:** policy chỉ giữ ALLOW khi detector báo benign, nên SLM chỉ có thể giữ nguyên hoặc nâng mức một file mà detector cho là lành tính. Trên 100 file lành tính mới, detector báo nhầm 0 file, còn AGENT đưa thêm 31–32 file vào diện người phải xem. E2 cũng không đạt: đối chứng bị nâng mức 9/10, gần bằng biến thể nghi vấn (10/10).
+- **Vấn đề:** policy chỉ giữ ALLOW khi detector báo benign và không có nhóm SUSPICIOUS, nên với file mà detector cho là lành tính, AGENT chỉ có thể giữ nguyên hoặc nâng mức. Trên 100 file lành tính mới, detector báo nhầm 0 file, còn AGENT đưa thêm 31–32 file vào diện người phải xem. E2 cũng không đạt: đối chứng bị nâng mức 9/10, gần bằng biến thể nghi vấn (10/10).
 - **Bằng chứng:** `evaluation/task11/REPORT.md` mục 5 và 7. So với RULES thì số ca phải xem giảm (96 xuống 31–32), nhưng RULES rất ồn trên file lành tính.
 - **Hướng xử lý:** chưa quyết; không tinh chỉnh trên cohort đánh giá. Chờ Owner và Planner quyết vai trò của SLM, cùng dữ liệu W2 và E3.
 - **Trạng thái:** OPEN (negative result, confirmatory trên file lành tính).
