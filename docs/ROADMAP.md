@@ -112,4 +112,9 @@ Phiên bản 2026-11-29 (Planner). Bản này lập ra từ đợt audit [`docs/
 | O3 | Live NTFS trong lab VM, nối với D8 | Cần Owner sửa §4, cần ký request và journal, và cần D8 key bền vững |
 | O4 | Whitelist, tìm kiếm lịch sử case, thông báo | Tiện dụng, ít giá trị nghiên cứu |
 
-**Không làm** (xem lý do ở audit §2.4): sandbox hoặc dynamic analysis, threat intelligence online, fine-tune SLM, model > 4B, desktop GUI, giám sát process cho điều tra.
+**Không làm** (xem lý do ở audit §2.4): threat intelligence online, fine-tune SLM, model > 4B, desktop GUI, giám sát process cho điều tra.
+
+**Phân tích động** (cập nhật 2026-12-03):
+- Phân tích động trực tiếp (`LIVE_DYNAMIC`) nằm ngoài phạm vi đợt này nhưng vẫn giữ trong kiến trúc: ADR-003, nhánh `DYNAMIC` ở D1, chỉ chạy trong VM cô lập. Hiện **chưa triển khai**.
+- Phát lại dữ liệu hành vi do bên khác tạo sẵn (`BEHAVIOR_REPLAY`) là phép kiểm tra riêng 11C-R, chạy sau khi 11C-1A đã khóa kết quả. Đây không phải phân tích động, và không dùng để kết luận hệ thống có phân tích động.
+- Đính chính: nhận định "không có dataset hành vi" ở audit §2.4 (2026-11-29) đã lỗi thời. Bản audit được giữ nguyên vì là bản ghi lịch sử.
