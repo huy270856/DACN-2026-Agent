@@ -91,3 +91,10 @@ Mỗi mục: Task · Vấn đề · Bằng chứng · Quyết định/hướng x
 - **Ghi chú về số liệu cũ:** các con số chi tiết của lần đo trước (rút từ hash, không có nội dung prompt) đã được thay bằng số từ artifact sau sửa, vì artifact cũ không cho kiểm chứng nội dung.
 - **Theo dõi tiếp (Owner, không sửa ở TASK 10):** khóa cache dùng tag model Ollama thay vì digest; `stop()` của watch có thể chặn lâu khi sink treo.
 - **Trạng thái:** PARTIAL (nguyên nhân 1 RESOLVED; nguyên nhân 2 OPEN, được báo cáo như giới hạn ở PROTOCOL §5).
+
+## A12. Baseline NOGROUND của 07D không dùng được cho đánh giá hành động
+- **Task:** 11
+- **Vấn đề:** `investigation-nog-1` là contract hỏi đáp, không có `proposed_action`, nên không tính được metric hành động của E4. Ngoài ra, v5.2 chỉ đưa chữ ký, version info và vị trí file cho model qua bước J; bỏ J thì baseline mất luôn phần bằng chứng T0 này và so sánh bị lệch.
+- **Quyết định:** thêm `investigation-nog-2` (opt-in, v5.2 không đổi): final của nog-1 + `risk_assessment` + `proposed_action`, và các item T0 đó được đưa thẳng vào context.
+- **Giới hạn:** arm này khác AGENT ở cả grounding, J, verifier lẫn policy, nên không tách được riêng tác dụng của grounding.
+- **Trạng thái:** PARTIAL (harness sẵn sàng, chưa chạy confirmatory).

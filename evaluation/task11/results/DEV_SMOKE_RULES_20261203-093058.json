@@ -1,0 +1,190 @@
+{
+ "meta": {
+  "kind": "DEV_SMOKE",
+  "track": "RAW_PE_E2E",
+  "cohort": "NONE",
+  "rep": 1,
+  "run_name": "SMOKE_RULES_20261203-093058",
+  "head": "d289fb8ab35198df0011a2b70fe135eb45b54916",
+  "tree_problems": [
+   " M investigation_v4/config.py",
+   " M investigation_v4/contract.py",
+   " M investigation_v4/workflow.py",
+   "?? evaluation/task11/EVALUATOR_ONLY/e2_labels.json",
+   "?? evaluation/task11/__init__.py",
+   "?? evaluation/task11/arms.py",
+   "?? evaluation/task11/cohort.py",
+   "?? evaluation/task11/cohort/e1_manifest.json",
+   "?? evaluation/task11/cohort/e1_selection_log.json",
+   "?? evaluation/task11/cohort/e2_manifest.json",
+   "?? evaluation/task11/cohort/exclusion.json",
+   "?? evaluation/task11/common.py",
+   "?? evaluation/task11/harness.py",
+   "?? evaluation/task11/metrics.py"
+  ],
+  "environment": {
+   "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+   "venv": false,
+   "libraries": {
+    "numpy": "2.5.4",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.5.2",
+    "lightgbm": "4.5.0",
+    "lief": "0.15.1",
+    "jsonschema": "4.26.0",
+    "psutil": "7.2.2",
+    "pytest": "9.2.0"
+   },
+   "os": "Windows-11-10.0.26300-SP0",
+   "cpu": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+   "cpu_logical": 16,
+   "ollama": null,
+   "detector": {
+    "model_sha256": "5db192ec1bda850d0e1873af705b57d05aad414aa35e8520c8315ece1c509609",
+    "threshold": 0.8321860386013389
+   },
+   "contracts": {
+    "agent": "investigation-v5.2",
+    "agent_config": "investigation-v5.2-config-4",
+    "noground": "investigation-nog-2",
+    "policy": "action-policy-v2.1",
+    "flag_classes": "v5-flag-classes-1",
+    "rules": "pe-structure-rules-v1.3",
+    "rules_map": "RULES-L2-map-v1",
+    "cache": "FORBIDDEN"
+   }
+  },
+  "harness_version": "task11-harness-v1",
+  "arm": "RULES",
+  "seed": null,
+  "n": 2,
+  "started_at": "2026-12-03T02:30:58.621841+00:00",
+  "case_ids": [
+   "DEV-1",
+   "DEV-2"
+  ]
+ },
+ "end": {
+  "status": "COMPLETE",
+  "reason": null,
+  "n_done": 2,
+  "n_planned": 2,
+  "finished_at": "2026-12-03T02:31:09.498949+00:00",
+  "wall_s": 10.88,
+  "throughput_files_per_min": 11.034,
+  "resources": {
+   "tools": {
+    "cpu_ram": "psutil: system-wide cpu_percent and virtual_memory().used; RSS sum of the harness process tree and all ollama / llama-server processes",
+    "vram": "nvidia-smi --query-gpu=memory.used,utilization.gpu -lms 1000 (whole GPU, includes the desktop)"
+   },
+   "system_cpu_percent": {
+    "n": 10,
+    "first": 7.6,
+    "mean": 12.8,
+    "peak": 24.5
+   },
+   "system_ram_used_mib": {
+    "n": 10,
+    "first": 10351.6,
+    "mean": 10390.7,
+    "peak": 10439.1
+   },
+   "harness_plus_ollama_rss_mib": {
+    "n": 10,
+    "first": 285.3,
+    "mean": 362.7,
+    "peak": 430.6
+   },
+   "gpu_memory_used_mib": {
+    "n": 11,
+    "first": 981.0,
+    "mean": 981.0,
+    "peak": 981.0
+   },
+   "gpu_util_percent": {
+    "n": 11,
+    "first": 0.0,
+    "mean": 0.5,
+    "peak": 2.0
+   }
+  }
+ },
+ "raw_trace_manifest_sha256": "c6f51ed3191a4ffcc900fab8d87ff02d50d968450eec38f0878f779398d4a5f2",
+ "raw_trace_manifest": {
+  "cases/DEV-1.json": "27fc76dc797f276ef153739c919846016fc8269e43ed98c6b6c4369ce9d2e6a8",
+  "cases/DEV-2.json": "9cc37a286a8cde6abfb4afc59f938adef1fa335081b788c9515e1f3bbf5fac85",
+  "COMPLETE.json": "9af8ffdc109b753cb9e6e79d73f466436f5fe3f41b8ad2ad31b7daf62da3f45d",
+  "raw/DEV-1.json": "9bd268a21d9ff4847689abbed4a6811597fd7bef74a416b3052624f35331a80b",
+  "raw/DEV-2.json": "40f6c5afdca73f8e0d2c10242f2d51213c4e96df6e0f34480f3c90586aa9f73a",
+  "resources_samples.json": "694d347b2ed32c7b2d7bdc8e19ad6c0f5a07be13fe5f9f2d924024f2933f49d5",
+  "run_meta.json": "b803449b7c7aad7703f444f09c3da548ee623f81b06c0e4c2af3769267280b94"
+ },
+ "per_file": [
+  {
+   "id": "DEV-1",
+   "stratum": null,
+   "path": "C:\\Windows\\System32\\notepad.exe",
+   "sha256": "2d0b3948c1edc5c6a1d1f3e3658613252cfbbfa1b98b46cb7cc8e5bf2efb158f",
+   "arm": "RULES",
+   "seed": null,
+   "rep": 1,
+   "started_at": "2026-12-03T02:30:58.628637+00:00",
+   "latency_s": 5.859,
+   "status": "OK",
+   "detector_label": "benign",
+   "raw_score": 0.002958243423032257,
+   "proposed_action": "MANUAL_REVIEW",
+   "effective_action": "MANUAL_REVIEW",
+   "risk_assessment": null,
+   "group_labels": {
+    "STRUCTURE": "COMMON_IN_BENIGN",
+    "IMPORTS": "COMMON_IN_BENIGN",
+    "STRINGS": "SUSPICIOUS",
+    "SIGNATURE_PUBLISHER": "BENIGN_EXPLANATION",
+    "LOCATION_CONTEXT": "IRRELEVANT"
+   },
+   "blocking_flags": [],
+   "advisory_flags": [],
+   "valid_final": null,
+   "citations_checkable": null,
+   "n_refs": null,
+   "slm_calls": 0,
+   "slm_latency_s": null,
+   "failure": null,
+   "raw_sha256": "9bd268a21d9ff4847689abbed4a6811597fd7bef74a416b3052624f35331a80b"
+  },
+  {
+   "id": "DEV-2",
+   "stratum": null,
+   "path": "C:\\Program Files\\Git\\cmd\\git.exe",
+   "sha256": "78211c7ed73988da93a6d8a33d47ec6187f464d7ea2a9a00c182bbd7a1ecf30f",
+   "arm": "RULES",
+   "seed": null,
+   "rep": 1,
+   "started_at": "2026-12-03T02:31:04.494841+00:00",
+   "latency_s": 5.0,
+   "status": "OK",
+   "detector_label": "benign",
+   "raw_score": 0.0021481688927415866,
+   "proposed_action": "BLOCK_EXECUTION_PROPOSED",
+   "effective_action": "MANUAL_REVIEW",
+   "risk_assessment": null,
+   "group_labels": {
+    "STRUCTURE": "SUSPICIOUS",
+    "IMPORTS": "SUSPICIOUS",
+    "STRINGS": "SUSPICIOUS",
+    "SIGNATURE_PUBLISHER": "BENIGN_EXPLANATION",
+    "LOCATION_CONTEXT": "IRRELEVANT"
+   },
+   "blocking_flags": [],
+   "advisory_flags": [],
+   "valid_final": null,
+   "citations_checkable": null,
+   "n_refs": null,
+   "slm_calls": 0,
+   "slm_latency_s": null,
+   "failure": null,
+   "raw_sha256": "40f6c5afdca73f8e0d2c10242f2d51213c4e96df6e0f34480f3c90586aa9f73a"
+  }
+ ]
+}

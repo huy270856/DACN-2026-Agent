@@ -246,3 +246,20 @@ def final_schema_nog() -> Dict[str, Any]:
              "answer_text": {"type": "string", "minLength": 1, "maxLength": 600},
              "mentioned_apis": {"type": "array", "maxItems": 20, "items": {"type": "string", "minLength": 1, "maxLength": 128}}}
     return {"type": "object", "additionalProperties": False, "required": list(props), "properties": props}
+
+
+# ---- TASK 11: NOGROUND arm of E4 (opt-in; NOG-1 and v5.2 unchanged) ----
+VERSION_NOG2 = "investigation-nog-2"
+SYSTEM_NOG2 = SYSTEM_NOG.replace("mentioned_apis lists the API names your answer mentions (max 20).\n", (
+    "mentioned_apis lists the API names your answer mentions (max 20). Also choose risk_assessment LOW|MEDIUM|HIGH and "
+    "proposed_action ALLOW|MONITOR|MANUAL_REVIEW|BLOCK_EXECUTION_PROPOSED. proposed_action is only a proposal; nothing is "
+    "executed.\n"))
+
+
+def final_schema_nog2() -> Dict[str, Any]:
+    """NOG-1 final (no refs) + the two action fields of F2 v5.2, same enums."""
+    s = final_schema_nog()
+    s["properties"]["risk_assessment"] = {"enum": list(RISK)}
+    s["properties"]["proposed_action"] = {"enum": list(PROPOSED_ACTIONS_52)}
+    s["required"] = list(s["properties"])
+    return s
