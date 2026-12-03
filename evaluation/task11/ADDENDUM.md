@@ -1,6 +1,6 @@
 # ADDENDUM TASK 11 cho PROTOCOL E1–E4
 
-- **Trạng thái:** DRAFT (chờ review; Planner freeze). Harness từ chối mọi run confirmatory khi dòng này chưa bắt đầu bằng trạng thái đóng băng.
+- **Trạng thái:** FROZEN (2026-12-03, sau re-review PASS). Mọi thay đổi phải ra version mới, không sửa tại chỗ. Commit freeze là commit đổi dòng này.
 - **Ngày soạn:** 2026-12-03, trước mọi run confirmatory. Chưa có kết quả nào trên cohort E1/E2.
 - **Quan hệ với PROTOCOL:** chỉ bổ sung cho `evaluation/task10/PROTOCOL.md` (FROZEN, SHA-256 `a951a17dd7f6c6ef2ce7ec29516e29247fa5a22e30d31673ce143d171de66a17`). Không đổi metric, ngưỡng, arm, seed hay stopping rule nào. Nếu hai văn bản mâu thuẫn thì PROTOCOL thắng.
 - **E3:** vẫn BLOCKED. Không có malware. Precision, Recall, F1, FNR và ΔF1 ghi `BLOCKED`.
@@ -152,7 +152,7 @@ Run confirmatory bị từ chối khi:
 - **HARNESS_ABORT:** exception ngoài dự kiến ở cấp run, tức lỗi của harness, không phải lỗi hạ tầng. Dừng, giữ thư mục, báo cáo. Harness **từ chối** tạo attempt mới sau trạng thái này; chỉ Planner quyết định bước tiếp.
 - **Tiến trình bị kill:** thư mục thiếu marker hoặc manifest ở trạng thái `UNSEALED`. Phải chạy `harness seal --run-dir <dir> --reason "<lý do>"` trước khi chạy lại hoặc export. Lệnh này chỉ thêm file mới (marker `INFRA_ABORT` nếu chưa có marker nào, và manifest), không sửa file cũ, và từ chối khi tiến trình còn sống.
 - `export` từ chối attempt chưa seal. `metrics` dừng với lỗi nếu thiếu bất kỳ attempt nào trước đó, nên attempt bị abort không thể biến mất khỏi báo cáo.
-- **Ký tự lạ trong output model** (lone surrogate) được ghi bằng escape JSON, đọc lại không mất thông tin.
+- **Ký tự lạ trong output model** (lone surrogate): writer của harness ghi bằng escape JSON, đọc lại không mất thông tin. Riêng AGENT, writer report của v5.2 có thể lỗi trước đó: ca thành `HARNESS_EXCEPTION` → `MANUAL_REVIEW`, vẫn trong mẫu số, nhưng mất raw response của ca. REPORT phải nêu số ca `HARNESS_EXCEPTION` của từng arm.
 - Timeout suy luận, final không hợp lệ và exception ở một ca **không phải** lỗi hạ tầng. Ca đó nằm trong mẫu số với hành động của policy, hoặc `MANUAL_REVIEW` nếu không có hành động nào.
 - File cohort đổi hoặc mất vĩnh viễn (do phần mềm tự cập nhật): không thay file, dừng và báo Owner. Nên tắt tự cập nhật và chạy sớm sau freeze.
 
