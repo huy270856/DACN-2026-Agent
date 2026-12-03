@@ -9,14 +9,21 @@ import subprocess
 import time
 from pathlib import Path
 
-from common import LABELS, read_json, sha256, write_json
+from common import LABELS, read_json, sha256
 
 VERSION = 'a1/1'
 
 
-def run_capa(python, rules, sigs, exe, out, timeout):
-    """One capa run per program. Returns the record with status OK / FAILED; complete JSON is kept."""
-    out = Path(out)
+class CapaFailure(Exception):
+    """capa crashed, timed out or gave no JSON. `reason` is CAPA_TIMEOUT or CAPA_FAILED."""
+
+    def __init__(self, reason, text):
+        super().__init__(text)
+        self.reason = reason
+
+
+def run_capa(python, rules, sigs, exe, timeout):
+    """One capa run on one program. Returns the complete record, or raises CapaFailure; the runner decides about restarts."""
     command = [str(python), '-I', '-m', 'capa.main', '-q', '-j', '-b', 'vivisect', '-f', 'pe', '-r', str(rules), '-s', str(sigs), str(exe)]
     started = time.time()
     try:
@@ -25,13 +32,14 @@ def run_capa(python, rules, sigs, exe, out, timeout):
     except subprocess.TimeoutExpired as e:
         code, stdout, stderr = 'TIMEOUT', e.stdout or b'', e.stderr or b''
     record = {'exe_sha256': sha256(Path(exe).read_bytes()), 'seconds': round(time.time() - started, 2), 'returncode': code,
-              'stderr': stderr.decode('utf-8', 'replace')[-4000:], 'command': command, 'status': 'FAILED', 'capa': None}
+              'stderr': stderr.decode('utf-8', 'replace')[-4000:], 'command': command, 'status': 'OK', 'capa': None}
+    text = 'return code %s after %s s: %s' % (code, record['seconds'], record['stderr'][-1500:])
+    if code != 0:
+        raise CapaFailure('CAPA_TIMEOUT' if code == 'TIMEOUT' else 'CAPA_FAILED', text)
     try:
-        if code == 0:
-            record.update(capa=json.loads(stdout.decode('utf-8')), status='OK')
+        record['capa'] = json.loads(stdout.decode('utf-8'))
     except ValueError as e:
-        record['stderr'] += '\n%s' % e
-    write_json(out, record)
+        raise CapaFailure('CAPA_FAILED', '%s; %s' % (e, text)) from e
     return record
 
 
@@ -60,9 +68,7 @@ def function_matches(capa, export_functions):
 
 
 def classify(items, record, export_functions, mapping):
-    """id -> result. A failed capa run, or a function capa did not analyse, is an empty answer with a note."""
-    if record['status'] != 'OK':
-        return {i['id']: {'labels': [], 'note': 'CAPA_FAILED', 'rules': []} for i in items}
+    """id -> result of a program that capa analysed. A function that capa did not find is an empty answer with a note."""
     found, analysed, _ = function_matches(record['capa'], export_functions)
     out = {}
     for i in items:

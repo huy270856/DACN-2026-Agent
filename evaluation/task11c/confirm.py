@@ -173,8 +173,16 @@ def run(s, stage):
 # ---------------------------------------------------------------- seal
 
 def expected_runs(s, stage, arm):
-    seeds = ['_%s' % x for x in read(HERE / 'arms' / 'config.json')['seeds']] if arm in SLM_ARMS else ['']
-    return {i['id'] + x + '.json' for i in items(s, stage) for x in seeds}
+    """Names of the run files that must exist. A unit that failed for good (capa, N2 map) has no files below it."""
+    runs, names = s.out / stage / arm / 'runs', set()
+    ok = lambda name: not (runs / (name + '.json')).exists() or read(runs / (name + '.json'))['status'] == 'OK'
+    for i in items(s, stage):
+        parent = {'A1': 'capa_' + i['program'], 'N2': i['id'] + '_map'}.get(arm)
+        if parent:
+            names.add(parent)
+        if not parent or ok(parent):
+            names |= {'%s_%s' % (i['id'], x) for x in read(HERE / 'arms' / 'config.json')['seeds']} if arm in SLM_ARMS else {i['id']}
+    return {n + '.json' for n in names}
 
 
 def files(d):
@@ -221,6 +229,29 @@ def checked_seal(s, stage):
 
 # ---------------------------------------------------------------- score
 
+def failure_summary(results):
+    """Runs without a usable answer, per arm: how many, why, and which items. They are wrong in the score."""
+    out = {}
+    for arm, table in results.items():
+        bad = []
+        for i, r in sorted(table.items()):
+            if arm == 'N1':
+                bad += [(i, 'ARM_EXCEPTION')] if r[0][0] == 'FAILED' else []
+            else:
+                bad += [(i, run.get('reason', run['status'])) for run in r.values() if run['status'] != 'OK']
+        reasons = [b[1] for b in bad]
+        out[arm] = {'failed': len(bad), 'of': sum(1 if arm == 'N1' else len(r) for r in table.values()),
+                    'reasons': {x: reasons.count(x) for x in sorted(set(reasons))}, 'items': sorted({b[0] for b in bad})}
+    return out
+
+
+def without_failed_capa(out, answers, capa_programs):
+    """Secondary: A3 - A1 on the programs that capa analysed. Never used for the decision."""
+    import scorer
+    gone = sorted(p for p, r in capa_programs.items() if r['status'] != 'OK')
+    left = {i: a for i, a in answers.items() if a['program'] not in gone}
+    return {'excluded_programs': gone, 'A3_minus_A1': scorer.compare(out['arms']['A3']['correct'], out['arms']['A1']['correct'], left) if left else None}
+
 def score(s, stage):
     """The only step that opens EVALUATOR_ONLY, and only after the seal was checked."""
     require(s, offline=True)
@@ -233,7 +264,10 @@ def score(s, stage):
     ids = {i['id'] for i in items(s, stage)}
     answers = {r['id']: r for r in read(HERE / 'EVALUATOR_ONLY' / ITEMS[stage][0]) if r['id'] in ids}
     out = scorer.score_1a(results, answers) if stage == '1a' else scorer.score_1b(results['N0'], results['N1'], results['N2'], answers)
-    record = {'schema': 'task11c.score/1', 'stage': stage, 'split': s.split, 'llm': value['llm'], 'seal_sha256': sha256(d / 'SEAL.json'), 'score': out}
+    record = {'schema': 'task11c.score/1', 'stage': stage, 'split': s.split, 'llm': value['llm'], 'seal_sha256': sha256(d / 'SEAL.json'), 'score': out, 'failures': failure_summary(results)}
+    if stage == '1a':
+        record['capa_programs'] = read(d / 'A1' / 'capa_programs.json')
+        record['secondary_without_failed_capa_programs'] = without_failed_capa(out, answers, record['capa_programs'])
     write_new(d / 'SCORE.json', record)
     log(s, stage=stage, event='scored', score=sha256(d / 'SCORE.json'))
     for name in ('SEAL.json', 'SCORE.json'):
@@ -242,6 +276,10 @@ def score(s, stage):
         write_new(s.results / stage / ('results_%s.json' % a), r)
         write_new(s.results / stage / ('log_%s.json' % a), {n: lines(d / a / (n + '.jsonl')) for n in ('attempts', 'aborts')})
     print(stage, out['decision'])
+    for a, f in record['failures'].items():
+        print('  %s: %d of %d runs failed %s' % (a, f['failed'], f['of'], f['reasons'] or ''))
+    if stage == '1a' and record['secondary_without_failed_capa_programs']['excluded_programs']:
+        print('  capa failed on', record['secondary_without_failed_capa_programs'])
 
 
 def checked_score(s, stage):

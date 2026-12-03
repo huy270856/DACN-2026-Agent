@@ -92,7 +92,7 @@ def test_dev_rehearsal_end_to_end(rehearsal):
         confirm.score(s, '1a')
     confirm.seal(s, '1a')
     sealed = confirm.read(s.out / '1a/SEAL.json')
-    assert sealed['llm'] == 'MOCK_LLM' and {a: v['runs'] for a, v in sealed['arms'].items()} == {'A0': 20, 'A1': 20, 'A2': 40, 'A3': 40}
+    assert sealed['llm'] == 'MOCK_LLM' and {a: v['runs'] for a, v in sealed['arms'].items()} == {'A0': 20, 'A1': 24, 'A2': 40, 'A3': 40}   # A1: 4 capa runs + 20 items
     assert sealed['arms']['A2']['infrastructure_aborts'] == 1 and sealed['arms']['A2']['starts'] == 41
     for step in (confirm.run, confirm.seal):
         with pytest.raises(SystemExit):
@@ -109,6 +109,9 @@ def test_dev_rehearsal_end_to_end(rehearsal):
         confirm.score(s, '1a')
     record = confirm.read(s.results / '1a/SCORE.json')
     assert record['score']['decision'] == 'FAIL' and record['score']['arms']['A3']['n'] == 20
+    assert {a: (f['failed'], f['of']) for a, f in record['failures'].items()} == {'A0': (0, 20), 'A1': (0, 20), 'A2': (0, 40), 'A3': (0, 40)}
+    assert len(record['capa_programs']) == 4 and all(r['status'] == 'OK' for r in record['capa_programs'].values())
+    assert record['secondary_without_failed_capa_programs'] == {'excluded_programs': [], 'A3_minus_A1': record['score']['A3_minus']['A1']}
     assert len(confirm.read(s.results / '1a/log_A2.json')['aborts']) == 1
     with pytest.raises(SystemExit, match='1A decision is FAIL'):
         confirm.run(s, '1b')
@@ -126,6 +129,25 @@ def test_dev_rehearsal_end_to_end(rehearsal):
     confirm.score(s, '1b')
     out = confirm.read(s.results / '1b/SCORE.json')['score']
     assert out['decision'] in ('SLM_KEEPS_STEP_CHOICE', 'INCONCLUSIVE', 'CODE_CHOOSES') and len(out['N2']['success']) == 8
+
+
+def test_failed_units_are_expected_and_reported(tmp_path, monkeypatch):
+    given = [{'id': 'a', 'program': 'p1'}, {'id': 'b', 'program': 'p2'}]
+    monkeypatch.setattr(confirm, 'items', lambda s, stage: given)
+    s = confirm.Setup(out=tmp_path)
+    for path, status in (('1a/A1/runs/capa_p1', 'FAILED'), ('1a/A1/runs/capa_p2', 'OK'), ('1b/N2/runs/a_map', 'OK'), ('1b/N2/runs/b_map', 'FAILED')):
+        confirm.write_new(tmp_path / (path + '.json'), {'status': status})
+    assert confirm.expected_runs(s, '1a', 'A1') == {'capa_p1.json', 'capa_p2.json', 'b.json'}
+    assert confirm.expected_runs(s, '1b', 'N2') == {'a_map.json', 'b_map.json', 'a_42.json', 'a_7.json'}
+    assert confirm.expected_runs(s, '1a', 'A0') == {'a.json', 'b.json'}
+    good = {'status': 'OK', 'labels': []}
+    f = confirm.failure_summary({'A1': {'a': {'all': {'status': 'TIMEOUT', 'labels': [], 'reason': 'CAPA_TIMEOUT'}}, 'b': {'all': good}},
+                                 'A3': {'a': {'42': {'status': 'INVALID_OUTPUT', 'labels': []}, '7': good}}, 'N1': {'a': [['FAILED', 'FAILED']], 'b': [['x', 'y']]}})
+    assert f['A1'] == {'failed': 1, 'of': 2, 'reasons': {'CAPA_TIMEOUT': 1}, 'items': ['a']}
+    assert f['A3']['reasons'] == {'INVALID_OUTPUT': 1} and (f['N1']['failed'], f['N1']['of']) == (1, 2)
+    out = {'arms': {'A3': {'correct': {'a': 1, 'b': 0}}, 'A1': {'correct': {'a': 0, 'b': 0}}}}
+    r = confirm.without_failed_capa(out, {'a': {'program': 'p1'}, 'b': {'program': 'p2'}}, {'p1': {'status': 'FAILED'}, 'p2': {'status': 'OK'}})
+    assert r['excluded_programs'] == ['p1'] and (r['A3_minus_A1']['difference'], r['A3_minus_A1']['n']) == (0, 1)
 
 
 def test_changed_input_stops_the_preflight(rehearsal):

@@ -9,8 +9,14 @@ Rules
  - One result file per (item, seed), written atomically, never overwritten. Starting again continues with what is missing.
  - One attempt per run. A run that produced a result, good or FAILED, is final.
  - An infrastructure abort (connection error, HTTP 5xx, incomplete reply, wrong digest, killed process) leaves no result.
-   The same run is started again from its first call with the same inputs. Every start is logged in attempts.jsonl.
-   After `max_infrastructure_restarts` starts of one run, or a failed server check, the batch stops.
+   The same run is started again from its first call with the same inputs. Every start is logged in attempts.jsonl,
+   every error in aborts.jsonl. After `max_infrastructure_restarts` starts of one SLM run, or a failed server check, the batch stops.
+ - Deterministic work (A0, A1, N0, N1, one capa run per program, the function map of N2) has the same number of starts; here any
+   exception and any killed process is such an abort. After the last start the unit gets a terminal record: status FAILED, reason
+   ARM_EXCEPTION, CAPA_FAILED or CAPA_TIMEOUT, and the error text. The batch then goes on.
+ - The scorer knows no FAILED. In the results file a terminal failure is INVALID_OUTPUT (TIMEOUT for CAPA_TIMEOUT) with `reason` and
+   `error` beside it: wrong, in the denominator, no label claimed. For N1 it is 1,000 draws that open nothing real (rate 0).
+ - A1: capa_programs.json reports per program whether capa ran, how often it was started, and which items it found no function or no rule for.
  - The out folder keeps the hashes of code and config of its first start; with other hashes the runner refuses to continue.
 """
 import argparse
@@ -55,14 +61,26 @@ def claim_folder(out, inputs):
         write_json(path, manifest)
 
 
-def one_run(out, name, limit, function):
-    """Result of a finished run, or the result of running it now under the one-attempt rule."""
+def starts_of(out, name):
+    log = Path(out) / 'attempts.jsonl'
+    return log.read_text(encoding='utf-8').count('{"run": %s,' % json.dumps(name)) if log.exists() else 0
+
+
+def one_run(out, name, limit, function, deterministic=False):
+    """Result of a finished run, or the result of running it now under the one-attempt rule.
+
+    deterministic=True: any exception is an abort, and after the last start a terminal FAILED record is written.
+    """
     path = Path(out) / 'runs' / (name + '.json')
     if path.exists():
         return read_json(path)
-    log = Path(out) / 'attempts.jsonl'
-    starts = sum(json.loads(l)['run'] == name for l in log.read_text(encoding='utf-8').splitlines()) if log.exists() else 0
+    log, starts = Path(out) / 'attempts.jsonl', starts_of(out, name)
+    reason, error = 'ARM_EXCEPTION', 'the process ended %d times without a result' % starts
     while True:
+        if starts >= limit and deterministic:
+            record = {'status': 'FAILED', 'reason': reason, 'error': error[:4000], 'starts': starts}
+            write_json(path, record)
+            return record
         if starts >= limit:
             raise SystemExit('%s: %d starts without a result, stopped' % (name, starts))
         starts += 1
@@ -70,12 +88,40 @@ def one_run(out, name, limit, function):
             f.write(json.dumps({'run': name, 'start': starts, 'time': time.strftime('%Y-%m-%dT%H:%M:%S')}) + '\n')
         try:
             record = function()
-        except llm.InfrastructureError as e:
+        except Exception as e:
+            if not deterministic and not isinstance(e, llm.InfrastructureError):
+                raise
+            reason, error = e.reason if isinstance(e, a1_capa.CapaFailure) else 'ARM_EXCEPTION', '%s: %s' % (type(e).__name__, e)
             with open(Path(out) / 'aborts.jsonl', 'a', encoding='utf-8', newline='\n') as f:
-                f.write(json.dumps({'run': name, 'start': starts, 'error': str(e)[:2000]}) + '\n')
+                f.write(json.dumps({'run': name, 'start': starts, 'error': error[:2000]}) + '\n')
             continue
         write_json(path, record)
         return record
+
+
+def failed(record, **payload):
+    """Terminal failure of deterministic work in words the scorer accepts."""
+    return {'status': 'TIMEOUT' if record['reason'] == 'CAPA_TIMEOUT' else 'INVALID_OUTPUT', **payload, 'reason': record['reason'], 'error': record['error']}
+
+
+def a1_program(a, config, p, program, items, mapping):
+    """One capa run for the program, then its items. Returns (results, report of the program)."""
+    c, limit, exe = config['capa'], config['max_infrastructure_restarts'], Path(a.stripped) / (p + '.exe')
+    capa = one_run(a.out, 'capa_' + p, limit, lambda: a1_capa.run_capa(c['python'], c['rules'], c['sigs'], exe, c['timeout_seconds']), True)
+    results = {}
+    report = {'status': capa['status'], 'starts': starts_of(a.out, 'capa_' + p), 'items': len(items)}
+    if capa['status'] != 'OK':
+        report.update(reason=capa['reason'], error=capa['error'])
+        return {i['id']: {'all': failed(capa, labels=[])} for i in items}, report
+    report.update(seconds=capa['seconds'], functions=len(capa['capa']['meta']['analysis']['feature_counts']['functions']),
+                  items_not_found=[], items_without_rule=[], items_failed=[])
+    for i in items:
+        r = one_run(a.out, i['id'], limit, lambda: {'status': 'OK', **a1_capa.classify([i], capa, program.functions, mapping)[i['id']]}, True)
+        results[i['id']] = {'all': {'status': 'OK', 'labels': r['labels']} if r['status'] == 'OK' else failed(r, labels=[])}
+        kind = 'items_failed' if r['status'] != 'OK' else 'items_not_found' if r['note'] else None if r['rules'] else 'items_without_rule'
+        if kind:
+            report[kind].append(i['id'])
+    return results, report
 
 
 def run_1a(a, config):
@@ -87,24 +133,23 @@ def run_1a(a, config):
     results = {}
     if a.arm == 'A0':
         for i in items:
-            view = programs[i['program']].view(i['address'])
-            r = one_run(a.out, i['id'], 1, lambda: {'status': 'OK', 'address': i['address'], **a0_rules.classify(view)})
-            results[i['id']] = {'all': {'status': 'OK', 'labels': r['labels']}}
+            r = one_run(a.out, i['id'], config['max_infrastructure_restarts'],
+                        lambda: {'status': 'OK', 'address': i['address'], **a0_rules.classify(programs[i['program']].view(i['address']))}, True)
+            results[i['id']] = {'all': {'status': 'OK', 'labels': r['labels']} if r['status'] == 'OK' else failed(r, labels=[])}
     elif a.arm == 'A1':
         c, mapping = config['capa'], a1_capa.load_mapping(HERE / 'capa_mapping.json')
         for folder, pin in ((c['rules'], 'capa_rules_commit'), (c['sigs'], 'capa_sigs_commit')):
             git = ['git', '-C', folder]
             if subprocess.check_output(git + ['rev-parse', 'HEAD'], text=True).strip() != config['pins'][pin] or subprocess.check_output(git + ['status', '--porcelain']):
                 raise SystemExit('%s is not the clean pinned commit' % folder)
+        report = {}
         for p, program in programs.items():
             exe = Path(a.stripped) / (p + '.exe')
             if sha256(exe.read_bytes()) != program.binary_sha256:
                 raise SystemExit('%s is not the file of the export' % exe)
-            path = Path(a.out) / 'capa' / (p + '.json')
-            record = read_json(path) if path.exists() else a1_capa.run_capa(c['python'], c['rules'], c['sigs'], exe, path, c['timeout_seconds'])
-            for k, r in a1_capa.classify([i for i in items if i['program'] == p], record, program.functions, mapping).items():
-                one_run(a.out, k, 1, lambda: r)
-                results[k] = {'all': {'status': 'OK', 'labels': r['labels']}}
+            got, report[p] = a1_program(a, config, p, program, [i for i in items if i['program'] == p], mapping)
+            results.update(got)
+        write_json(Path(a.out) / 'capa_programs.json', report)
     else:
         c = config['slm']
         server(a.out, config)
@@ -126,13 +171,19 @@ def run_1b(a, config):
         server(a.out, config)
     results = {}
     for i in items:
-        m = nav.Map(programs[i['program']], i['question'])
+        limit, build = config['max_infrastructure_restarts'], lambda: nav.Map(programs[i['program']], i['question'])
         if a.arm == 'N0':
-            r = one_run(a.out, i['id'], 1, lambda: {'status': 'OK', 'opened': nav.run_n0(m)})
-            results[i['id']] = {'all': nav.to_result(r)}
+            r = one_run(a.out, i['id'], limit, lambda: {'status': 'OK', 'opened': nav.run_n0(build())}, True)
+            results[i['id']] = {'all': nav.to_result(r) if r['status'] == 'OK' else failed(r, opened=[])}
         elif a.arm == 'N1':
-            results[i['id']] = one_run(a.out, i['id'], 1, lambda: nav.draws_n1(m, c, config['n1_draws'], config['n1_seed'], i['id']))
+            r = one_run(a.out, i['id'], limit, lambda: {'status': 'OK', 'draws': nav.draws_n1(build(), c, config['n1_draws'], config['n1_seed'], i['id'])}, True)
+            results[i['id']] = r['draws'] if r['status'] == 'OK' else [['FAILED'] * nav.MANDATORY] * config['n1_draws']
         else:
+            r = one_run(a.out, i['id'] + '_map', limit, lambda: {'status': 'OK', 'mandatory': build().mandatory()}, True)
+            if r['status'] != 'OK':
+                results[i['id']] = {str(seed): failed(r, opened=[]) for seed in config['seeds']}
+                continue
+            m = build()
             for seed in config['seeds']:
                 r = one_run(a.out, '%s_%s' % (i['id'], seed), config['max_infrastructure_restarts'], lambda: nav.run_n2(m, c, seed))
                 results.setdefault(i['id'], {})[str(seed)] = nav.to_result(r)

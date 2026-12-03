@@ -303,14 +303,16 @@ class Flow:
                     new |= deps.get(n, set())
                 if new != deps[v]:
                     deps[v], changed = new, True
-        self.deps = deps
+        self.deps, self._folded = deps, None
 
     def reads(self, e):
         return _loads(e) or any('#MEM' in self.deps.get(n, ()) for n in _names(e))
 
     def accumulators(self):
-        """Variables folded with loaded data on every round (not pointers and not flags)."""
-        out = {}
+        """Variables folded with loaded data on every round (not pointers and not flags). Computed once per loop."""
+        if self._folded is not None:
+            return self._folded
+        out = self._folded = {}
         for v, d in self.deps.items():
             if v not in d or '#MEM' not in d or re.match(r'p+[a-z]+Var|puVar|pb|pc', v):
                 continue

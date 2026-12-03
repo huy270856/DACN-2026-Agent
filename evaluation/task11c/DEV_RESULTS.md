@@ -61,10 +61,16 @@ REA 6.7.0 with Ghidra 12.1.4 was already installed. Pseudocode of the 10 first D
 | A2 | 240 | about 7 min (1.8 s each) |
 | A3 | 240 | about 12 min (3.0 s each); longer functions take more, allow 25 min |
 | N2 | 96 | about 12 min (7.4 s each), allow 20 min |
-| A1 | per program | 6-7 s for programs of 60-100 functions; NOT measured for 1,100 functions |
-| A0, N0, N1 | | seconds to a few minutes; NOT measured for 1,100 functions |
+| A1 | per program | 6-7 s for programs of 60-100 functions; 28 s / 36 s / 76 s for 555 / 717 / 1,708 functions (robocopy, cmd, curl of Windows, read as data, three capa runs in parallel). Timeout stays 1800 s |
+| A0, N0, N1 | | A0 below 0.5 s for realistic 16,000-character code; map of 1,248 functions (DEV exports repeated) 1.8 s, N1 4.6 s per question |
 
 With thinking on, A2 and A3 would need roughly 8-9 hours (65 s each, measured on A3 only).
 
 ## Tests
-82 unit tests passed, 0 failed, 0 skipped (`python -m pytest -q tests`). The model is mocked there (MOCK_LLM), so they are no evidence of model behaviour. Resume was checked on the real server: 2 deleted A2 runs in a copy of the folder were run again, the labels were the same as before (`resume_check/`).
+92 unit tests passed, 0 failed, 0 skipped (`python -m pytest -q tests`). The model is mocked there (MOCK_LLM), so they are no evidence of model behaviour. Resume was checked on the real server: 2 deleted A2 runs in a copy of the folder were run again, the labels were the same as before (`resume_check/`).
+
+## Robustness fix after the final DEV run (2026-12-04)
+Changed: `run.py`, `a1_capa.py`, `a0_rules.py` (one cache, no rule), tests. Not changed: prompts, config, mapping, slm.py, llm.py, nav.py, common.py. `final_dev/` was made with the code in `logs/before_fix/` (its manifests hold those hashes); `final_dev_fix/` is A0, A1, N0, N1 with the new code, and all four results files are byte-identical. A2, A3 and N2 were NOT run again; 2,560 request bodies built by old and new code have the same SHA-256 (`dev_tools/requests_dump.py`).
+
+- Deterministic units and capa runs get 3 starts, then a terminal FAILED record. The scorer knows no FAILED, so the results file says INVALID_OUTPUT (TIMEOUT for a capa timeout) with `reason` and `error` beside it.
+- A0 output is identical on all 312 exported functions and on 591 lengthened copies. One slow case went from 76 s to below 0.4 s (many variables and stores in one loop, 16,000 characters). No exponential backtracking was found in 36 synthetic patterns; the worst left is 8 s at 16,000 characters (a name repeated with open parentheses), growing about fourfold when the length doubles.

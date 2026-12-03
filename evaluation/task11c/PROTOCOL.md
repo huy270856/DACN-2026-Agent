@@ -60,9 +60,12 @@ Trace thô nằm ở `D:\dacn_task11c\confirmatory`, ngoài Git. Kết quả đ�
 ## 6. Dừng và chạy lại
 - Một lần chạy duy nhất. Mỗi cặp (hàm, seed) hoặc (câu hỏi, seed) đã có kết quả, đúng hay hỏng, là kết quả cuối.
 - **Lỗi SLM** (output hỏng sau 1 lần sửa, hết giờ, vượt context) tính là sai và nằm trong mẫu số. Không chạy lại.
-- **Lỗi hạ tầng** (mất kết nối, HTTP 5xx, trả lời dở, sai digest, tiến trình bị tắt) không tạo kết quả. Đúng lần chạy đó được bắt đầu lại từ đầu với cùng đầu vào, tối đa 3 lần bắt đầu. Quá 3 lần thì cả đợt dừng.
+- **Lỗi hạ tầng của SLM** (mất kết nối, HTTP 5xx, trả lời dở, sai digest, tiến trình bị tắt) không tạo kết quả. Đúng lần chạy đó được bắt đầu lại từ đầu với cùng đầu vào, tối đa 3 lần bắt đầu. Quá 3 lần thì cả đợt dừng.
+- **Lỗi của phần tất định** (A0, A1, N0, N1, mỗi lần chạy capa, bản đồ hàm của N2): mọi exception, capa hỏng, capa quá 1.800 giây hoặc tiến trình bị tắt đều được bắt đầu lại, tối đa 3 lần. Sau lần thứ ba, đơn vị đó nhận bản ghi FAILED cuối cùng và đợt chạy đi tiếp.
+- Bản ghi FAILED đến scorer dưới dạng INVALID_OUTPUT, hoặc TIMEOUT nếu capa hết giờ, kèm `reason` (ARM_EXCEPTION, CAPA_FAILED, CAPA_TIMEOUT). Nó là sai, nằm trong mẫu số và không phải nhãn thừa. Với N1, câu đó có tỷ lệ thành công 0. Nếu bản đồ của N2 hỏng, câu đó trượt ở cả hai seed.
 - Mọi lần bắt đầu ghi ở `attempts.jsonl`, mọi lỗi hạ tầng ở `aborts.jsonl`, mọi lần gọi arm ở `driver.jsonl`. Sau khi đợt dừng, chạy lại cùng lệnh sẽ tiếp phần còn thiếu.
-- capa hỏng hoặc hết 1.800 giây trên một chương trình thì mọi hàm của chương trình đó có câu trả lời rỗng, tức là sai. Số ca này phải được báo cáo.
+- capa hỏng hẳn trên một chương trình thì mọi hàm của chương trình đó là sai với A1. `capa_programs.json` phân biệt trường hợp này với "capa chạy xong nhưng không khớp rule nào".
+- **Báo cáo bắt buộc:** số lần hỏng và lý do của từng arm, kể cả arm tất định, đứng ngay cạnh kết quả chính (`failures` và `capa_programs` trong `SCORE.json`).
 - Nếu không hoàn tất được, kết quả ghi là BLOCKED. Không chấm một phần.
 
 ## 7. Chỉ số và quyết định (nguyên văn kế hoạch)
@@ -155,6 +158,11 @@ Tác giả của arm chỉ nhận gói DEV (`handout_manifest.json`) và đượ
 ### Chỉ số phụ về lỗi SLM
 Scorer in thêm `failure_rate` và `decision_if_failures_are_false_claims`, tức quyết định nếu coi mọi lỗi SLM là mô tả sai. Quyết định chính thức luôn theo chỉ số chính.
 
+### Lỗi của arm tất định
+Baseline hỏng bị tính là sai, nên mọi lỗi của A0 hoặc A1 đều có lợi cho A3; lỗi của N0 có lợi cho N2. Vì vậy phải báo cáo chúng cạnh kết quả chính. `SCORE.json` có thêm chỉ số phụ A3 − A1 sau khi bỏ các chương trình mà capa hỏng (`secondary_without_failed_capa_programs`). Chỉ số này **không bao giờ** được dùng để quyết định. Nếu nó cho kết luận khác với chỉ số chính, REPORT phải nói rõ.
+
+Phần xử lý lỗi này được tác giả arm thêm ngày 2026-12-04, sau lần chạy DEV cuối và trước mọi lần chạy trên TEST. Luật, prompt, config và mapping không đổi. Bốn file kết quả của A0, A1, N0, N1 trên DEV giống hệt trước khi sửa. A2, A3 và N2 không chạy lại; tác giả kiểm 2.560 request và thấy không đổi.
+
 ### Giới hạn của 1B
 - 48 câu từ 16 chương trình, 3 câu mỗi chương trình. CI rộng và lấy mẫu lại theo chương trình; chỉ chênh lệch từ khoảng 25 điểm phần trăm mới dễ thấy.
 - Hai hàm bắt buộc có thể đã giải xong một số câu (3/8 trên DEV). Các câu đó không phân biệt được các arm.
@@ -163,5 +171,6 @@ Scorer in thêm `failure_rate` và `decision_if_failures_are_false_claims`, tứ
 
 ## 11. Kiểm tra đã làm trước freeze
 - Diễn tập driver từ đầu đến cuối trên DEV, với A0, A1, N0, N1 thật và SLM giả (MOCK_LLM). Không dùng Ollama. Đây chỉ là bằng chứng máy móc chạy đúng.
+- Trường hợp capa hoặc bản đồ N2 hỏng hẳn được thử bằng bản ghi giả trong unit test, không phải bằng lỗi thật.
 - Trên TEST chỉ kiểm hash và tính hợp lệ của đầu vào. Không arm nào được chạy.
-- Chương trình tổng hợp 1.100 hàm, ghép từ DEV (`timing_synthetic.py`): dựng bản đồ khoảng 2 giây, N1 khoảng 4 giây cho 1.000 lần rút. Thời gian của capa trên chương trình cỡ này chưa đo.
+- Chương trình tổng hợp 1.100 hàm, ghép từ DEV (`timing_synthetic.py`): dựng bản đồ khoảng 2 giây, N1 khoảng 4 giây cho 1.000 lần rút. Tác giả arm đo capa trên ba file của Windows: 28, 36 và 76 giây cho 555, 717 và 1.708 hàm, so với giới hạn 1.800 giây.

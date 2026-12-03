@@ -203,7 +203,6 @@ def test_capa_matches_go_to_their_function():
     items = [{'id': 'a', 'address': '0x401000'}, {'id': 'b', 'address': '0x401100'}, {'id': 'c', 'address': '0x401200'}]
     got = a1_capa.classify(items, {'status': 'OK', 'capa': capa}, functions, mapping)
     assert got['a']['labels'] == ['FILE_READ', 'NETWORK'] and got['b']['labels'] == [] and got['c']['note'] == 'FUNCTION_NOT_FOUND_BY_CAPA'
-    assert a1_capa.classify(items, {'status': 'FAILED'}, functions, mapping)['a']['note'] == 'CAPA_FAILED'
 
 
 def test_mapping_covers_the_whole_rule_set_with_known_labels():
@@ -230,6 +229,98 @@ def test_one_attempt_resume_and_infrastructure_restart(tmp_path):
     with pytest.raises(SystemExit):
         run.one_run(tmp_path, 'f2_42', 3, down)
     assert not (tmp_path / 'runs/f2_42.json').exists()
+
+
+def broken(*_a, **_k):
+    raise RuntimeError('boom')
+
+
+def test_deterministic_unit_three_starts_then_terminal_failure(tmp_path):
+    calls = []
+
+    def second_time():
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError('once')
+        return {'status': 'OK'}
+    assert run.one_run(tmp_path, 'a', 3, second_time, True) == {'status': 'OK'} and run.starts_of(tmp_path, 'a') == 2
+    r = run.one_run(tmp_path, 'b', 3, broken, True)
+    assert (r['status'], r['reason'], r['error'], r['starts']) == ('FAILED', 'ARM_EXCEPTION', 'RuntimeError: boom', 3)
+    assert run.one_run(tmp_path, 'b', 3, second_time, True) == r                     # terminal, not started again
+    assert len((tmp_path / 'aborts.jsonl').read_text().splitlines()) == 4            # every abort is logged
+    with pytest.raises(RuntimeError):                                                # an SLM run still stops on a program error
+        run.one_run(tmp_path, 'c', 3, broken)
+
+
+@pytest.mark.parametrize('killed, ends', [(1, 'OK'), (2, 'OK'), (3, 'FAILED')])
+def test_killed_process_does_not_block_a_unit(tmp_path, killed, ends):
+    (tmp_path / 'attempts.jsonl').write_text(''.join(json.dumps({'run': 'f1', 'start': i + 1}) + '\n' for i in range(killed)), encoding='utf-8')
+    assert run.one_run(tmp_path, 'f1', 3, lambda: {'status': 'OK'}, True)['status'] == ends
+
+
+def scorer():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('scorer', Path(__file__).parents[2] / 'handout/scorer.py')
+    module = importlib.util.module_from_spec(spec)
+    keep, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    spec.loader.exec_module(module)
+    sys.dont_write_bytecode = keep
+    return module
+
+
+def arguments(export, arm, what):
+    import types
+    write_json(export / 'items.json', [{'id': 'x1', 'program': 'p1', 'address': '0x401100', 'question': Q}])
+    (export / 'labels.md').write_text(MD, encoding='utf-8')
+    return types.SimpleNamespace(arm=arm, what=what, items=export / 'items.json', export=export / 'export', stripped=export, labels_md=export / 'labels.md', out=export / 'out')
+
+
+def test_a0_failure_is_wrong_and_claims_nothing(export, monkeypatch):
+    monkeypatch.setattr(run.a0_rules, 'classify', broken)
+    run.run_1a(arguments(export, 'A0', '1a'), CONFIG)
+    got = read_json(export / 'out/results_A0.json')
+    assert got['x1']['all'] == {'status': 'INVALID_OUTPUT', 'labels': [], 'reason': 'ARM_EXCEPTION', 'error': 'RuntimeError: boom'}
+    s = scorer().score_arm(got, {'x1': {'program': 'p1', 'labels': ['NETWORK']}}, True)
+    assert (s['n'], s['n_correct'], s['per_seed']['42']['failures'], s['false_claims']) == (1, 0, 1, 0)
+
+
+def test_navigation_failure_is_wrong_in_every_arm(export, monkeypatch):
+    monkeypatch.setattr(run.nav, 'Map', broken)
+    monkeypatch.setattr(run, 'server', lambda *a: None)
+    got = {}
+    for arm in ('N0', 'N1', 'N2'):
+        a = arguments(export, arm, '1b')
+        a.out = export / arm
+        run.run_1b(a, CONFIG)
+        got[arm] = read_json(a.out / ('results_%s.json' % arm))
+    s = scorer().score_1b(got['N0'], got['N1'], got['N2'], {'x1': {'program': 'p1', 'targets': ['0x401100', '0x401200']}})
+    assert s['N0']['success'] == s['N2']['success'] == {'x1': 0} and s['N1_rate'] == 0 and s['N0']['per_seed']['42']['failures'] == 1
+
+
+CAPA_JSON = {'meta': {'analysis': {'feature_counts': {'functions': [{'address': {'value': 0x401100}}]}, 'layout': {'functions': []}}}, 'rules': {}}
+
+
+@pytest.mark.parametrize('outcomes, status, starts', [(['crash', 'ok'], 'OK', 2), (['crash'] * 3, 'CAPA_FAILED', 3), (['timeout'] * 3, 'CAPA_TIMEOUT', 3), (['no json'] * 3, 'CAPA_FAILED', 3)])
+def test_capa_failure_is_restarted_and_differs_from_no_match(export, monkeypatch, outcomes, status, starts):
+    (export / 'p1.exe').write_bytes(b'x')
+    left = list(outcomes)
+
+    def fake(command, capture_output, timeout):
+        o = left.pop(0)
+        if o == 'timeout':
+            raise a1_capa.subprocess.TimeoutExpired(command, timeout)
+        return a1_capa.subprocess.CompletedProcess(command, 1 if o == 'crash' else 0, json.dumps(CAPA_JSON).encode() if o == 'ok' else b'?', b'trace')
+    program = Program(export / 'export/p1.json')
+    a = arguments(export, 'A1', '1a')
+    a.out.mkdir()
+    monkeypatch.setattr(a1_capa.subprocess, 'run', fake)
+    results, report = run.a1_program(a, CONFIG, 'p1', program, load_items(a.items), {'rules': {}})
+    assert report['starts'] == starts and not left
+    if status == 'OK':
+        assert results['x1']['all'] == {'status': 'OK', 'labels': []} and report['items_without_rule'] == ['x1']
+    else:
+        assert report['reason'] == results['x1']['all']['reason'] == status
+        assert results['x1']['all']['status'] == ('TIMEOUT' if status == 'CAPA_TIMEOUT' else 'INVALID_OUTPUT')
 
 
 def test_folder_refuses_other_inputs(tmp_path):
