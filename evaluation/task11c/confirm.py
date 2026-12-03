@@ -8,11 +8,13 @@
   python confirm.py seal 1b
   python confirm.py score-1b
 
-One attempt. Nothing is overwritten. If a run stops for infrastructure reasons, the same command continues it: finished
-(function, seed) results stay, and the arm runner applies its own rule (arms/run.py) to the rest. Every start and end of
-an arm is logged in driver.jsonl. The arms get a file with id, program and address or question, and nothing else.
+One attempt. Nothing is overwritten. A stop because the server is away is no end: the same command continues it, finished
+(function, seed) results stay, and the arm runner applies its own rules (arms/run.py) to the rest. Three counted starts of
+one SLM run without a result are the end: the stage is BLOCKED and this driver does not start it again. attempts.jsonl and
+aborts.jsonl must not be edited. Every start and end of an arm is logged in driver.jsonl. The arms get a file with id, program and address or question, and nothing else.
 """
 import argparse
+import collections
 import json
 import platform
 import subprocess
@@ -26,6 +28,8 @@ from make_freeze import HERE, sha256
 
 ARMS = {'1a': ('A0', 'A1', 'A2', 'A3'), '1b': ('N0', 'N1', 'N2')}
 SLM_ARMS = ('A2', 'A3', 'N2')
+TERMINAL = ('ARM_EXCEPTION', 'CAPA_FAILED', 'CAPA_TIMEOUT')
+NOT_COUNTED = ('OUTAGE', 'WRONG_SERVER')
 ITEMS = {'1a': ('functions.json', ('id', 'program', 'address')), '1b': ('questions.json', ('id', 'program', 'question'))}
 
 
@@ -77,7 +81,7 @@ def preflight_errors(s, offline=False):
     now = make_freeze.build(s.data, frozen['status'])
     for part in ('repo', 'data'):
         out += ['%s differs: %s' % (part, k) for k in sorted(set(now[part]) | set(frozen[part])) if now[part].get(k) != frozen[part].get(k)]
-    out += ['%s differs' % k for k in ('capa_environment', 'pins', 'slm') if now[k] != frozen[k]]
+    out += ['%s differs' % k for k in ('numpy', 'capa_environment', 'pins', 'slm') if now[k] != frozen.get(k)]
     if not s.mock_host:
         if git('status', '--porcelain', '--ignored=no', '--', *[str(HERE / f) for f in frozen['repo']], str(s.freeze)):
             out.append('frozen files have uncommitted changes')
@@ -144,6 +148,23 @@ def command(s, stage, arm):
     return [sys.executable, '-B', '-c', start % (str(HERE / 'arms'), s.mock_host), *args]
 
 
+def blocked_runs(s, stage, arm):
+    """SLM runs that used up their counted starts without a result (the rule of arms/run.py)."""
+    if arm not in SLM_ARMS:
+        return []
+    d, limit, counted = s.out / stage / arm, read(HERE / 'arms' / 'config.json')['max_infrastructure_restarts'], collections.Counter()
+    counted.update(l['run'] for l in lines(d / 'attempts.jsonl'))
+    counted.subtract(l['run'] for l in lines(d / 'aborts.jsonl') if l['cause'] in NOT_COUNTED)
+    return sorted(r for r, n in counted.items() if n >= limit and not r.endswith('_map') and not (d / 'runs' / (r + '.json')).exists())
+
+
+def stop_if_blocked(s, stage, arm):
+    runs = blocked_runs(s, stage, arm)
+    if runs:
+        log(s, stage=stage, arm=arm, event='BLOCKED', runs=runs)
+        raise SystemExit('%s is BLOCKED: no result after the last counted start of %s. This is final and is not scored.' % (arm, ', '.join(runs)))
+
+
 def run(s, stage):
     require(s)
     d = s.out / stage
@@ -161,12 +182,15 @@ def run(s, stage):
     for arm in ARMS[stage]:
         if (d / arm / ('results_%s.json' % arm)).exists():
             continue
+        stop_if_blocked(s, stage, arm)
         log(s, stage=stage, arm=arm, event='start', head=git('rev-parse', 'HEAD'), freeze=sha256(s.freeze))
         started = time.time()
         p = subprocess.run(command(s, stage, arm))
         log(s, stage=stage, arm=arm, event='end', returncode=p.returncode, seconds=round(time.time() - started, 1))
         if p.returncode:
-            raise SystemExit('%s stopped with code %d. Nothing is scored. Read aborts.jsonl, remove the cause, start the same command again.' % (arm, p.returncode))
+            stop_if_blocked(s, stage, arm)
+            raise SystemExit('%s stopped with code %d before it was complete. Nothing is scored. The reason is printed above and in aborts.jsonl. '
+                             'After it is removed the same command continues; do not edit any log.' % (arm, p.returncode))
         print(arm, 'finished')
 
 
@@ -193,6 +217,20 @@ def lines(path):
     return [json.loads(l) for l in path.read_text(encoding='utf-8').splitlines()] if path.exists() else []
 
 
+def start_summary(a):
+    """Starts and aborts of one arm by cause. KILLED: a start that left neither a result nor an abort line."""
+    starts, aborts, numbers = lines(a / 'attempts.jsonl'), lines(a / 'aborts.jsonl'), collections.defaultdict(list)
+    for l in starts:
+        numbers[l['run']].append(l['start'])
+    runs = {p.stem: read(p) for p in (a / 'runs').iterdir()}
+    if any(n != list(range(1, len(n) + 1)) for n in numbers.values()) or set(runs) - set(numbers) or any((l['run'], l['start']) not in {(s['run'], s['start']) for s in starts} for l in aborts):
+        raise SystemExit('%s: attempts.jsonl, aborts.jsonl and the run files do not fit together' % a.name)
+    terminal = sum(r.get('reason') in TERMINAL for r in runs.values() if isinstance(r, dict))
+    causes = dict(collections.Counter(l['cause'] for l in aborts))
+    killed = len(starts) - len(aborts) - (len(runs) - terminal)
+    return {'starts': len(starts), 'aborts': {**causes, **({'KILLED': killed} if killed else {})}, 'terminal_failures': terminal}
+
+
 def seal(s, stage):
     require(s, offline=True)
     d, arms = s.out / stage, {}
@@ -209,7 +247,7 @@ def seal(s, stage):
             raise SystemExit('%s: the result file does not cover the items' % arm)
         if read(a / 'manifest.json')['code'] != read(HERE / 'arms_freeze.json'):
             raise SystemExit('%s was run with other code than the frozen arms' % arm)
-        arms[arm] = {'runs': len(runs), 'starts': len(lines(a / 'attempts.jsonl')), 'infrastructure_aborts': len(lines(a / 'aborts.jsonl'))}
+        arms[arm] = {'runs': len(runs), **start_summary(a)}
     write_new(d / 'SEAL.json', {'schema': 'task11c.seal/1', 'stage': stage, 'split': s.split, 'time': time.strftime('%Y-%m-%dT%H:%M:%S'),
                                 'llm': 'MOCK_LLM' if s.mock_host else 'OLLAMA', 'freeze_sha256': sha256(s.freeze), 'git_head': git('rev-parse', 'HEAD'),
                                 'arms': arms, 'files': files(d)})
@@ -264,7 +302,7 @@ def score(s, stage):
     ids = {i['id'] for i in items(s, stage)}
     answers = {r['id']: r for r in read(HERE / 'EVALUATOR_ONLY' / ITEMS[stage][0]) if r['id'] in ids}
     out = scorer.score_1a(results, answers) if stage == '1a' else scorer.score_1b(results['N0'], results['N1'], results['N2'], answers)
-    record = {'schema': 'task11c.score/1', 'stage': stage, 'split': s.split, 'llm': value['llm'], 'seal_sha256': sha256(d / 'SEAL.json'), 'score': out, 'failures': failure_summary(results)}
+    record = {'schema': 'task11c.score/1', 'stage': stage, 'split': s.split, 'llm': value['llm'], 'seal_sha256': sha256(d / 'SEAL.json'), 'score': out, 'failures': failure_summary(results), 'starts': value['arms']}
     if stage == '1a':
         record['capa_programs'] = read(d / 'A1' / 'capa_programs.json')
         record['secondary_without_failed_capa_programs'] = without_failed_capa(out, answers, record['capa_programs'])
@@ -277,7 +315,7 @@ def score(s, stage):
         write_new(s.results / stage / ('log_%s.json' % a), {n: lines(d / a / (n + '.jsonl')) for n in ('attempts', 'aborts')})
     print(stage, out['decision'])
     for a, f in record['failures'].items():
-        print('  %s: %d of %d runs failed %s' % (a, f['failed'], f['of'], f['reasons'] or ''))
+        print('  %s: %d of %d runs failed %s' % (a, f['failed'], f['of'], f['reasons'] or ''), '; aborted starts', value['arms'][a]['aborts'] or 0)
     if stage == '1a' and record['secondary_without_failed_capa_programs']['excluded_programs']:
         print('  capa failed on', record['secondary_without_failed_capa_programs'])
 

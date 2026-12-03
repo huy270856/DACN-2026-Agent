@@ -1,7 +1,7 @@
 # PROTOCOL TASK 11C, Cổng 1: SLM đọc và điều tra mã dịch ngược
 
-**Trạng thái: DRAFT. Chưa freeze, chưa có arm nào chạy trên TEST.** Ngày soạn 2026-12-04.
-Protocol có hiệu lực khi `FREEZE.json` có `status: FROZEN` và đã commit. Sau đó không đổi prompt, nhãn, luật, mapping capa, ngưỡng hay tập TEST. Phát hiện lỗi thì ghi lại và báo cáo cả kết quả gốc.
+**Trạng thái: FROZEN khi `FREEZE.json` có trạng thái FROZEN và đã commit; trước đó là bản nháp.** Soạn ngày 2026-12-04, khi chưa có arm nào chạy trên TEST.
+Sau khi freeze, không đổi prompt, nhãn, luật, mapping capa, ngưỡng hay tập TEST. Phát hiện lỗi thì ghi lại và báo cáo cả kết quả gốc.
 
 ## 1. Câu hỏi
 - **1A (đọc):** khi được đưa đúng một hàm, SLM 4B có mô tả đúng hành vi hơn luật tất định và capa không?
@@ -42,9 +42,11 @@ Mọi arm 1B có cùng bản đồ, cùng 2 hàm bắt buộc và tối đa 4 b�
 Nguồn chính là `arms/config.json`; file này và code của arm do một tác giả riêng viết và đã được chép nguyên từng byte (`arms_freeze.json`).
 - Model `qwen3.5:4b`, digest `d8b0f5e9760c…`, Ollama 0.40.16 trên loopback. Seed 42 và 7, temperature 0,1, top_k 20, top_p 0,95, thinking tắt, num_ctx 20480.
 - num_predict 3000 cho A2/A3, 500 cho N2. Hết giờ sau 300 giây mỗi lần gọi. Tối đa 1 lần sửa định dạng.
+- Server Ollama chạy như khi chỉnh trên DEV: `OLLAMA_NUM_PARALLEL=1`, `OLLAMA_HOST` là `http://127.0.0.1:11434`; `OLLAMA_FLASH_ATTENTION` và `OLLAMA_KV_CACHE_TYPE` để mặc định (không đặt). GPU RTX 3070 8 GB. API không cho đọc các biến này, nên preflight không kiểm được. Người chạy phải khởi động server đúng như vậy, và lưu dòng "server config" trong log server vào REPORT.
+- Scorer dùng numpy 2.5.4; preflight kiểm phiên bản này.
 - capa: flare-capa 10.0.0, capa-rules v10.0.0 ở commit ghim, 222/1054 rule được ánh xạ.
 
-`FREEZE.json` do `make_freeze.py` sinh. Nó giữ SHA-256 của corpus, đáp án, prompt, luật, mapping, config, scorer, driver, protocol này, bản xuất và binary TEST, cùng phiên bản gói và commit của capa.
+`FREEZE.json` do `make_freeze.py` sinh. Nó giữ SHA-256 của corpus, đáp án, prompt, luật, mapping, config, scorer, driver, protocol này, bản xuất và binary TEST, cùng phiên bản numpy, phiên bản gói và commit của capa.
 
 ## 5. Thứ tự chạy
 Từ thư mục `evaluation/task11c`, bằng Python 3.12.10:
@@ -58,15 +60,37 @@ Từ thư mục `evaluation/task11c`, bằng Python 3.12.10:
 Trace thô nằm ở `D:\dacn_task11c\confirmatory`, ngoài Git. Kết quả đã chấm được xuất sang `results/`. Driver không ghi đè file nào.
 
 ## 6. Dừng và chạy lại
-- Một lần chạy duy nhất. Mỗi cặp (hàm, seed) hoặc (câu hỏi, seed) đã có kết quả, đúng hay hỏng, là kết quả cuối.
-- **Lỗi SLM** (output hỏng sau 1 lần sửa, hết giờ, vượt context) tính là sai và nằm trong mẫu số. Không chạy lại.
-- **Lỗi hạ tầng của SLM** (mất kết nối, HTTP 5xx, trả lời dở, sai digest, tiến trình bị tắt) không tạo kết quả. Đúng lần chạy đó được bắt đầu lại từ đầu với cùng đầu vào, tối đa 3 lần bắt đầu. Quá 3 lần thì cả đợt dừng.
-- **Lỗi của phần tất định** (A0, A1, N0, N1, mỗi lần chạy capa, bản đồ hàm của N2): mọi exception, capa hỏng, capa quá 1.800 giây hoặc tiến trình bị tắt đều được bắt đầu lại, tối đa 3 lần. Sau lần thứ ba, đơn vị đó nhận bản ghi FAILED cuối cùng và đợt chạy đi tiếp.
-- Bản ghi FAILED đến scorer dưới dạng INVALID_OUTPUT, hoặc TIMEOUT nếu capa hết giờ, kèm `reason` (ARM_EXCEPTION, CAPA_FAILED, CAPA_TIMEOUT). Nó là sai, nằm trong mẫu số và không phải nhãn thừa. Với N1, câu đó có tỷ lệ thành công 0. Nếu bản đồ của N2 hỏng, câu đó trượt ở cả hai seed.
-- Mọi lần bắt đầu ghi ở `attempts.jsonl`, mọi lỗi hạ tầng ở `aborts.jsonl`, mọi lần gọi arm ở `driver.jsonl`. Sau khi đợt dừng, chạy lại cùng lệnh sẽ tiếp phần còn thiếu.
+**Kết quả là cuối cùng.** Mỗi cặp (hàm, seed) hoặc (câu hỏi, seed) có đúng một kết quả được ghi, OK hay FAILED, và không chạy lại. Lỗi SLM (output hỏng sau 1 lần sửa, hết giờ, vượt context) là FAILED: tính là sai và nằm trong mẫu số.
+
+**Lỗi hạ tầng của SLM** (mất kết nối, HTTP 5xx, trả lời dở, tiến trình bị tắt) không để lại kết quả. Lần chạy đó bắt đầu lại từ lời gọi đầu tiên, với cùng đầu vào và cùng seed.
+
+1. Trước mỗi lần bắt đầu, runner kiểm phiên bản Ollama và digest model. Sai thì cả đợt dừng ngay.
+2. Nếu server không trả lời, runner hỏi lại mỗi 10 giây, tối đa 10 phút, rồi dừng mà không tốn lần bắt đầu nào. Chạy lại cùng lệnh sẽ tiếp tục.
+3. Sau một lỗi, runner kiểm server đúng một lần và ghi nguyên nhân:
+
+| Nguyên nhân | Nghĩa | Có tính lần bắt đầu không |
+|---|---|---|
+| SERVER_HEALTHY | Server đúng và trả lời ngay | Có |
+| OUTAGE | Server không trả lời | Không bao giờ |
+| WRONG_SERVER | Sai phiên bản hoặc digest | Không, và cả đợt dừng |
+
+4. Lần bắt đầu không có kết quả cũng không có dòng lỗi (runner bị tắt) vẫn được tính.
+5. Đủ 3 lần bắt đầu được tính mà chưa có kết quả thì cả giai đoạn là **BLOCKED**. Đây là kết cục cuối cùng: không chạy tiếp, không chấm một phần.
+
+**Phần tất định** (A0, A1, N0, N1, mỗi lần chạy capa, bản đồ hàm của N2): mọi exception, capa hỏng, capa quá 1.800 giây hoặc tiến trình bị tắt đều được bắt đầu lại, tối đa 3 lần. Sau đó đơn vị nhận bản ghi FAILED cuối cùng và đợt chạy đi tiếp.
+- Scorer nhận bản ghi này là INVALID_OUTPUT, hoặc TIMEOUT nếu capa hết giờ, kèm `reason` (ARM_EXCEPTION, CAPA_FAILED, CAPA_TIMEOUT). Nó là sai, nằm trong mẫu số và không phải nhãn thừa.
+- Với N1, câu đó có tỷ lệ thành công 0. Nếu bản đồ của N2 hỏng, câu đó trượt ở cả hai seed.
 - capa hỏng hẳn trên một chương trình thì mọi hàm của chương trình đó là sai với A1. `capa_programs.json` phân biệt trường hợp này với "capa chạy xong nhưng không khớp rule nào".
-- **Báo cáo bắt buộc:** số lần hỏng và lý do của từng arm, kể cả arm tất định, đứng ngay cạnh kết quả chính (`failures` và `capa_programs` trong `SCORE.json`).
-- Nếu không hoàn tất được, kết quả ghi là BLOCKED. Không chấm một phần.
+
+**Nhật ký.** `attempts.jsonl` ghi mọi lần bắt đầu, `aborts.jsonl` ghi mọi lỗi và nguyên nhân, `driver.jsonl` ghi mọi lần gọi arm. **Cấm sửa `attempts.jsonl` và `aborts.jsonl`.**
+
+**Báo cáo bắt buộc.** Số lần hỏng và lý do của từng arm, kể cả arm tất định, đứng ngay cạnh kết quả chính. Số lần bắt đầu và nguyên nhân dừng cũng được báo (`failures`, `starts`, `capa_programs` trong `SCORE.json`).
+
+**Hai giới hạn của luật này**
+- Server chết rồi trở lại trước lần kiểm đầu tiên sẽ bị xếp là SERVER_HEALTHY, nên lần bắt đầu đó bị tính.
+- Server treo mà không ngắt kết nối sẽ thành TIMEOUT sau 300 giây. Đó là lỗi SLM, tính là sai và không chạy lại.
+
+Luật này mới được tác giả arm thử với đồng hồ giả và server giả, chưa thử với một lần Ollama chết thật.
 
 ## 7. Chỉ số và quyết định (nguyên văn kế hoạch)
 Qwen3.5:4b, seed 42 và 7, temperature 0,1. Khoảng tin cậy 95% bằng bootstrap theo chương trình.
@@ -134,6 +158,18 @@ Mô phỏng (`simulate_api_condition.py`, **kết quả giả lập, không arm 
 | 54/60 | 0% | 0% | 0% | 0% |
 
 Nếu 1A trượt **chỉ vì** điều kiện này thì quyết định vẫn là FAIL. REPORT phải nói rõ điều đó, và báo riêng chênh lệch trên cả 120 hàm và trên 60 hàm không lộ qua API.
+
+### Phạm vi của capa
+Ở mức hàm, capa chỉ có 3 rule cho CONFIG_PARSE và 1 rule cho PATTERN_MATCH. Trên DEV, A1 chỉ đúng 1/10 hàm không lộ qua API. Hơn A1 ở nhóm này vì vậy chủ yếu phản ánh phạm vi của capa, không phải năng lực của SLM. **A0 là baseline có ý nghĩa quyết định.**
+
+### A0 và các ca giáo khoa
+A0 được tổng quát hóa bằng 56 ca pseudocode giáo khoa viết tay từ `LABELS.md`. Chủ đề của chúng trùng một phần với hàm TEST, ví dụ PackBits, COBS, Luhn, Fletcher, XTEA, Horspool, glob, netmask và tổng xoay. Review không thấy dấu hiệu sao chép. Sự trùng này có lợi cho A0, tức bất lợi cho A3.
+
+### Trích dẫn dòng
+Code tin cậy chỉ nhận số dòng có thật, nên tỷ lệ trích dẫn hợp lệ gần 100% do cách xây dựng. Nó không chứng minh rằng dòng được dẫn ủng hộ nhãn.
+
+### Lỗi phát hiện sau khi đã có trace
+Nếu tìm thấy lỗi trong driver, seal hoặc scorer sau khi đã có trace, chỉ được sửa qua một phụ lục protocol. Trace giữ nguyên, không arm nào chạy lại, và lỗi gốc phải được báo cáo cùng kết quả trước và sau khi sửa.
 
 ### Mức 5% và 10%
 Hai mức này đo nhãn thừa trên hàm vốn có ít nhất một nhãn. Chúng không đo việc bịa trên mã trung tính. Con số "hồ sơ 4 hàm" (19% và 34%) vì vậy có thể quá lạc quan.

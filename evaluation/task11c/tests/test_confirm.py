@@ -71,12 +71,12 @@ def test_dev_rehearsal_end_to_end(rehearsal):
     for step in (lambda: confirm.seal(s, '1a'), lambda: confirm.score(s, '1a'), lambda: confirm.run(s, '1b')):
         with pytest.raises(SystemExit):                                  # nothing works out of order
             step()
-    Mock.fail_next = 4                                                   # 3 starts allowed per run, so A2 must stop the batch
-    with pytest.raises(SystemExit, match='A2 stopped'):
-        confirm.run(s, '1a')
-    assert not (s.out / '1a/A3').exists()
-    with pytest.raises(SystemExit, match='A2 stopped'):                  # the limit is not reset by starting again
-        confirm.run(s, '1a')
+    Mock.fail_next = 3                                                   # healthy server, 3 counted starts: final
+    for _ in range(2):                                                   # starting again does not help and makes no call
+        calls = Mock.calls
+        with pytest.raises(SystemExit, match='A2 is BLOCKED'):
+            confirm.run(s, '1a')
+    assert Mock.calls == calls and not (s.out / '1a/A3').exists()
     with pytest.raises(SystemExit, match='no result file'):
         confirm.seal(s, '1a')
 
@@ -93,7 +93,7 @@ def test_dev_rehearsal_end_to_end(rehearsal):
     confirm.seal(s, '1a')
     sealed = confirm.read(s.out / '1a/SEAL.json')
     assert sealed['llm'] == 'MOCK_LLM' and {a: v['runs'] for a, v in sealed['arms'].items()} == {'A0': 20, 'A1': 24, 'A2': 40, 'A3': 40}   # A1: 4 capa runs + 20 items
-    assert sealed['arms']['A2']['infrastructure_aborts'] == 1 and sealed['arms']['A2']['starts'] == 41
+    assert sealed['arms']['A2']['aborts'] == {'SERVER_HEALTHY': 1} and sealed['arms']['A2']['starts'] == 41
     for step in (confirm.run, confirm.seal):
         with pytest.raises(SystemExit):
             step(s, '1a')
@@ -131,6 +131,37 @@ def test_dev_rehearsal_end_to_end(rehearsal):
     assert out['decision'] in ('SLM_KEEPS_STEP_CHOICE', 'INCONCLUSIVE', 'CODE_CHOOSES') and len(out['N2']['success']) == 8
 
 
+def test_only_counted_starts_block(tmp_path):
+    s, d = confirm.Setup(out=tmp_path), tmp_path / '1a/A2'
+    (d / 'runs').mkdir(parents=True)
+
+    def write(starts, causes):
+        (d / 'attempts.jsonl').write_text(''.join(json.dumps({'run': 'f1_42', 'start': i + 1}) + '\n' for i in range(starts)), encoding='utf-8')
+        (d / 'aborts.jsonl').write_text(''.join(json.dumps({'run': 'f1_42', 'cause': c, 'start': i + 1}) + '\n' for i, c in enumerate(causes)), encoding='utf-8')
+    write(7, ['OUTAGE'] * 4 + ['WRONG_SERVER'] + ['SERVER_HEALTHY'] * 2)
+    assert confirm.blocked_runs(s, '1a', 'A2') == []                     # 2 counted
+    write(5, ['OUTAGE'] * 2 + ['SERVER_HEALTHY'] * 2)                    # the fifth start was killed and counts
+    assert confirm.blocked_runs(s, '1a', 'A2') == ['f1_42']
+    with pytest.raises(SystemExit, match='BLOCKED'):
+        confirm.stop_if_blocked(s, '1a', 'A2')
+    assert confirm.read(tmp_path / 'driver.jsonl')['event'] == 'BLOCKED'
+    confirm.write_new(d / 'runs/f1_42.json', {'status': 'OK'})           # a result, so the starts do not matter any more
+    assert confirm.blocked_runs(s, '1a', 'A2') == []
+    write(6, ['OUTAGE'] * 2 + ['SERVER_HEALTHY'] * 2)
+    assert confirm.start_summary(d) == {'starts': 6, 'aborts': {'OUTAGE': 2, 'SERVER_HEALTHY': 2, 'KILLED': 1}, 'terminal_failures': 0}
+    text = (d / 'attempts.jsonl').read_text(encoding='utf-8').splitlines(True)
+    (d / 'attempts.jsonl').write_text(''.join(text[1:]), encoding='utf-8')
+    with pytest.raises(SystemExit, match='do not fit together'):
+        confirm.start_summary(d)
+
+
+def test_terminal_failure_of_deterministic_work_in_the_summary(tmp_path):
+    confirm.write_new(tmp_path / 'runs/capa_p1.json', {'status': 'FAILED', 'reason': 'CAPA_FAILED', 'starts': 3})
+    (tmp_path / 'attempts.jsonl').write_text(''.join(json.dumps({'run': 'capa_p1', 'start': i}) + '\n' for i in (1, 2, 3)), encoding='utf-8')
+    (tmp_path / 'aborts.jsonl').write_text(''.join(json.dumps({'run': 'capa_p1', 'cause': 'CAPA_FAILED', 'start': i}) + '\n' for i in (1, 2, 3)), encoding='utf-8')
+    assert confirm.start_summary(tmp_path) == {'starts': 3, 'aborts': {'CAPA_FAILED': 3}, 'terminal_failures': 1}
+
+
 def test_failed_units_are_expected_and_reported(tmp_path, monkeypatch):
     given = [{'id': 'a', 'program': 'p1'}, {'id': 'b', 'program': 'p2'}]
     monkeypatch.setattr(confirm, 'items', lambda s, stage: given)
@@ -155,10 +186,10 @@ def test_changed_input_stops_the_preflight(rehearsal):
     assert confirm.preflight_errors(s) == []
     frozen = confirm.read(s.freeze)
     frozen['repo']['arms/nav.py'] = frozen['data'][next(iter(frozen['data']))] = '0' * 64
-    frozen['status'] = 'DRAFT'
+    frozen['status'], frozen['numpy'] = 'DRAFT', '0'
     s.freeze.write_text(json.dumps(frozen), encoding='utf-8')
     errors = '\n'.join(confirm.preflight_errors(s))
-    assert 'repo differs: arms/nav.py' in errors and 'data differs: export/' in errors and 'DRAFT' in errors
+    assert 'repo differs: arms/nav.py' in errors and 'data differs: export/' in errors and 'DRAFT' in errors and 'numpy differs' in errors
     with pytest.raises(SystemExit):
         confirm.run(s, '1a')
 

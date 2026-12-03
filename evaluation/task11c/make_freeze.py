@@ -5,6 +5,7 @@
 """
 import argparse
 import hashlib
+import importlib.metadata
 import json
 import re
 import subprocess
@@ -49,7 +50,7 @@ def capa_environment(config):
 def build(data=DATA, status='DRAFT'):
     config = json.loads((HERE / 'arms' / 'config.json').read_text(encoding='utf-8'))
     return {'schema': 'task11c.freeze/1', 'status': status, 'repo': repo_files(), 'data': data_files(data),
-            'capa_environment': capa_environment(config), 'pins': config['pins'], 'slm': {k: config['slm'][k] for k in ('model', 'digest')}}
+            'numpy': importlib.metadata.version('numpy'), 'capa_environment': capa_environment(config), 'pins': config['pins'], 'slm': {k: config['slm'][k] for k in ('model', 'digest')}}
 
 
 if __name__ == '__main__':

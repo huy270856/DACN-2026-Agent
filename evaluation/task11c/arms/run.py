@@ -8,9 +8,16 @@ Rules
  - Only id/program/address (1a) or id/program/question (1b) are read from the items file; answer fields are dropped.
  - One result file per (item, seed), written atomically, never overwritten. Starting again continues with what is missing.
  - One attempt per run. A run that produced a result, good or FAILED, is final.
- - An infrastructure abort (connection error, HTTP 5xx, incomplete reply, wrong digest, killed process) leaves no result.
-   The same run is started again from its first call with the same inputs. Every start is logged in attempts.jsonl,
-   every error in aborts.jsonl. After `max_infrastructure_restarts` starts of one SLM run, or a failed server check, the batch stops.
+ - An infrastructure abort of an SLM run (connection error, HTTP 5xx, incomplete reply, killed process) leaves no result. The same
+   run is started again from its first call with the same inputs. Every start is logged in attempts.jsonl.
+ - The server (version and model digest) is checked before every start of an SLM run. Another version or digest stops the batch at once.
+   If the server does not answer, it is asked every 10 s for at most 10 minutes; then the batch stops WITHOUT using a start, and the
+   same command continues later.
+ - After an abort the server is checked at once, and aborts.jsonl gets the cause. SERVER_HEALTHY: the server answered this first check;
+   the start counts. OUTAGE (no answer) and WRONG_SERVER (other version or digest): the start does not count, however often it happens.
+   A start without result and without abort line (killed runner) counts.
+ - `max_infrastructure_restarts` counted starts of one SLM run without a result are final: the batch is BLOCKED and the same command
+   does not continue it.
  - Deterministic work (A0, A1, N0, N1, one capa run per program, the function map of N2) has the same number of starts; here any
    exception and any killed process is such an abort. After the last start the unit gets a terminal record: status FAILED, reason
    ARM_EXCEPTION, CAPA_FAILED or CAPA_TIMEOUT, and the error text. The batch then goes on.
@@ -35,6 +42,7 @@ import slm  # noqa: E402
 from common import Program, load_items, read_json, sha256, write_json  # noqa: E402
 
 HERE = Path(__file__).parent
+POLL_SECONDS, WAIT_SECONDS = 10, 600
 FROZEN = ('common.py', 'a0_rules.py', 'a1_capa.py', 'build_capa_mapping.py', 'capa_mapping.json', 'llm.py', 'slm.py', 'nav.py', 'run.py', 'config.json', 'capa_requirements.txt',
           'prompts/label_system.txt', 'prompts/label_task.txt', 'prompts/nav_system.txt')
 
@@ -43,11 +51,38 @@ def hashes():
     return {n: sha256((HERE / n).read_bytes()) for n in FROZEN}
 
 
-def server(out, config):
-    version = llm.server_identity(config['slm']['model'], config['slm']['digest'])
+class WrongServer(SystemExit):
+    """The server answers, but it is not the pinned version or model. Stops the batch at once."""
+
+
+def server_error(config):
+    """None if the pinned server answers, the error text if nothing usable answers; WrongServer for another version or digest."""
+    try:
+        version = llm.server_identity(config['slm']['model'], config['slm']['digest'])
+    except llm.InfrastructureError as e:
+        if e.__cause__ is None:             # the server did answer: the digest is not the pinned one
+            raise WrongServer(str(e)) from e
+        return str(e)
     if version != config['pins']['ollama_version']:
-        raise SystemExit('Ollama is %s, pinned %s' % (version, config['pins']['ollama_version']))
-    write_json(Path(out) / 'server.json', {'version': version, 'digest': config['slm']['digest']})
+        raise WrongServer('Ollama is %s, pinned %s' % (version, config['pins']['ollama_version']))
+    return None
+
+
+def wait_for_server(config):
+    """Returns when the pinned server answers; stops the batch after WAIT_SECONDS. Never uses a start."""
+    end = time.monotonic() + WAIT_SECONDS
+    while True:
+        error = server_error(config)
+        if error is None:
+            return
+        if time.monotonic() >= end:
+            raise SystemExit('the server did not answer for %d s (%s); no start was used, the same command continues later' % (WAIT_SECONDS, error))
+        time.sleep(POLL_SECONDS)
+
+
+def server(out, config):
+    wait_for_server(config)
+    write_json(Path(out) / 'server.json', {'version': config['pins']['ollama_version'], 'digest': config['slm']['digest']})
 
 
 def claim_folder(out, inputs):
@@ -66,10 +101,23 @@ def starts_of(out, name):
     return log.read_text(encoding='utf-8').count('{"run": %s,' % json.dumps(name)) if log.exists() else 0
 
 
-def one_run(out, name, limit, function, deterministic=False):
+def uncounted(out, name):
+    """Starts that ended because the pinned server was not there."""
+    log = Path(out) / 'aborts.jsonl'
+    text = log.read_text(encoding='utf-8') if log.exists() else ''
+    return sum(text.count('{"run": %s, "cause": "%s",' % (json.dumps(name), c)) for c in ('OUTAGE', 'WRONG_SERVER'))
+
+
+def log_abort(out, name, cause, start, error):
+    with open(Path(out) / 'aborts.jsonl', 'a', encoding='utf-8', newline='\n') as f:
+        f.write(json.dumps({'run': name, 'cause': cause, 'start': start, 'time': time.strftime('%Y-%m-%dT%H:%M:%S'), 'error': error[:2000]}) + '\n')
+
+
+def one_run(out, name, limit, function, deterministic=False, config=None):
     """Result of a finished run, or the result of running it now under the one-attempt rule.
 
     deterministic=True: any exception is an abort, and after the last start a terminal FAILED record is written.
+    Otherwise it is an SLM run: `config` holds the pins of the server, which is checked around every start.
     """
     path = Path(out) / 'runs' / (name + '.json')
     if path.exists():
@@ -81,8 +129,10 @@ def one_run(out, name, limit, function, deterministic=False):
             record = {'status': 'FAILED', 'reason': reason, 'error': error[:4000], 'starts': starts}
             write_json(path, record)
             return record
-        if starts >= limit:
-            raise SystemExit('%s: %d starts without a result, stopped' % (name, starts))
+        if not deterministic:
+            if starts - uncounted(out, name) >= limit:
+                raise SystemExit('BLOCKED: %s has %d counted starts without a result' % (name, starts - uncounted(out, name)))
+            wait_for_server(config)
         starts += 1
         with open(log, 'a', encoding='utf-8', newline='\n') as f:
             f.write(json.dumps({'run': name, 'start': starts, 'time': time.strftime('%Y-%m-%dT%H:%M:%S')}) + '\n')
@@ -92,8 +142,14 @@ def one_run(out, name, limit, function, deterministic=False):
             if not deterministic and not isinstance(e, llm.InfrastructureError):
                 raise
             reason, error = e.reason if isinstance(e, a1_capa.CapaFailure) else 'ARM_EXCEPTION', '%s: %s' % (type(e).__name__, e)
-            with open(Path(out) / 'aborts.jsonl', 'a', encoding='utf-8', newline='\n') as f:
-                f.write(json.dumps({'run': name, 'start': starts, 'error': error[:2000]}) + '\n')
+            cause = reason
+            if not deterministic:
+                try:
+                    cause = 'OUTAGE' if server_error(config) else 'SERVER_HEALTHY'
+                except WrongServer:
+                    log_abort(out, name, 'WRONG_SERVER', starts, error)
+                    raise
+            log_abort(out, name, cause, starts, error)
             continue
         write_json(path, record)
         return record
@@ -157,7 +213,8 @@ def run_1a(a, config):
         for seed in config['seeds']:
             for i in items:
                 view = programs[i['program']].view(i['address'])
-                r = one_run(a.out, '%s_%s' % (i['id'], seed), config['max_infrastructure_restarts'], lambda: slm.run(view, a.arm == 'A3', labels_md, c, seed))
+                r = one_run(a.out, '%s_%s' % (i['id'], seed), config['max_infrastructure_restarts'], lambda: slm.run(view, a.arm == 'A3', labels_md, c, seed),
+                            config=config)
                 results.setdefault(i['id'], {})[str(seed)] = slm.to_result(r, view['code'])
     write_json(Path(a.out) / ('results_%s.json' % a.arm), results)
 
@@ -185,7 +242,7 @@ def run_1b(a, config):
                 continue
             m = build()
             for seed in config['seeds']:
-                r = one_run(a.out, '%s_%s' % (i['id'], seed), config['max_infrastructure_restarts'], lambda: nav.run_n2(m, c, seed))
+                r = one_run(a.out, '%s_%s' % (i['id'], seed), config['max_infrastructure_restarts'], lambda: nav.run_n2(m, c, seed), config=config)
                 results.setdefault(i['id'], {})[str(seed)] = nav.to_result(r)
     write_json(Path(a.out) / ('results_%s.json' % a.arm), results)
 

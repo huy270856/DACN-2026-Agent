@@ -212,7 +212,137 @@ def test_mapping_covers_the_whole_rule_set_with_known_labels():
 
 # ---- runner ----
 
-def test_one_attempt_resume_and_infrastructure_restart(tmp_path):
+class Server:
+    """Fake clock, and a server that is down during the given periods of it."""
+
+    def __init__(self, monkeypatch, *down, digest_ok=True, version=CONFIG['pins']['ollama_version']):
+        self.now, self.down, self.digest_ok, self.version, self.checks = 0.0, list(down), digest_ok, version, 0
+        monkeypatch.setattr(run.llm, 'server_identity', self.identity)
+        monkeypatch.setattr(run.time, 'sleep', self.sleep)
+        monkeypatch.setattr(run.time, 'monotonic', lambda: self.now)
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+    def up(self):
+        return not any(a <= self.now < b for a, b in self.down)
+
+    def identity(self, model, digest):
+        self.checks += 1
+        if not self.up():
+            raise llm.InfrastructureError('server check: refused') from ConnectionRefusedError()
+        if not self.digest_ok:
+            raise llm.InfrastructureError('model digest is other')
+        return self.version
+
+
+def lines(path):
+    return [json.loads(l) for l in path.read_text(encoding='utf-8').splitlines()] if path.exists() else []
+
+
+def dying(server, seconds, after=None):
+    """An SLM run during which the server dies for `seconds`; later calls succeed unless `after` says otherwise."""
+    calls = []
+
+    def function():
+        calls.append(server.now)
+        if len(calls) <= (after or 1):
+            server.down.append((server.now, server.now + seconds))
+            raise llm.InfrastructureError('connection reset')
+        return {'status': 'OK', 'n': len(calls)}
+    function.calls = calls
+    return function
+
+
+def test_server_dies_and_returns_within_the_wait(tmp_path, monkeypatch):
+    s = Server(monkeypatch)
+    f = dying(s, 95)
+    assert run.one_run(tmp_path, 'f1_42', 3, f, config=CONFIG) == {'status': 'OK', 'n': 2} and f.calls == [0, 100]
+    assert [(a['cause'], a['start']) for a in lines(tmp_path / 'aborts.jsonl')] == [('OUTAGE', 1)]
+    assert len(lines(tmp_path / 'attempts.jsonl')) == 2                                  # waiting logged no start
+
+
+def test_server_stays_away_and_the_same_command_continues_later(tmp_path, monkeypatch):
+    s = Server(monkeypatch)
+    f = dying(s, 5000)
+    with pytest.raises(SystemExit, match='continues later'):
+        run.one_run(tmp_path, 'f1_42', 3, f, config=CONFIG)
+    assert s.now == 600 and len(f.calls) == 1
+    with pytest.raises(SystemExit, match='continues later'):                             # still down: no start is used
+        run.one_run(tmp_path, 'f1_42', 3, f, config=CONFIG)
+    assert len(lines(tmp_path / 'attempts.jsonl')) == 1
+    s.now = 6000
+    assert run.one_run(tmp_path, 'f1_42', 3, f, config=CONFIG)['status'] == 'OK'
+
+
+def test_many_outages_never_block(tmp_path, monkeypatch):
+    f = dying(Server(monkeypatch), 30, after=7)
+    assert run.one_run(tmp_path, 'f1_42', 3, f, config=CONFIG) == {'status': 'OK', 'n': 8} and run.uncounted(tmp_path, 'f1_42') == 7
+    assert run.uncounted(tmp_path, 'f1_4') == 0
+
+
+def test_three_failures_with_a_healthy_server_are_final(tmp_path, monkeypatch):
+    s, calls = Server(monkeypatch), []
+
+    def error_500():
+        calls.append(1)
+        raise llm.InfrastructureError('HTTP 500')
+    for _ in range(2):                                                                   # the second command does not continue
+        with pytest.raises(SystemExit, match='BLOCKED'):
+            run.one_run(tmp_path, 'f1_42', 3, error_500, config=CONFIG)
+        assert len(calls) == 3 and s.now == 0
+    assert [a['cause'] for a in lines(tmp_path / 'aborts.jsonl')] == ['SERVER_HEALTHY'] * 3 and not (tmp_path / 'runs/f1_42.json').exists()
+
+
+def test_outages_and_healthy_failures_are_counted_apart(tmp_path, monkeypatch):
+    s, calls = Server(monkeypatch), []
+
+    def mixed():
+        calls.append(1)
+        if len(calls) in (1, 3):
+            s.down.append((s.now, s.now + 20))
+        raise llm.InfrastructureError('x')
+    with pytest.raises(SystemExit, match='BLOCKED'):
+        run.one_run(tmp_path, 'f1_42', 3, mixed, config=CONFIG)
+    assert len(calls) == 5
+
+
+@pytest.mark.parametrize('wrong', [{'digest_ok': False}, {'version': '0.0.1'}])
+def test_wrong_server_stops_at_once(tmp_path, monkeypatch, wrong):
+    s = Server(monkeypatch, **wrong)
+    with pytest.raises(run.WrongServer):                                                 # before the first start
+        run.one_run(tmp_path, 'f1_42', 3, broken, config=CONFIG)
+    assert s.checks == 1 and s.now == 0 and not (tmp_path / 'attempts.jsonl').exists()
+    s = Server(monkeypatch)
+
+    def replaced():
+        s.digest_ok, s.version = wrong.get('digest_ok', True), wrong.get('version', s.version)
+        raise llm.InfrastructureError('reset')
+    with pytest.raises(run.WrongServer):                                                 # after an abort
+        run.one_run(tmp_path, 'f1_42', 3, replaced, config=CONFIG)
+    assert [a['cause'] for a in lines(tmp_path / 'aborts.jsonl')] == ['WRONG_SERVER'] and run.uncounted(tmp_path, 'f1_42') == 1
+
+
+def test_killed_slm_starts_count(tmp_path, monkeypatch):
+    Server(monkeypatch)
+    (tmp_path / 'attempts.jsonl').write_text(''.join(json.dumps({'run': 'f1_42', 'start': i}) + '\n' for i in (1, 2, 3)), encoding='utf-8')
+    with pytest.raises(SystemExit, match='BLOCKED'):
+        run.one_run(tmp_path, 'f1_42', 3, lambda: {'status': 'OK'}, config=CONFIG)
+
+
+def test_real_client_error_for_a_dead_server_is_an_outage(monkeypatch):
+    def refused(*a, **k):
+        raise urllib.error.URLError(ConnectionRefusedError())
+    monkeypatch.setattr(llm, '_open', refused)
+    assert 'server check' in run.server_error(CONFIG)
+    answers = {'/api/version': {'version': CONFIG['pins']['ollama_version']}, '/api/tags': {'models': [{'name': SLM['model'], 'digest': 'other'}]}}
+    monkeypatch.setattr(llm, '_open', lambda path, *a, **k: json.dumps(answers[path]).encode())
+    with pytest.raises(run.WrongServer):
+        run.server_error(CONFIG)
+
+
+def test_one_attempt_resume_and_infrastructure_restart(tmp_path, monkeypatch):
+    Server(monkeypatch)
     calls = []
 
     def flaky():
@@ -220,14 +350,14 @@ def test_one_attempt_resume_and_infrastructure_restart(tmp_path):
         if len(calls) == 1:
             raise llm.InfrastructureError('refused')
         return {'status': 'FAILED', 'reason': 'TIMEOUT'}
-    assert run.one_run(tmp_path, 'f1_42', 3, flaky)['reason'] == 'TIMEOUT'
-    assert run.one_run(tmp_path, 'f1_42', 3, flaky)['reason'] == 'TIMEOUT' and len(calls) == 2        # an SLM failure is final
+    assert run.one_run(tmp_path, 'f1_42', 3, flaky, config=CONFIG)['reason'] == 'TIMEOUT'
+    assert run.one_run(tmp_path, 'f1_42', 3, flaky, config=CONFIG)['reason'] == 'TIMEOUT' and len(calls) == 2        # an SLM failure is final
     assert len((tmp_path / 'attempts.jsonl').read_text().splitlines()) == 2 and (tmp_path / 'aborts.jsonl').exists()
 
     def down():
         raise llm.InfrastructureError('refused')
     with pytest.raises(SystemExit):
-        run.one_run(tmp_path, 'f2_42', 3, down)
+        run.one_run(tmp_path, 'f2_42', 3, down, config=CONFIG)
     assert not (tmp_path / 'runs/f2_42.json').exists()
 
 
@@ -235,7 +365,8 @@ def broken(*_a, **_k):
     raise RuntimeError('boom')
 
 
-def test_deterministic_unit_three_starts_then_terminal_failure(tmp_path):
+def test_deterministic_unit_three_starts_then_terminal_failure(tmp_path, monkeypatch):
+    Server(monkeypatch)
     calls = []
 
     def second_time():
@@ -249,7 +380,7 @@ def test_deterministic_unit_three_starts_then_terminal_failure(tmp_path):
     assert run.one_run(tmp_path, 'b', 3, second_time, True) == r                     # terminal, not started again
     assert len((tmp_path / 'aborts.jsonl').read_text().splitlines()) == 4            # every abort is logged
     with pytest.raises(RuntimeError):                                                # an SLM run still stops on a program error
-        run.one_run(tmp_path, 'c', 3, broken)
+        run.one_run(tmp_path, 'c', 3, broken, config=CONFIG)
 
 
 @pytest.mark.parametrize('killed, ends', [(1, 'OK'), (2, 'OK'), (3, 'FAILED')])
