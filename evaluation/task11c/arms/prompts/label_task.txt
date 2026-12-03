@@ -1,0 +1,18 @@
+Decide which labels apply to this one function. The answer has two places for labels, "imports" and "own_work". Fill in the JSON fields in this order:
+
+1. "body": in at most 100 words, what goes in and what the statements of this function compute. Functions named FUN_... are other functions of the program: their work does not count here, even when their result is used.
+2. "delivers": in at most 30 words, what the function returns and what it writes through pointers.
+3. "imports": one entry for each imported function listed above, with the label that this call by itself proves, or NONE. Reading from a file, a pipe or a file handle is FILE_READ, writing to one is FILE_WRITE. Sockets, host names and web requests, also reading a web reply, are NETWORK. Registry keys and values are REGISTRY. Starting a program is PROCESS_CREATE. Most other calls are NONE: opening, closing, seeking, memory, string formatting, error codes, and printing to the console (puts, printf).{import_line_rule}
+4. "own_work": what this function's own statements do with the data. The label is in brackets:
+   CONVERTED_DATA (DATA_DECODE) = encoded, compressed, escaped or scrambled data is turned back piece by piece into the data it stands for, which is written out or returned. A cipher or scrambling step applied to a buffer is of this kind.
+   FOLDED_VALUE (CHECKSUM) = all the data is folded, piece after piece, into one small running value. Only this value is returned, or it is compared with the value that came with the data and yes/no is returned.
+   PARSED_TEXT (CONFIG_PARSE) = the input is text with a syntax, such as separators, digits or key letters. The meaning of its parts (numbers, flags, names, values) is stored, returned or handed to a callback, often together with a valid/invalid result.
+   MATCH_OUTCOME (PATTERN_MATCH) = the input is tested against a needle, set, table or rules, and only the outcome is returned: yes/no, a position or the matching entry. Nothing else is taken out of the input.
+   NOTHING_OF_THIS (NONE) = anything else: the function moves data through imported calls, copies, counts, prints, or lets FUN_... functions do the work.
+5. "own_work_2": a second kind, when the result also contains separate work of another kind. Normally NOTHING_OF_THIS (NONE).{own_line_rule}
+
+NONE in every place is a correct answer for a function that no label fits. The Excluded column of the table decides in cases of doubt.
+
+Constants compared with characters are often shown as numbers: 0x30-0x39 are the digits, 0x41-0x5a and 0x61-0x7a the letters, 0x2c is a comma, 0x3d is an equals sign.
+
+Answer with one JSON object and nothing else.
