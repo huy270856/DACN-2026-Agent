@@ -1,0 +1,581 @@
+{
+ "oss": {
+  "lua": {
+   "commit": "1ab3208a1fceb12fca8f24ba57d6e13c5bff15e3",
+   "url": "https://github.com/lua/lua",
+   "ref": "v5.4.7",
+   "license": "MIT"
+  },
+  "civetweb": {
+   "commit": "d7ba35bbb649209c66e582d5a0244ba988a15159",
+   "url": "https://github.com/civetweb/civetweb",
+   "ref": "v1.16",
+   "license": "MIT"
+  },
+  "libuv": {
+   "commit": "e1095c7a4373ce00cd8874d8e820de5afb25776e",
+   "url": "https://github.com/libuv/libuv",
+   "ref": "v1.49.2",
+   "license": "MIT"
+  },
+  "mbedtls": {
+   "commit": "5e146adef63b326b04282252639bebc2730939c6",
+   "url": "https://github.com/Mbed-TLS/mbedtls",
+   "ref": "v2.28.9",
+   "license": "Apache-2.0 OR GPL-2.0-or-later (used under Apache-2.0)"
+  },
+  "miniz": {
+   "commit": "293d4db1b7d0ffee9756d035b9ac6f7431ef8492",
+   "url": "https://github.com/richgel999/miniz",
+   "ref": "3.0.2",
+   "license": "MIT"
+  },
+  "putty": {
+   "commit": "b26077b1aee0d0ee5d0f20750f86cff047287ac1",
+   "url": "https://git.tartarus.org/simon/putty.git",
+   "ref": "0.82",
+   "license": "MIT"
+  },
+  "dyad": {
+   "commit": "915ae4939529b9aaaf6ebfd2f65c6cff45fc0eac",
+   "url": "https://github.com/rxi/dyad",
+   "ref": "master",
+   "license": "MIT"
+  },
+  "inih": {
+   "commit": "5cc5e2c24642513aaa5b19126aad42d0e4e0923e",
+   "url": "https://github.com/benhoyt/inih",
+   "ref": "r58",
+   "license": "BSD-3-Clause"
+  },
+  "jsmn": {
+   "commit": "25647e692c7906b96ffd2b05ca54c097948e879c",
+   "url": "https://github.com/zserge/jsmn",
+   "ref": "master",
+   "license": "MIT"
+  },
+  "tinyregex": {
+   "commit": "f2632c6d9ed25272987471cdb8b70395c2460bdb",
+   "url": "https://github.com/kokke/tiny-regex-c",
+   "ref": "master",
+   "license": "Unlicense"
+  },
+  "subprocess": {
+   "commit": "dd21826d00b680e4ca0565f447ae4ef313fc4560",
+   "url": "https://github.com/sheredom/subprocess.h",
+   "ref": "main",
+   "license": "Unlicense"
+  }
+ },
+ "programs": [
+  {
+   "id": "logship",
+   "split": "TEST",
+   "origin": "self",
+   "sources": [
+    "logship.c"
+   ],
+   "libs": [
+    "ws2_32"
+   ]
+  },
+  {
+   "id": "backidx",
+   "split": "TEST",
+   "origin": "self",
+   "sources": [
+    "backidx.c"
+   ],
+   "libs": []
+  },
+  {
+   "id": "prefsync",
+   "split": "TEST",
+   "origin": "self",
+   "sources": [
+    "prefsync.c"
+   ],
+   "libs": []
+  },
+  {
+   "id": "taskrun",
+   "split": "TEST",
+   "origin": "self",
+   "sources": [
+    "taskrun.c"
+   ],
+   "libs": []
+  },
+  {
+   "id": "feedget",
+   "split": "TEST",
+   "origin": "self",
+   "sources": [
+    "feedget.c"
+   ],
+   "libs": [
+    "winhttp"
+   ]
+  },
+  {
+   "id": "telem",
+   "split": "TEST",
+   "origin": "self",
+   "sources": [
+    "telem.c"
+   ],
+   "libs": [
+    "ws2_32"
+   ]
+  },
+  {
+   "id": "archview",
+   "split": "TEST",
+   "origin": "self",
+   "sources": [
+    "archview.c"
+   ],
+   "libs": []
+  },
+  {
+   "id": "mailcat",
+   "split": "TEST",
+   "origin": "self",
+   "sources": [
+    "mailcat.c"
+   ],
+   "libs": [
+    "ws2_32"
+   ]
+  },
+  {
+   "id": "hostinv",
+   "split": "TEST",
+   "origin": "self",
+   "sources": [
+    "hostinv.c"
+   ],
+   "libs": [
+    "ws2_32",
+    "iphlpapi"
+   ]
+  },
+  {
+   "id": "nameq",
+   "split": "TEST",
+   "origin": "self",
+   "sources": [
+    "nameq.c"
+   ],
+   "libs": [
+    "ws2_32"
+   ]
+  },
+  {
+   "id": "lua",
+   "split": "TEST",
+   "origin": "oss",
+   "sources": [
+    "@lua/lapi.c",
+    "@lua/lauxlib.c",
+    "@lua/lbaselib.c",
+    "@lua/lcode.c",
+    "@lua/lcorolib.c",
+    "@lua/lctype.c",
+    "@lua/ldblib.c",
+    "@lua/ldebug.c",
+    "@lua/ldo.c",
+    "@lua/ldump.c",
+    "@lua/lfunc.c",
+    "@lua/lgc.c",
+    "@lua/linit.c",
+    "@lua/liolib.c",
+    "@lua/llex.c",
+    "@lua/lmathlib.c",
+    "@lua/lmem.c",
+    "@lua/loadlib.c",
+    "@lua/lobject.c",
+    "@lua/lopcodes.c",
+    "@lua/loslib.c",
+    "@lua/lparser.c",
+    "@lua/lstate.c",
+    "@lua/lstring.c",
+    "@lua/lstrlib.c",
+    "@lua/ltable.c",
+    "@lua/ltablib.c",
+    "@lua/ltm.c",
+    "@lua/lua.c",
+    "@lua/lundump.c",
+    "@lua/lutf8lib.c",
+    "@lua/lvm.c",
+    "@lua/lzio.c"
+   ],
+   "oss": [
+    "lua"
+   ]
+  },
+  {
+   "id": "webshare",
+   "split": "TEST",
+   "origin": "oss",
+   "sources": [
+    "drivers/webshare_main.c",
+    "@civetweb/src/civetweb.c"
+   ],
+   "includes": [
+    "@civetweb/include"
+   ],
+   "defines": [
+    "NO_SSL",
+    "NO_SSL_DL",
+    "__func__=\"\""
+   ],
+   "libs": [
+    "ws2_32"
+   ],
+   "oss": [
+    "civetweb"
+   ]
+  },
+  {
+   "id": "nodewatch",
+   "split": "TEST",
+   "origin": "oss",
+   "sources": [
+    "drivers/nodewatch_main.c",
+    "@libuv/src/fs-poll.c",
+    "@libuv/src/idna.c",
+    "@libuv/src/inet.c",
+    "@libuv/src/random.c",
+    "@libuv/src/strscpy.c",
+    "@libuv/src/strtok.c",
+    "@libuv/src/thread-common.c",
+    "@libuv/src/threadpool.c",
+    "@libuv/src/timer.c",
+    "@libuv/src/uv-common.c",
+    "@libuv/src/uv-data-getter-setters.c",
+    "@libuv/src/version.c",
+    "@libuv/src/win/async.c",
+    "@libuv/src/win/core.c",
+    "@libuv/src/win/detect-wakeup.c",
+    "@libuv/src/win/dl.c",
+    "@libuv/src/win/error.c",
+    "@libuv/src/win/fs-event.c",
+    "@libuv/src/win/fs.c",
+    "@libuv/src/win/getaddrinfo.c",
+    "@libuv/src/win/getnameinfo.c",
+    "@libuv/src/win/handle.c",
+    "@libuv/src/win/loop-watcher.c",
+    "@libuv/src/win/pipe.c",
+    "@libuv/src/win/poll.c",
+    "@libuv/src/win/process-stdio.c",
+    "@libuv/src/win/process.c",
+    "@libuv/src/win/signal.c",
+    "@libuv/src/win/snprintf.c",
+    "@libuv/src/win/stream.c",
+    "@libuv/src/win/tcp.c",
+    "@libuv/src/win/thread.c",
+    "@libuv/src/win/tty.c",
+    "@libuv/src/win/udp.c",
+    "@libuv/src/win/util.c",
+    "@libuv/src/win/winapi.c",
+    "@libuv/src/win/winsock.c"
+   ],
+   "includes": [
+    "@libuv/include",
+    "@libuv/src"
+   ],
+   "defines": [
+    "WIN32_LEAN_AND_MEAN",
+    "_WIN32_WINNT=0x0A00"
+   ],
+   "libs": [
+    "ws2_32",
+    "psapi",
+    "iphlpapi",
+    "userenv",
+    "dbghelp",
+    "ole32",
+    "shell32",
+    "advapi32",
+    "user32"
+   ],
+   "oss": [
+    "libuv"
+   ]
+  },
+  {
+   "id": "certpeek",
+   "split": "TEST",
+   "origin": "oss",
+   "sources": [
+    "drivers/certpeek_main.c",
+    "@mbedtls/library/aes.c",
+    "@mbedtls/library/aesni.c",
+    "@mbedtls/library/arc4.c",
+    "@mbedtls/library/aria.c",
+    "@mbedtls/library/asn1parse.c",
+    "@mbedtls/library/asn1write.c",
+    "@mbedtls/library/base64.c",
+    "@mbedtls/library/bignum.c",
+    "@mbedtls/library/blowfish.c",
+    "@mbedtls/library/camellia.c",
+    "@mbedtls/library/ccm.c",
+    "@mbedtls/library/certs.c",
+    "@mbedtls/library/chacha20.c",
+    "@mbedtls/library/chachapoly.c",
+    "@mbedtls/library/cipher.c",
+    "@mbedtls/library/cipher_wrap.c",
+    "@mbedtls/library/cmac.c",
+    "@mbedtls/library/constant_time.c",
+    "@mbedtls/library/ctr_drbg.c",
+    "@mbedtls/library/debug.c",
+    "@mbedtls/library/des.c",
+    "@mbedtls/library/dhm.c",
+    "@mbedtls/library/ecdh.c",
+    "@mbedtls/library/ecdsa.c",
+    "@mbedtls/library/ecjpake.c",
+    "@mbedtls/library/ecp.c",
+    "@mbedtls/library/ecp_curves.c",
+    "@mbedtls/library/entropy.c",
+    "@mbedtls/library/entropy_poll.c",
+    "@mbedtls/library/error.c",
+    "@mbedtls/library/gcm.c",
+    "@mbedtls/library/havege.c",
+    "@mbedtls/library/hkdf.c",
+    "@mbedtls/library/hmac_drbg.c",
+    "@mbedtls/library/md.c",
+    "@mbedtls/library/md2.c",
+    "@mbedtls/library/md4.c",
+    "@mbedtls/library/md5.c",
+    "@mbedtls/library/memory_buffer_alloc.c",
+    "@mbedtls/library/mps_reader.c",
+    "@mbedtls/library/mps_trace.c",
+    "@mbedtls/library/net_sockets.c",
+    "@mbedtls/library/nist_kw.c",
+    "@mbedtls/library/oid.c",
+    "@mbedtls/library/padlock.c",
+    "@mbedtls/library/pem.c",
+    "@mbedtls/library/pk.c",
+    "@mbedtls/library/pk_wrap.c",
+    "@mbedtls/library/pkcs11.c",
+    "@mbedtls/library/pkcs12.c",
+    "@mbedtls/library/pkcs5.c",
+    "@mbedtls/library/pkparse.c",
+    "@mbedtls/library/pkwrite.c",
+    "@mbedtls/library/platform.c",
+    "@mbedtls/library/platform_util.c",
+    "@mbedtls/library/poly1305.c",
+    "@mbedtls/library/psa_crypto.c",
+    "@mbedtls/library/psa_crypto_aead.c",
+    "@mbedtls/library/psa_crypto_cipher.c",
+    "@mbedtls/library/psa_crypto_client.c",
+    "@mbedtls/library/psa_crypto_driver_wrappers.c",
+    "@mbedtls/library/psa_crypto_ecp.c",
+    "@mbedtls/library/psa_crypto_hash.c",
+    "@mbedtls/library/psa_crypto_mac.c",
+    "@mbedtls/library/psa_crypto_rsa.c",
+    "@mbedtls/library/psa_crypto_se.c",
+    "@mbedtls/library/psa_crypto_slot_management.c",
+    "@mbedtls/library/psa_crypto_storage.c",
+    "@mbedtls/library/psa_its_file.c",
+    "@mbedtls/library/ripemd160.c",
+    "@mbedtls/library/rsa.c",
+    "@mbedtls/library/rsa_internal.c",
+    "@mbedtls/library/sha1.c",
+    "@mbedtls/library/sha256.c",
+    "@mbedtls/library/sha512.c",
+    "@mbedtls/library/ssl_cache.c",
+    "@mbedtls/library/ssl_ciphersuites.c",
+    "@mbedtls/library/ssl_cli.c",
+    "@mbedtls/library/ssl_cookie.c",
+    "@mbedtls/library/ssl_msg.c",
+    "@mbedtls/library/ssl_srv.c",
+    "@mbedtls/library/ssl_ticket.c",
+    "@mbedtls/library/ssl_tls.c",
+    "@mbedtls/library/ssl_tls13_keys.c",
+    "@mbedtls/library/threading.c",
+    "@mbedtls/library/timing.c",
+    "@mbedtls/library/version.c",
+    "@mbedtls/library/version_features.c",
+    "@mbedtls/library/x509.c",
+    "@mbedtls/library/x509_create.c",
+    "@mbedtls/library/x509_crl.c",
+    "@mbedtls/library/x509_crt.c",
+    "@mbedtls/library/x509_csr.c",
+    "@mbedtls/library/x509write_crt.c",
+    "@mbedtls/library/x509write_csr.c",
+    "@mbedtls/library/xtea.c"
+   ],
+   "includes": [
+    "@mbedtls/include",
+    "@mbedtls/library"
+   ],
+   "defines": [
+    "MBEDTLS_MD4_C"
+   ],
+   "libs": [
+    "ws2_32",
+    "bcrypt",
+    "advapi32"
+   ],
+   "oss": [
+    "mbedtls"
+   ]
+  },
+  {
+   "id": "zipkeep",
+   "split": "TEST",
+   "origin": "oss",
+   "sources": [
+    "drivers/zipkeep_main.c",
+    "@miniz/miniz.c",
+    "@miniz/miniz_tdef.c",
+    "@miniz/miniz_tinfl.c",
+    "@miniz/miniz_zip.c"
+   ],
+   "includes": [
+    "@miniz",
+    "drivers"
+   ],
+   "oss": [
+    "miniz"
+   ]
+  },
+  {
+   "id": "sesskeep",
+   "split": "TEST",
+   "origin": "oss",
+   "sources": [
+    "drivers/sesskeep_main.c",
+    "@putty/windows/storage.c",
+    "@putty/windows/utils/registry.c",
+    "@putty/windows/utils/escape_registry_key.c",
+    "@putty/windows/utils/filename.c",
+    "@putty/windows/utils/fontspec.c",
+    "@putty/windows/utils/load_system32_dll.c",
+    "@putty/windows/utils/get_system_dir.c",
+    "@putty/windows/utils/win_strerror.c",
+    "@putty/windows/unicode.c",
+    "@putty/utils/wildcard.c",
+    "@putty/utils/memory.c",
+    "@putty/utils/dupstr.c",
+    "@putty/utils/dupcat.c",
+    "@putty/utils/dupprintf.c",
+    "@putty/utils/strbuf.c",
+    "@putty/utils/smemclr.c",
+    "@putty/utils/ptrlen.c",
+    "@putty/utils/marshal.c",
+    "@putty/utils/host_ca_new_free.c",
+    "@putty/utils/base64_encode.c",
+    "@putty/utils/base64_encode_atom.c",
+    "@putty/utils/base64_decode.c",
+    "@putty/utils/base64_decode_atom.c",
+    "@putty/utils/chomp.c",
+    "@putty/utils/fgetline.c",
+    "@putty/utils/string_length_for_printf.c",
+    "@putty/utils/percent_decode.c",
+    "@putty/utils/percent_encode.c",
+    "@putty/utils/host_strduptrim.c",
+    "@putty/utils/host_strcspn.c",
+    "@putty/utils/host_strchr_internal.c",
+    "@putty/utils/tree234.c",
+    "@putty/utils/bufchain.c",
+    "@putty/utils/cert-expr.c",
+    "@putty/utils/dup_mb_to_wc.c",
+    "@putty/utils/dup_wc_to_mb.c",
+    "@putty/utils/encode_wide_string_as_utf8.c",
+    "@putty/utils/dupwcs.c",
+    "@putty/utils/decode_utf8_to_wide_string.c",
+    "@putty/utils/decode_utf8.c",
+    "@putty/utils/decode_utf8_to_wchar.c",
+    "@putty/utils/encode_utf8.c",
+    "@putty/utils/burnstr.c"
+   ],
+   "includes": [
+    "drivers/shim",
+    "@putty",
+    "@putty/windows",
+    "@putty/crypto",
+    "@putty/terminal"
+   ],
+   "defines": [
+    "HAVE_STRTOUMAX=1"
+   ],
+   "undefines": [
+    "NDEBUG"
+   ],
+   "libs": [
+    "advapi32",
+    "user32",
+    "gdi32",
+    "shell32"
+   ],
+   "oss": [
+    "putty"
+   ]
+  },
+  {
+   "id": "notekeep",
+   "split": "DEV",
+   "origin": "self",
+   "sources": [
+    "notekeep.c"
+   ],
+   "libs": [
+    "shell32"
+   ]
+  },
+  {
+   "id": "wxpoll",
+   "split": "DEV",
+   "origin": "self",
+   "sources": [
+    "wxpoll.c"
+   ],
+   "libs": [
+    "wininet"
+   ]
+  },
+  {
+   "id": "relay",
+   "split": "DEV",
+   "origin": "oss",
+   "sources": [
+    "drivers/relay_main.c",
+    "@dyad/src/dyad.c",
+    "@inih/ini.c"
+   ],
+   "includes": [
+    "@dyad/src",
+    "@inih"
+   ],
+   "libs": [
+    "ws2_32"
+   ],
+   "oss": [
+    "dyad",
+    "inih"
+   ]
+  },
+  {
+   "id": "jobpick",
+   "split": "DEV",
+   "origin": "oss",
+   "sources": [
+    "drivers/jobpick_main.c",
+    "@tinyregex/re.c"
+   ],
+   "includes": [
+    "@jsmn",
+    "@tinyregex",
+    "@subprocess"
+   ],
+   "oss": [
+    "jsmn",
+    "tinyregex",
+    "subprocess"
+   ]
+  }
+ ]
+}

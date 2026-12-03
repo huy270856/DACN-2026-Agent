@@ -1,0 +1,190 @@
+# use | program | source | function | labels | why (own body only)
+# use: CORE = in the frozen set, SPARE = labelled, built and checked, but held back as a replacement.
+#      DROPPED = excluded before freeze because an automated check failed; kept here so that the reason stays visible.
+# labels: FR FILE_READ, FW FILE_WRITE, RG REGISTRY, NW NETWORK, PC PROCESS_CREATE, DD DATA_DECODE, CS CHECKSUM, CP CONFIG_PARSE, PM PATTERN_MATCH
+
+# ---------------- TEST, self-written
+CORE | logship | logship.c | tail_new_bytes | FR | CreateFileA then a ReadFile loop from the remembered offset; the ring buffer copy is a callee
+CORE | logship | logship.c | save_cursor | FW | writes one fixed record with WriteFile
+SPARE | logship | logship.c | load_cursor | FR | fread of the same fixed record
+CORE | logship | logship.c | open_sink | NW | getaddrinfo, socket and connect over the address list
+CORE | logship | logship.c | ship_frame | NW | send loop until the whole frame is out
+CORE | logship | logship.c | line_guard | CS | two running sums modulo 255 over all bytes, returned as one 16-bit value (Fletcher-16)
+CORE | logship | logship.c | severity_of | CP | reads "<number>" at the line start and returns/stores its two sub-fields
+CORE | logship | logship.c | split_stamp | CP | walks a date-time text by a fixed shape and stores seven numeric fields
+CORE | logship | logship.c | keep_line | PM | returns whether the +/- words occur anywhere in the line, ignoring case
+CORE | backidx | backidx.c | catalog_load | FR | two fread calls; unpacking is done by callees, the loop only copies fixed-layout records
+CORE | backidx | backidx.c | catalog_store | FW | two fwrite calls to a temporary file; packing is done by callees
+CORE | backidx | backidx.c | copy_payload | FR FW CS | ReadFile/WriteFile copy loop with a 64-bit FNV-1a value updated over every byte in the same body
+CORE | backidx | backidx.c | path_key | CS | folds the whole string into one 32-bit value with multiply/rotate/xor rounds (MurmurHash3)
+CORE | backidx | backidx.c | unpack_runs | DD | expands literal and repeat runs into the original bytes (PackBits)
+CORE | backidx | backidx.c | read_deltas | DD | turns variable-length, zig-zag, delta-coded bytes back into 64-bit values
+CORE | backidx | backidx.c | read_keep | CP | reads "7d4w12m" into four counters
+SPARE | backidx | backidx.c | is_excluded | PM | returns whether the name ends with one of the listed endings, ignoring case
+CORE | prefsync | prefsync.c | pull_live | RG | RegOpenKeyExW and a RegEnumValueW loop
+CORE | prefsync | prefsync.c | push_one | RG | RegSetValueExW for one of three value types
+CORE | prefsync | prefsync.c | drop_stale | RG | RegDeleteValueW for values missing from the wanted list
+CORE | prefsync | prefsync.c | slurp_profile | FR | fgetws loop over the opened text file; line interpretation is a callee
+CORE | prefsync | prefsync.c | dump_profile | FW | formats each entry and writes it with WriteFile; the scope test is a callee
+CORE | prefsync | prefsync.c | pref_mark | CS | bitwise CRC-16 with polynomial 0x1021 over the buffer, returns the register
+CORE | prefsync | prefsync.c | blob_from_text | DD | converts a list of hexadecimal pairs of any length into bytes
+CORE | prefsync | prefsync.c | tint_value | CP | reads a colour setting (#rgb, #rrggbb or r,g,b) into one number
+CORE | prefsync | prefsync.c | in_scope | PM | returns whether a dotted name fits a scope with per-segment star and trailing wildcard
+CORE | taskrun | taskrun.c | launch_step | PC | CreateProcessA, waits and returns the exit code
+CORE | taskrun | taskrun.c | capture_step | PC FR | CreateProcessA with a pipe, then ReadFile on the pipe
+CORE | taskrun | taskrun.c | launch_argv | PC | _spawnvp
+SPARE | taskrun | taskrun.c | whole_text | FR | _open and an _read loop
+CORE | taskrun | taskrun.c | note_done | FW | _open for writing and two _write calls
+CORE | taskrun | taskrun.c | read_rule | CP | splits "name: dep dep" into a name field and a dependency array
+CORE | taskrun | taskrun.c | read_ranges | CP | reads "1-4,7,9-12" into a bit set
+CORE | taskrun | taskrun.c | step_print | CS | one-at-a-time hash over two strings, returns 32 bits
+CORE | taskrun | taskrun.c | path_fits | PM | glob match with ?, * and ** and backtracking
+CORE | feedget | feedget.c | ask | NW | WinHttpConnect, WinHttpOpenRequest, WinHttpSendRequest, WinHttpReceiveResponse
+CORE | feedget | feedget.c | body_to_copy | NW FW | WinHttpReadData loop with WriteFile of each block
+SPARE | feedget | feedget.c | body_to_memory | NW | WinHttpQueryDataAvailable/WinHttpReadData loop into a growing buffer
+CORE | feedget | feedget.c | view_copy | FR | maps the file for reading and copies the view
+SPARE | feedget | feedget.c | split_where | CP | splits an address into scheme flag, host, port and path
+CORE | feedget | feedget.c | read_fresh | CP | reads comma separated directives with optional "=number" into three fields
+SPARE | feedget | feedget.c | join_pieces | DD | removes the size-line framing of a chunked body and yields the original bytes
+CORE | feedget | feedget.c | plain_text | DD | replaces character entities (&lt; &#NN; &#xHH;) by the characters they stand for
+CORE | feedget | feedget.c | locate | PM | Knuth-Morris-Pratt search, returns the position of the needle
+CORE | feedget | feedget.c | body_tag | CS | nibble-table CRC-64 over the buffer
+CORE | telem | telem.c | open_port | NW | socket and bind of a datagram port
+CORE | telem | telem.c | next_datagram | NW | waits and then recvfrom
+SPARE | telem | telem.c | answer | NW | builds a seven byte reply and calls sendto; the guard byte comes from a callee
+CORE | telem | telem.c | load_rules | FR CP | fgets loop; the same body turns each row into five numeric fields of a rule
+CORE | telem | telem.c | add_row | FW | formats one row and appends it with fputs
+CORE | telem | telem.c | unstuff | DD | reverses consistent overhead byte stuffing
+CORE | telem | telem.c | frame_guard | CS | reflected CRC-8 (0x8C) over the frame
+CORE | telem | telem.c | block_sum | CS | ones-complement 16-bit sum with carry folding
+SPARE | telem | telem.c | spread_septets | DD | unpacks 7-bit characters packed into octets
+SPARE | telem | telem.c | clock_fields | DD | converts packed two-digits-per-byte numbers to binary values and range-checks them
+SPARE | telem | telem.c | tripped | PM | returns the first rule of a table whose masked id and kind fit the sample
+SPARE | archview | archview.c | take_all | FR | CreateFileA and one ReadFile of the whole file
+CORE | archview | archview.c | put_member | FW | builds a path and writes the member with fwrite
+CORE | archview | archview.c | kind_of | PM | compares bytes at table offsets and returns the id of the first entry that fits
+CORE | archview | archview.c | unfold | DD | LZSS expansion with a 4 KiB window
+CORE | archview | archview.c | ranks_to_symbols | DD | inverse move-to-front transform
+CORE | archview | archview.c | unsort | DD | inverse Burrows-Wheeler transform
+CORE | archview | archview.c | expand_codes | DD | builds canonical prefix-code tables and expands the bit stream; single bits come from a callee
+SPARE | archview | archview.c | read_block | CP | copies the fixed text fields of a 512-byte block into a struct; number conversion is a callee
+CORE | archview | archview.c | block_ok | CS | sums all header bytes with the stored field blanked and compares with the stored sum
+CORE | archview | archview.c | turning_sum | CS | 16-bit rotating sum over the buffer
+SPARE | mailcat | mailcat.c | read_message | FR | fread loop into a growing buffer
+CORE | mailcat | mailcat.c | remote_message | NW | send of a command, then a recv loop until the end marker
+SPARE | mailcat | mailcat.c | dial | NW | socket and connect to one address
+SPARE | mailcat | mailcat.c | save_part | FW | CreateFileA(CREATE_NEW) and one WriteFile
+CORE | mailcat | mailcat.c | show_in_editor | PC | CreateProcessA on a formatted command line
+SPARE | mailcat | mailcat.c | soft_text | DD | reverses quoted-printable text (=XX and soft line ends)
+CORE | mailcat | mailcat.c | uu_lines | DD | reverses uuencoded lines
+SPARE | mailcat | mailcat.c | five_bit | DD | reverses base-32 text
+CORE | mailcat | mailcat.c | next_field | CP | reads one "Name: value" header with folded lines into two buffers
+CORE | mailcat | mailcat.c | attribute | CP | walks ";key=value" attributes and copies out the value of the requested key
+CORE | mailcat | mailcat.c | read_addr | CP | splits a mail address into shown name, local part and domain
+CORE | mailcat | mailcat.c | find_edge | PM | Boyer-Moore-Horspool search, returns the position
+CORE | hostinv | hostinv.c | product_details | RG | RegOpenKeyExA and four RegQueryValueExA calls
+CORE | hostinv | hostinv.c | each_product | RG | RegOpenKeyExA and a RegEnumKeyExA loop
+CORE | hostinv | hostinv.c | first_line_of | PC FR | _popen, then fgets on its output
+CORE | hostinv | hostinv.c | deliver | NW | WSASocketA, WSAConnect, WSASend
+SPARE | hostinv | hostinv.c | keep_text | FW | fputs/fputc of the report
+SPARE | hostinv | hostinv.c | read_ver | CP | reads up to four dotted numbers and a tail into a struct
+SPARE | hostinv | hostinv.c | ver_within | PM | returns whether a version satisfies every condition of a list
+CORE | hostinv | hostinv.c | loose_fit | PM | case-blind subsequence match with a score, 0 when the query does not fit
+CORE | hostinv | hostinv.c | label_digit | CS | computes the Luhn check digit of a text
+SPARE | hostinv | hostinv.c | serial_remainder | CS | computes ISO 7064 MOD 97-10 check digits over letters and digits
+CORE | nameq | nameq.c | system_server | RG | RegOpenKeyExA and RegQueryValueExA; afterwards only cuts the text at the first delimiter
+CORE | nameq | nameq.c | ask_datagram | NW | sendto and recv with retries
+SPARE | nameq | nameq.c | ask_stream | NW | connect, send and a length-driven recv loop
+SPARE | nameq | nameq.c | list_text | FR | CreateFileA and one ReadFile
+DROPPED | nameq | nameq.c | remember | FW | appends one formatted row per answer with WriteFile
+CORE | nameq | nameq.c | wire_name | DD | expands a length-prefixed, pointer-compressed name into dotted text
+CORE | nameq | nameq.c | wide_label | DD | Punycode label to UTF-16 units
+CORE | nameq | nameq.c | in_nets | PM | returns which masked network of a table contains the address
+SPARE | nameq | nameq.c | covered_by | PM | returns the list entry that equals the name or is a parent domain of it
+SPARE | nameq | nameq.c | read_net | CP | reads "a.b.c.d/n" into base and prefix length
+
+# ---------------- TEST, open source
+CORE | lua | @lua/liolib.c | read_all | FR | fread loop until a short read
+SPARE | lua | @lua/liolib.c | read_line | FR | getc loop to the end of the line
+CORE | lua | @lua/lauxlib.c | getF | FR | fread of the next block of a script file
+CORE | lua | @lua/liolib.c | g_write | FW | fwrite/fprintf of each argument to the file
+CORE | lua | @lua/loslib.c | os_execute | PC | system() with the given command
+CORE | lua | @lua/liolib.c | io_popen | PC | _popen() with the given command and mode
+CORE | lua | @lua/lobject.c | l_str2int | CP | reads a decimal or hexadecimal integer literal with sign and blanks into a number
+CORE | lua | @lua/lstring.c | luaS_hash | CS | shift/xor hash over all bytes with a seed
+CORE | lua | @lua/lutf8lib.c | utf8_decode | DD | one UTF-8 sequence to its code point, with range checks
+CORE | lua | @lua/lstrlib.c | matchbracketclass | PM | returns whether a character belongs to a [set] with ranges, classes and negation
+CORE | webshare | @civetweb/src/civetweb.c | pull_inner | FR NW | _read from a file descriptor or recv from the socket, depending on the source
+CORE | webshare | @civetweb/src/civetweb.c | push_inner | FW NW | fwrite to a FILE or send to the socket, depending on the sink
+CORE | webshare | @civetweb/src/civetweb.c | spawn_process | PC | CreateProcessA with redirected handles
+CORE | webshare | @civetweb/src/civetweb.c | send_file_data | FR | fread loop; sending is a callee
+CORE | webshare | @civetweb/src/civetweb.c | mg_store_body | FW | fwrite loop; receiving is a callee
+CORE | webshare | @civetweb/src/civetweb.c | accept_new_connection | NW | accept() and socket set-up
+CORE | webshare | @civetweb/src/civetweb.c | mg_url_decode | DD | %XX and + back to characters
+CORE | webshare | @civetweb/src/civetweb.c | mg_strcasestr | PM | returns the position of a substring, ignoring case; single comparisons are a callee
+CORE | webshare | @civetweb/src/match.inl | mg_match_impl | PM | wildcard match with ?, *, ** and $, returns the matched length
+CORE | webshare | @civetweb/src/civetweb.c | next_option | CP | takes the next entry of a comma separated option list and splits it at "="
+SPARE | webshare | @civetweb/src/civetweb.c | parse_http_headers | CP | splits "Name: value" lines into an array of name/value fields
+DROPPED | webshare | @civetweb/src/sha1.inl | SHA1_Transform | CS | SHA-1 compression of one block into the state
+CORE | nodewatch | @libuv/src/win/util.c | uv_os_uname | RG | RegOpenKeyExW and RegGetValueW for the product name
+CORE | nodewatch | @libuv/src/win/util.c | uv_cpu_info | RG | RegOpenKeyExW and RegQueryValueExW per processor
+CORE | nodewatch | @libuv/src/win/process.c | uv_spawn | PC | CreateProcessW
+CORE | nodewatch | @libuv/src/win/fs.c | fs__read | FR | ReadFile per buffer
+SPARE | nodewatch | @libuv/src/win/fs.c | fs__write | FW | WriteFile per buffer
+CORE | nodewatch | @libuv/src/win/tcp.c | uv__tcp_try_write | NW | WSASend
+CORE | nodewatch | @libuv/src/win/udp.c | uv__udp_try_send | NW | WSASendTo
+SPARE | nodewatch | @libuv/src/win/getaddrinfo.c | uv__getaddrinfo_work | NW | GetAddrInfoW
+CORE | nodewatch | @libuv/src/win/process.c | find_path | PM | scans an environment block for the entry whose first letters fit, ignoring case, and returns it
+CORE | certpeek | @mbedtls/library/net_sockets.c | mbedtls_net_connect | NW | getaddrinfo, socket, connect
+SPARE | certpeek | @mbedtls/library/net_sockets.c | mbedtls_net_bind | NW | getaddrinfo, socket, bind, listen
+CORE | certpeek | @mbedtls/library/net_sockets.c | mbedtls_net_recv | NW | recv with error translation
+CORE | certpeek | @mbedtls/library/pkparse.c | mbedtls_pk_load_file | FR | fread of the whole file
+CORE | certpeek | @mbedtls/library/ctr_drbg.c | mbedtls_ctr_drbg_write_seed_file | FW | fwrite of freshly generated bytes
+CORE | certpeek | @mbedtls/library/ctr_drbg.c | mbedtls_ctr_drbg_update_seed_file | FR | fread of the old seed; the write is a callee
+CORE | certpeek | @mbedtls/library/x509_crt.c | x509_check_wildcard | PM | returns whether a host name fits a "*.domain" name
+CORE | certpeek | @mbedtls/library/xtea.c | mbedtls_xtea_crypt_ecb | DD | 32 XTEA rounds on one block; one of its two modes decrypts
+CORE | certpeek | @mbedtls/library/base64.c | mbedtls_base64_decode | DD | base-64 text to bytes
+CORE | certpeek | @mbedtls/library/md4.c | mbedtls_internal_md4_process | CS | MD4 compression of one block into the state
+CORE | certpeek | @mbedtls/library/x509.c | x509_parse_time | CP | reads a certificate time text into date and time fields
+SPARE | zipkeep | @miniz/miniz_zip.c | mz_zip_file_read_func | FR | fread at a requested offset
+CORE | zipkeep | @miniz/miniz_zip.c | mz_zip_file_write_func | FW | fwrite at a requested offset
+CORE | zipkeep | @miniz/miniz.c | mz_crc32#1 | CS | table-driven CRC-32
+CORE | zipkeep | @miniz/miniz.c | mz_adler32 | CS | Adler-32
+CORE | zipkeep | @miniz/miniz_zip.c | mz_zip_reader_locate_header_sig | PM | scans blocks backwards for a 32-bit signature and returns its offset; blocks come through a caller supplied reader
+CORE | zipkeep | @miniz/miniz_zip.c | mz_zip_locate_file_binary_search | PM | binary search of a name table, returns the index; the comparison is a callee
+CORE | sesskeep | @putty/windows/utils/registry.c | open_regkey_fn | RG | RegCreateKeyExA/RegOpenKeyExA along a path
+CORE | sesskeep | @putty/windows/utils/registry.c | enum_regkey | RG | RegEnumKeyA with a growing buffer
+CORE | sesskeep | @putty/windows/utils/registry.c | get_reg_sz | RG | RegQueryValueExA twice, size then data
+SPARE | sesskeep | @putty/windows/utils/registry.c | get_reg_dword | RG | RegQueryValueExA of a number
+CORE | sesskeep | @putty/windows/storage.c | read_random_seed | FR | ReadFile loop handing blocks to a callback
+CORE | sesskeep | @putty/windows/storage.c | write_random_seed | FW | WriteFile
+CORE | sesskeep | @putty/utils/wildcard.c | wc_match_fragment | PM | matches literals, ?, \x and [sets] up to the next star
+CORE | sesskeep | @putty/utils/wildcard.c | wc_unescape | DD | removes backslash escapes and yields the literal text, refusing real wildcards
+
+# ---------------- DEV
+CORE | notekeep | notekeep.c | take_note | FR | fread of header and body; unscrambling and the seal are callees
+SPARE | notekeep | notekeep.c | put_note | FW | one WriteFile of the prepared copy
+CORE | notekeep | notekeep.c | note_recent | RG | RegCreateKeyExA, RegQueryValueExA, RegSetValueExA
+CORE | notekeep | notekeep.c | show_recent | RG | RegGetValueA in a loop, prints to the console
+CORE | notekeep | notekeep.c | hand_over | PC | ShellExecuteExA
+CORE | notekeep | notekeep.c | seal_of | CS | nibble-table byte digest over the text
+CORE | notekeep | notekeep.c | unscramble | DD | xor with a generated keystream; the same operation removes the scrambling
+CORE | notekeep | notekeep.c | five_to_four | DD | base-85 text to bytes
+CORE | notekeep | notekeep.c | read_chord | CP | reads "c+s+F5" into modifier bits and a key code
+CORE | notekeep | notekeep.c | seek_word | PM | bit-parallel search, returns the position
+CORE | wxpoll | wxpoll.c | get_text | NW | InternetOpenUrlA and InternetReadFile loop
+CORE | wxpoll | wxpoll.c | add_history | FW | fwrite of a counter and the records
+SPARE | wxpoll | wxpoll.c | last_history | FR | ReadFile of the last record
+CORE | wxpoll | wxpoll.c | sentence_ok | CS | xor of the characters between $ and *, compared with the two digits behind it
+CORE | wxpoll | wxpoll.c | degrees_field | CP | takes the n-th comma field and converts degrees, minutes and hemisphere to a number
+SPARE | wxpoll | wxpoll.c | read_span | CP | reads "0830-1745" into two minute values
+CORE | wxpoll | wxpoll.c | region_of | PM | returns the region of the longest listed prefix of the number
+SPARE | wxpoll | wxpoll.c | widen | DD | adaptive differential 4-bit samples to 16-bit samples
+CORE | relay | @dyad/src/dyad.c | stream_handleReceivedData | NW | recv loop; splitting buffered text at line ends is not configuration parsing
+CORE | relay | @dyad/src/dyad.c | stream_flushWriteBuffer | NW | send of the pending buffer
+CORE | relay | @dyad/src/dyad.c | dyad_listenEx | NW | getaddrinfo, bind, listen
+CORE | relay | @inih/ini.c | ini_parse_stream | CP | reads sections and name/value lines and hands the fields to a callback; lines come through a caller supplied reader
+DROPPED | jobpick | @subprocess/subprocess.h | subprocess_create_ex | PC | CreateProcess with pipes
+CORE | jobpick | @subprocess/subprocess.h | subprocess_read_stdout | FR | ReadFile on the output pipe
+CORE | jobpick | @tinyregex/re.c | matchcharclass | PM | returns whether a character belongs to a class with ranges and meta characters
+SPARE | jobpick | @jsmn/jsmn.h | jsmn_parse_string | CP | finds the end of a JSON string, checks its escapes and stores it as a token

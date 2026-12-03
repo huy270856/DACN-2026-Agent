@@ -1,0 +1,1564 @@
+[
+ {
+  "id": "q001",
+  "split": "TEST",
+  "program": "p019",
+  "question": "How is a received packet restored to its original form and checked for damage?",
+  "program_name": "telem",
+  "origin": "self",
+  "targets": [
+   "0x401870",
+   "0x401ae0",
+   "0x401bf0"
+  ],
+  "target_names": [
+   "unstuff",
+   "frame_guard",
+   "block_sum"
+  ],
+  "call_edges": [
+   [
+    "open_frame",
+    "unstuff"
+   ],
+   [
+    "open_frame",
+    "frame_guard"
+   ],
+   [
+    "open_frame",
+    "block_sum"
+   ]
+  ],
+  "justification": "one restoring step and two independent checks"
+ },
+ {
+  "id": "q002",
+  "split": "DEV",
+  "program": "p003",
+  "question": "How is a single character tested against one element of an expression, including bracketed sets?",
+  "program_name": "jobpick",
+  "origin": "oss",
+  "targets": [
+   "0x403180",
+   "0x403220"
+  ],
+  "target_names": [
+   "matchone",
+   "matchcharclass"
+  ],
+  "call_edges": [
+   [
+    "matchone",
+    "matchcharclass"
+   ]
+  ],
+  "justification": "element types and sets"
+ },
+ {
+  "id": "q003",
+  "split": "TEST",
+  "program": "p002",
+  "question": "What happens when a new client arrives, and how is it decided whether that client is allowed at all?",
+  "program_name": "webshare",
+  "origin": "oss",
+  "targets": [
+   "0x412270",
+   "0x40d420"
+  ],
+  "target_names": [
+   "accept_new_connection",
+   "check_acl"
+  ],
+  "call_edges": [
+   [
+    "accept_new_connection",
+    "check_acl"
+   ]
+  ],
+  "justification": "arrival and permission test"
+ },
+ {
+  "id": "q004",
+  "split": "TEST",
+  "program": "p002",
+  "question": "How is an outside program started to answer a request, and how is what it needs to know put together?",
+  "program_name": "webshare",
+  "origin": "oss",
+  "targets": [
+   "0x408510",
+   "0x407e90"
+  ],
+  "target_names": [
+   "spawn_process",
+   "prepare_cgi_environment"
+  ],
+  "call_edges": [
+   [
+    "handle_cgi_request",
+    "spawn_process"
+   ],
+   [
+    "handle_cgi_request",
+    "prepare_cgi_environment"
+   ]
+  ],
+  "justification": "preparation and start"
+ },
+ {
+  "id": "q005",
+  "split": "TEST",
+  "program": "p007",
+  "question": "After a restart, how does the program know where to continue, and when and how is that position stored?",
+  "program_name": "logship",
+  "origin": "self",
+  "targets": [
+   "0x4011d0",
+   "0x4013f0"
+  ],
+  "target_names": [
+   "load_cursor",
+   "save_cursor"
+  ],
+  "call_edges": [
+   [
+    "main",
+    "load_cursor"
+   ],
+   [
+    "main",
+    "save_cursor"
+   ]
+  ],
+  "justification": "the position record is read in one function and written in the other; nothing else touches it"
+ },
+ {
+  "id": "q006",
+  "split": "DEV",
+  "program": "p009",
+  "question": "How is the setup text split into sections, names and values?",
+  "program_name": "relay",
+  "origin": "oss",
+  "targets": [
+   "0x402b30",
+   "0x402e30"
+  ],
+  "target_names": [
+   "ini_parse_stream",
+   "ini_find_chars_or_comment"
+  ],
+  "call_edges": [
+   [
+    "ini_parse_stream",
+    "ini_find_chars_or_comment"
+   ]
+  ],
+  "justification": "line logic and the delimiter scan"
+ },
+ {
+  "id": "q007",
+  "split": "TEST",
+  "program": "p006",
+  "question": "How is the list of installed products collected, including the details of each one?",
+  "program_name": "hostinv",
+  "origin": "self",
+  "targets": [
+   "0x401180",
+   "0x401950"
+  ],
+  "target_names": [
+   "each_product",
+   "product_details"
+  ],
+  "call_edges": [
+   [
+    "main",
+    "each_product"
+   ],
+   [
+    "each_product",
+    "product_details"
+   ]
+  ],
+  "justification": "enumeration and details"
+ },
+ {
+  "id": "q008",
+  "split": "TEST",
+  "program": "p018",
+  "question": "How is the directory of an archive located, starting from the end, and then taken in?",
+  "program_name": "zipkeep",
+  "origin": "oss",
+  "targets": [
+   "0x40b4f0",
+   "0x407490"
+  ],
+  "target_names": [
+   "mz_zip_reader_locate_header_sig",
+   "mz_zip_reader_read_central_dir"
+  ],
+  "call_edges": [
+   [
+    "mz_zip_reader_read_central_dir",
+    "mz_zip_reader_locate_header_sig"
+   ]
+  ],
+  "justification": "locating and taking in"
+ },
+ {
+  "id": "q009",
+  "split": "TEST",
+  "program": "p010",
+  "question": "How is content expanded whose symbols have codes of different lengths, down to the reading of single bits?",
+  "program_name": "archview",
+  "origin": "self",
+  "targets": [
+   "0x401920",
+   "0x402010"
+  ],
+  "target_names": [
+   "expand_codes",
+   "need"
+  ],
+  "call_edges": [
+   [
+    "single",
+    "expand_codes"
+   ],
+   [
+    "expand_codes",
+    "need"
+   ]
+  ],
+  "justification": "code tables and bit access"
+ },
+ {
+  "id": "q010",
+  "split": "TEST",
+  "program": "p011",
+  "question": "How is a host name compared with the names in a certificate, including names that cover a whole domain?",
+  "program_name": "certpeek",
+  "origin": "oss",
+  "targets": [
+   "0x4207f0",
+   "0x420880",
+   "0x420830"
+  ],
+  "target_names": [
+   "x509_crt_check_cn",
+   "x509_check_wildcard",
+   "x509_memcasecmp"
+  ],
+  "call_edges": [
+   [
+    "x509_crt_check_cn",
+    "x509_check_wildcard"
+   ],
+   [
+    "x509_crt_check_cn",
+    "x509_memcasecmp"
+   ]
+  ],
+  "justification": "the decision and its two comparisons"
+ },
+ {
+  "id": "q011",
+  "split": "TEST",
+  "program": "p014",
+  "question": "How does the program find out whether an item is already known?",
+  "program_name": "backidx",
+  "origin": "self",
+  "targets": [
+   "0x401d50",
+   "0x401b80"
+  ],
+  "target_names": [
+   "lookup",
+   "path_key"
+  ],
+  "call_edges": [
+   [
+    "visit",
+    "lookup"
+   ],
+   [
+    "lookup",
+    "path_key"
+   ]
+  ],
+  "justification": "table probing and the key it uses"
+ },
+ {
+  "id": "q012",
+  "split": "DEV",
+  "program": "p016",
+  "question": "When a stored note is opened, how is it made readable and how is it checked?",
+  "program_name": "notekeep",
+  "origin": "self",
+  "targets": [
+   "0x401190",
+   "0x401720",
+   "0x401830"
+  ],
+  "target_names": [
+   "take_note",
+   "unscramble",
+   "seal_of"
+  ],
+  "call_edges": [
+   [
+    "take_note",
+    "unscramble"
+   ],
+   [
+    "take_note",
+    "seal_of"
+   ]
+  ],
+  "justification": "access, scrambling, check value"
+ },
+ {
+  "id": "q013",
+  "split": "TEST",
+  "program": "p005",
+  "question": "How is the machine brought into agreement with the text file: what is changed and what is removed?",
+  "program_name": "prefsync",
+  "origin": "self",
+  "targets": [
+   "0x401d50",
+   "0x401df0"
+  ],
+  "target_names": [
+   "push_one",
+   "drop_stale"
+  ],
+  "call_edges": [
+   [
+    "reconcile",
+    "push_one"
+   ],
+   [
+    "reconcile",
+    "drop_stale"
+   ]
+  ],
+  "justification": "one function changes values, the other removes them"
+ },
+ {
+  "id": "q014",
+  "split": "TEST",
+  "program": "p001",
+  "question": "How is a script file handed over piece by piece, and what is skipped at its beginning?",
+  "program_name": "lua",
+  "origin": "oss",
+  "targets": [
+   "0x403e20",
+   "0x404090",
+   "0x4040e0"
+  ],
+  "target_names": [
+   "luaL_loadfilex",
+   "skipcomment",
+   "getF"
+  ],
+  "call_edges": [
+   [
+    "luaL_loadfilex",
+    "skipcomment"
+   ],
+   [
+    "luaL_loadfilex",
+    "getF"
+   ]
+  ],
+  "justification": "opening, start of file, block supply (passed as a callback)"
+ },
+ {
+  "id": "q015",
+  "split": "TEST",
+  "program": "p008",
+  "question": "How are the names inside a reply expanded, and how are names with foreign characters made presentable?",
+  "program_name": "nameq",
+  "origin": "self",
+  "targets": [
+   "0x401fa0",
+   "0x402240"
+  ],
+  "target_names": [
+   "wire_name",
+   "wide_label"
+  ],
+  "call_edges": [
+   [
+    "take_answers",
+    "wire_name"
+   ],
+   [
+    "show",
+    "wide_label"
+   ]
+  ],
+  "justification": "one function per step"
+ },
+ {
+  "id": "q016",
+  "split": "TEST",
+  "program": "p018",
+  "question": "While a member is unpacked to disk, how is the destination prepared, how is the content expanded and how is its integrity verified?",
+  "program_name": "zipkeep",
+  "origin": "oss",
+  "targets": [
+   "0x408870",
+   "0x4082b0",
+   "0x4015c0"
+  ],
+  "target_names": [
+   "mz_zip_reader_extract_to_file",
+   "mz_zip_reader_extract_to_callback",
+   "mz_crc32"
+  ],
+  "call_edges": [
+   [
+    "mz_zip_reader_extract_to_file",
+    "mz_zip_reader_extract_to_callback"
+   ],
+   [
+    "mz_zip_reader_extract_to_callback",
+    "mz_crc32"
+   ]
+  ],
+  "justification": "destination, unpack loop, integrity value; the raw inflate routine below the loop is a generic helper and not required"
+ },
+ {
+  "id": "q017",
+  "split": "TEST",
+  "program": "p004",
+  "question": "Where does the program look for its file of random data, and how is that file used and renewed?",
+  "program_name": "sesskeep",
+  "origin": "oss",
+  "targets": [
+   "0x401ea0",
+   "0x401de0",
+   "0x4020e0"
+  ],
+  "target_names": [
+   "access_random_seed",
+   "read_random_seed",
+   "write_random_seed"
+  ],
+  "call_edges": [
+   [
+    "read_random_seed",
+    "access_random_seed"
+   ],
+   [
+    "write_random_seed",
+    "access_random_seed"
+   ]
+  ],
+  "justification": "location, use, renewal"
+ },
+ {
+  "id": "q018",
+  "split": "TEST",
+  "program": "p018",
+  "question": "How is a member found by its name when the archive has a sorted name list?",
+  "program_name": "zipkeep",
+  "origin": "oss",
+  "targets": [
+   "0x4080f0",
+   "0x407d90"
+  ],
+  "target_names": [
+   "mz_zip_locate_file_binary_search",
+   "mz_zip_reader_locate_file_v2"
+  ],
+  "call_edges": [
+   [
+    "mz_zip_reader_locate_file_v2",
+    "mz_zip_locate_file_binary_search"
+   ]
+  ],
+  "justification": "the choice of method and the halving itself"
+ },
+ {
+  "id": "q019",
+  "split": "TEST",
+  "program": "p008",
+  "question": "In which two ways can another machine be asked, and how do they differ?",
+  "program_name": "nameq",
+  "origin": "self",
+  "targets": [
+   "0x4019a0",
+   "0x401b00"
+  ],
+  "target_names": [
+   "ask_datagram",
+   "ask_stream"
+  ],
+  "call_edges": [
+   [
+    "main",
+    "ask_datagram"
+   ],
+   [
+    "main",
+    "ask_stream"
+   ]
+  ],
+  "justification": "the two transports"
+ },
+ {
+  "id": "q020",
+  "split": "DEV",
+  "program": "p009",
+  "question": "How are arriving bytes taken over from a client, and how are waiting bytes handed out?",
+  "program_name": "relay",
+  "origin": "oss",
+  "targets": [
+   "0x401970",
+   "0x401ba0"
+  ],
+  "target_names": [
+   "stream_handleReceivedData",
+   "stream_flushWriteBuffer"
+  ],
+  "call_edges": [
+   [
+    "dyad_update",
+    "stream_handleReceivedData"
+   ],
+   [
+    "dyad_update",
+    "stream_flushWriteBuffer"
+   ]
+  ],
+  "justification": "one function per direction"
+ },
+ {
+  "id": "q021",
+  "split": "DEV",
+  "program": "p016",
+  "question": "How is the list of recently used notes kept and shown?",
+  "program_name": "notekeep",
+  "origin": "self",
+  "targets": [
+   "0x401550",
+   "0x4010e0"
+  ],
+  "target_names": [
+   "note_recent",
+   "show_recent"
+  ],
+  "call_edges": [
+   [
+    "main",
+    "note_recent"
+   ],
+   [
+    "main",
+    "show_recent"
+   ]
+  ],
+  "justification": "keeping and showing"
+ },
+ {
+  "id": "q022",
+  "split": "TEST",
+  "program": "p005",
+  "question": "How does the program notice that a stored value is different from the wanted one?",
+  "program_name": "prefsync",
+  "origin": "self",
+  "targets": [
+   "0x401d10",
+   "0x401e60",
+   "0x401ef0"
+  ],
+  "target_names": [
+   "same",
+   "seal",
+   "pref_mark"
+  ],
+  "call_edges": [
+   [
+    "reconcile",
+    "same"
+   ],
+   [
+    "same",
+    "seal"
+   ],
+   [
+    "seal",
+    "pref_mark"
+   ]
+  ],
+  "justification": "comparison of two marks, computing a mark per value type, the mark itself"
+ },
+ {
+  "id": "q023",
+  "split": "TEST",
+  "program": "p004",
+  "question": "How is a name tested against an expression with placeholders, from the whole expression down to one piece of it?",
+  "program_name": "sesskeep",
+  "origin": "oss",
+  "targets": [
+   "0x402c90",
+   "0x402e60"
+  ],
+  "target_names": [
+   "wc_match_inner",
+   "wc_match_fragment"
+  ],
+  "call_edges": [
+   [
+    "wc_match_inner",
+    "wc_match_fragment"
+   ]
+  ],
+  "justification": "whole and piece"
+ },
+ {
+  "id": "q024",
+  "split": "TEST",
+  "program": "p002",
+  "question": "How do bytes actually travel between the program and the other side, once in each direction, when the peer may be a client or an outside program?",
+  "program_name": "webshare",
+  "origin": "oss",
+  "targets": [
+   "0x409d60",
+   "0x4090e0"
+  ],
+  "target_names": [
+   "push_inner",
+   "pull_inner"
+  ],
+  "call_edges": [
+   [
+    "push_all",
+    "push_inner"
+   ],
+   [
+    "pull_all",
+    "pull_inner"
+   ]
+  ],
+  "justification": "one function per direction"
+ },
+ {
+  "id": "q025",
+  "split": "TEST",
+  "program": "p006",
+  "question": "How is it decided whether a product fulfils a condition on its version?",
+  "program_name": "hostinv",
+  "origin": "self",
+  "targets": [
+   "0x401d20",
+   "0x401b60",
+   "0x401e30"
+  ],
+  "target_names": [
+   "ver_within",
+   "read_ver",
+   "ver_cmp"
+  ],
+  "call_edges": [
+   [
+    "render",
+    "ver_within"
+   ],
+   [
+    "ver_within",
+    "read_ver"
+   ],
+   [
+    "ver_within",
+    "ver_cmp"
+   ]
+  ],
+  "justification": "condition list, version text, comparison"
+ },
+ {
+  "id": "q026",
+  "split": "TEST",
+  "program": "p010",
+  "question": "How does the program make sure that a header block is intact, and how does it take the information out of it?",
+  "program_name": "archview",
+  "origin": "self",
+  "targets": [
+   "0x4014c0",
+   "0x401540"
+  ],
+  "target_names": [
+   "block_ok",
+   "read_block"
+  ],
+  "call_edges": [
+   [
+    "many",
+    "block_ok"
+   ],
+   [
+    "many",
+    "read_block"
+   ]
+  ],
+  "justification": "check and extraction"
+ },
+ {
+  "id": "q027",
+  "split": "TEST",
+  "program": "p013",
+  "question": "How is a message obtained when it is not a local one?",
+  "program_name": "mailcat",
+  "origin": "self",
+  "targets": [
+   "0x401130",
+   "0x4011b0"
+  ],
+  "target_names": [
+   "dial",
+   "remote_message"
+  ],
+  "call_edges": [
+   [
+    "main",
+    "dial"
+   ],
+   [
+    "main",
+    "remote_message"
+   ]
+  ],
+  "justification": "contact and transfer"
+ },
+ {
+  "id": "q028",
+  "split": "DEV",
+  "program": "p015",
+  "question": "How is the record of past positions extended, and how is the newest one recovered?",
+  "program_name": "wxpoll",
+  "origin": "self",
+  "targets": [
+   "0x401690",
+   "0x4015c0"
+  ],
+  "target_names": [
+   "add_history",
+   "last_history"
+  ],
+  "call_edges": [
+   [
+    "main",
+    "add_history"
+   ],
+   [
+    "main",
+    "last_history"
+   ]
+  ],
+  "justification": "extension and recovery"
+ },
+ {
+  "id": "q029",
+  "split": "TEST",
+  "program": "p012",
+  "question": "How are the single entries cut out of the downloaded text and made readable for a person?",
+  "program_name": "feedget",
+  "origin": "self",
+  "targets": [
+   "0x401f70",
+   "0x401e80",
+   "0x402030"
+  ],
+  "target_names": [
+   "between",
+   "locate",
+   "plain_text"
+  ],
+  "call_edges": [
+   [
+    "list_entries",
+    "between"
+   ],
+   [
+    "between",
+    "locate"
+   ],
+   [
+    "between",
+    "plain_text"
+   ]
+  ],
+  "justification": "cutting, finding and making readable"
+ },
+ {
+  "id": "q030",
+  "split": "DEV",
+  "program": "p015",
+  "question": "How is one received line verified, and how is a position taken out of it?",
+  "program_name": "wxpoll",
+  "origin": "self",
+  "targets": [
+   "0x4018f0",
+   "0x401960"
+  ],
+  "target_names": [
+   "sentence_ok",
+   "degrees_field"
+  ],
+  "call_edges": [
+   [
+    "each_sentence",
+    "sentence_ok"
+   ],
+   [
+    "each_sentence",
+    "degrees_field"
+   ]
+  ],
+  "justification": "verification and extraction"
+ },
+ {
+  "id": "q031",
+  "split": "TEST",
+  "program": "p006",
+  "question": "Which control digits does the program work out, and how?",
+  "program_name": "hostinv",
+  "origin": "self",
+  "targets": [
+   "0x401ea0",
+   "0x4013e0"
+  ],
+  "target_names": [
+   "label_digit",
+   "serial_remainder"
+  ],
+  "call_edges": [
+   [
+    "keep_text",
+    "label_digit"
+   ],
+   [
+    "main",
+    "serial_remainder"
+   ]
+  ],
+  "justification": "the two digit schemes"
+ },
+ {
+  "id": "q032",
+  "split": "TEST",
+  "program": "p017",
+  "question": "How does the program describe the machine it runs on?",
+  "program_name": "nodewatch",
+  "origin": "oss",
+  "targets": [
+   "0x4166f0",
+   "0x4163b0"
+  ],
+  "target_names": [
+   "uv_os_uname",
+   "uv_cpu_info"
+  ],
+  "call_edges": [
+   [
+    "describe",
+    "uv_os_uname"
+   ],
+   [
+    "describe",
+    "uv_cpu_info"
+   ]
+  ],
+  "justification": "system name and processors"
+ },
+ {
+  "id": "q033",
+  "split": "TEST",
+  "program": "p014",
+  "question": "How is the stored index brought back into memory, including how its compact form is expanded?",
+  "program_name": "backidx",
+  "origin": "self",
+  "targets": [
+   "0x401290",
+   "0x401930",
+   "0x401b00"
+  ],
+  "target_names": [
+   "catalog_load",
+   "unpack_runs",
+   "read_deltas"
+  ],
+  "call_edges": [
+   [
+    "catalog_load",
+    "unpack_runs"
+   ],
+   [
+    "catalog_load",
+    "read_deltas"
+   ]
+  ],
+  "justification": "the file access and both expansion stages"
+ },
+ {
+  "id": "q034",
+  "split": "TEST",
+  "program": "p012",
+  "question": "How is it decided whether the local copy may still be used, and how are the remote side's wishes about that understood?",
+  "program_name": "feedget",
+  "origin": "self",
+  "targets": [
+   "0x4013c0",
+   "0x4015e0"
+  ],
+  "target_names": [
+   "copy_is_fresh",
+   "read_fresh"
+  ],
+  "call_edges": [
+   [
+    "main",
+    "copy_is_fresh"
+   ],
+   [
+    "main",
+    "read_fresh"
+   ]
+  ],
+  "justification": "age test and interpretation of the remote wishes"
+ },
+ {
+  "id": "q035",
+  "split": "TEST",
+  "program": "p004",
+  "question": "How is the list of recently used sessions fetched, changed and put back?",
+  "program_name": "sesskeep",
+  "origin": "oss",
+  "targets": [
+   "0x402140",
+   "0x4027e0",
+   "0x4028b0"
+  ],
+  "target_names": [
+   "transform_jumplist_registry",
+   "get_reg_multi_sz",
+   "put_reg_multi_sz"
+  ],
+  "call_edges": [
+   [
+    "transform_jumplist_registry",
+    "get_reg_multi_sz"
+   ],
+   [
+    "transform_jumplist_registry",
+    "put_reg_multi_sz"
+   ]
+  ],
+  "justification": "change, fetch, put back"
+ },
+ {
+  "id": "q036",
+  "split": "TEST",
+  "program": "p001",
+  "question": "How is text turned into a number, and how is it decided whether the result is whole or floating?",
+  "program_name": "lua",
+  "origin": "oss",
+  "targets": [
+   "0x415080",
+   "0x4150e0",
+   "0x415240"
+  ],
+  "target_names": [
+   "luaO_str2num",
+   "l_str2int",
+   "l_str2d"
+  ],
+  "call_edges": [
+   [
+    "luaO_str2num",
+    "l_str2int"
+   ],
+   [
+    "luaO_str2num",
+    "l_str2d"
+   ]
+  ],
+  "justification": "the decision and both conversions"
+ },
+ {
+  "id": "q037",
+  "split": "TEST",
+  "program": "p005",
+  "question": "How does one line of the text file become a value of the right type?",
+  "program_name": "prefsync",
+  "origin": "self",
+  "targets": [
+   "0x401820",
+   "0x401a00",
+   "0x401c00"
+  ],
+  "target_names": [
+   "take_line",
+   "tint_value",
+   "blob_from_text"
+  ],
+  "call_edges": [
+   [
+    "slurp_profile",
+    "take_line"
+   ],
+   [
+    "take_line",
+    "tint_value"
+   ],
+   [
+    "take_line",
+    "blob_from_text"
+   ]
+  ],
+  "justification": "type selection and the two non-trivial conversions"
+ },
+ {
+  "id": "q038",
+  "split": "TEST",
+  "program": "p017",
+  "question": "By which functions does the status text leave the machine directly, without being queued first?",
+  "program_name": "nodewatch",
+  "origin": "oss",
+  "targets": [
+   "0x411400",
+   "0x4160e0"
+  ],
+  "target_names": [
+   "uv__tcp_try_write",
+   "uv__udp_try_send"
+  ],
+  "call_edges": [
+   [
+    "uv_try_write",
+    "uv__tcp_try_write"
+   ],
+   [
+    "uv_udp_try_send",
+    "uv__udp_try_send"
+   ]
+  ],
+  "justification": "the two immediate transmissions"
+ },
+ {
+  "id": "q039",
+  "split": "TEST",
+  "program": "p019",
+  "question": "How are the time and the name of a station recovered from their packed form?",
+  "program_name": "telem",
+  "origin": "self",
+  "targets": [
+   "0x401ce0",
+   "0x401e30"
+  ],
+  "target_names": [
+   "clock_fields",
+   "spread_septets"
+  ],
+  "call_edges": [
+   [
+    "open_frame",
+    "clock_fields"
+   ],
+   [
+    "open_frame",
+    "spread_septets"
+   ]
+  ],
+  "justification": "one function each"
+ },
+ {
+  "id": "q040",
+  "split": "DEV",
+  "program": "p003",
+  "question": "How is the list text broken into tokens?",
+  "program_name": "jobpick",
+  "origin": "oss",
+  "targets": [
+   "0x401000",
+   "0x401320",
+   "0x401530"
+  ],
+  "target_names": [
+   "jsmn_parse",
+   "jsmn_parse_string",
+   "jsmn_parse_primitive"
+  ],
+  "call_edges": [
+   [
+    "jsmn_parse",
+    "jsmn_parse_string"
+   ],
+   [
+    "jsmn_parse",
+    "jsmn_parse_primitive"
+   ]
+  ],
+  "justification": "main loop and the two token kinds"
+ },
+ {
+  "id": "q041",
+  "split": "TEST",
+  "program": "p012",
+  "question": "How is remote content requested, and how does it end up in a local copy?",
+  "program_name": "feedget",
+  "origin": "self",
+  "targets": [
+   "0x401410",
+   "0x401840"
+  ],
+  "target_names": [
+   "ask",
+   "body_to_copy"
+  ],
+  "call_edges": [
+   [
+    "main",
+    "ask"
+   ],
+   [
+    "main",
+    "body_to_copy"
+   ]
+  ],
+  "justification": "request and transfer"
+ },
+ {
+  "id": "q042",
+  "split": "TEST",
+  "program": "p010",
+  "question": "One of the formats stores its data in a rearranged order. How is the original order restored?",
+  "program_name": "archview",
+  "origin": "self",
+  "targets": [
+   "0x401b60",
+   "0x401d40"
+  ],
+  "target_names": [
+   "ranks_to_symbols",
+   "unsort"
+  ],
+  "call_edges": [
+   [
+    "single",
+    "ranks_to_symbols"
+   ],
+   [
+    "single",
+    "unsort"
+   ]
+  ],
+  "justification": "two inverse steps, applied one after the other"
+ },
+ {
+  "id": "q043",
+  "split": "TEST",
+  "program": "p020",
+  "question": "How does the program avoid repeating work that was finished earlier and has not changed since?",
+  "program_name": "taskrun",
+  "origin": "self",
+  "targets": [
+   "0x401aa0",
+   "0x402020",
+   "0x401770"
+  ],
+  "target_names": [
+   "already_done",
+   "note_done",
+   "step_print"
+  ],
+  "call_edges": [
+   [
+    "run_step",
+    "already_done"
+   ],
+   [
+    "run_step",
+    "note_done"
+   ],
+   [
+    "load_steps",
+    "step_print"
+   ]
+  ],
+  "justification": "the stored mark is written, compared and computed in these three"
+ },
+ {
+  "id": "q044",
+  "split": "TEST",
+  "program": "p008",
+  "question": "Which checks can settle a request without asking any other machine?",
+  "program_name": "nameq",
+  "origin": "self",
+  "targets": [
+   "0x401480",
+   "0x4016b0"
+  ],
+  "target_names": [
+   "override_for",
+   "covered_by"
+  ],
+  "call_edges": [
+   [
+    "main",
+    "override_for"
+   ],
+   [
+    "main",
+    "covered_by"
+   ]
+  ],
+  "justification": "fixed answers and refusals"
+ },
+ {
+  "id": "q045",
+  "split": "TEST",
+  "program": "p019",
+  "question": "Where do the limits for raising an alarm come from, and how are they applied to a measurement?",
+  "program_name": "telem",
+  "origin": "self",
+  "targets": [
+   "0x4010a0",
+   "0x401800"
+  ],
+  "target_names": [
+   "load_rules",
+   "tripped"
+  ],
+  "call_edges": [
+   [
+    "main",
+    "load_rules"
+   ],
+   [
+    "serve",
+    "tripped"
+   ]
+  ],
+  "justification": "limits are read in one function and applied in the other"
+ },
+ {
+  "id": "q046",
+  "split": "TEST",
+  "program": "p011",
+  "question": "How is the state of the random generator carried over from one run to the next?",
+  "program_name": "certpeek",
+  "origin": "oss",
+  "targets": [
+   "0x4081c0",
+   "0x408120"
+  ],
+  "target_names": [
+   "mbedtls_ctr_drbg_update_seed_file",
+   "mbedtls_ctr_drbg_write_seed_file"
+  ],
+  "call_edges": [
+   [
+    "token",
+    "mbedtls_ctr_drbg_update_seed_file"
+   ],
+   [
+    "mbedtls_ctr_drbg_update_seed_file",
+    "mbedtls_ctr_drbg_write_seed_file"
+   ]
+  ],
+  "justification": "taking in the old state and leaving a new one"
+ },
+ {
+  "id": "q047",
+  "split": "TEST",
+  "program": "p014",
+  "question": "Which old entries are thrown away, and how is the rule typed by the user interpreted?",
+  "program_name": "backidx",
+  "origin": "self",
+  "targets": [
+   "0x401110",
+   "0x402080"
+  ],
+  "target_names": [
+   "read_keep",
+   "still_wanted"
+  ],
+  "call_edges": [
+   [
+    "main",
+    "read_keep"
+   ],
+   [
+    "expire",
+    "still_wanted"
+   ]
+  ],
+  "justification": "rule text to counters, counters to a decision"
+ },
+ {
+  "id": "q048",
+  "split": "TEST",
+  "program": "p001",
+  "question": "How is a single character tested against a bracketed set that can contain named groups?",
+  "program_name": "lua",
+  "origin": "oss",
+  "targets": [
+   "0x41ca90",
+   "0x41cd10"
+  ],
+  "target_names": [
+   "matchbracketclass",
+   "match_class"
+  ],
+  "call_edges": [
+   [
+    "matchbracketclass",
+    "match_class"
+   ]
+  ],
+  "justification": "set walk and named groups"
+ },
+ {
+  "id": "q049",
+  "split": "TEST",
+  "program": "p007",
+  "question": "How is one input line taken apart, and what decides whether it is forwarded?",
+  "program_name": "logship",
+  "origin": "self",
+  "targets": [
+   "0x4017c0",
+   "0x4018a0",
+   "0x401b20"
+  ],
+  "target_names": [
+   "severity_of",
+   "split_stamp",
+   "keep_line"
+  ],
+  "call_edges": [
+   [
+    "handle_line",
+    "severity_of"
+   ],
+   [
+    "handle_line",
+    "split_stamp"
+   ],
+   [
+    "handle_line",
+    "keep_line"
+   ]
+  ],
+  "justification": "two functions take the line apart, the third decides; their caller only sequences them"
+ },
+ {
+  "id": "q050",
+  "split": "TEST",
+  "program": "p020",
+  "question": "In which different ways can the program start another program, and what does each way do with the result?",
+  "program_name": "taskrun",
+  "origin": "self",
+  "targets": [
+   "0x401f00",
+   "0x401c30",
+   "0x401ed0"
+  ],
+  "target_names": [
+   "launch_step",
+   "capture_step",
+   "launch_argv"
+  ],
+  "call_edges": [
+   [
+    "run_step",
+    "launch_step"
+   ],
+   [
+    "run_step",
+    "capture_step"
+   ],
+   [
+    "run_step",
+    "launch_argv"
+   ]
+  ],
+  "justification": "the only three functions that start something"
+ },
+ {
+  "id": "q051",
+  "split": "TEST",
+  "program": "p013",
+  "question": "How does the program learn what separates the parts of a message, and how does it locate those places?",
+  "program_name": "mailcat",
+  "origin": "self",
+  "targets": [
+   "0x401a50",
+   "0x401cc0"
+  ],
+  "target_names": [
+   "attribute",
+   "find_edge"
+  ],
+  "call_edges": [
+   [
+    "handle_message",
+    "attribute"
+   ],
+   [
+    "handle_message",
+    "find_edge"
+   ]
+  ],
+  "justification": "the separator comes from a header attribute and is then located in the body"
+ },
+ {
+  "id": "q052",
+  "split": "TEST",
+  "program": "p017",
+  "question": "When another program is started, how are its arguments and its environment prepared?",
+  "program_name": "nodewatch",
+  "origin": "oss",
+  "targets": [
+   "0x40e460",
+   "0x40e290",
+   "0x40e590"
+  ],
+  "target_names": [
+   "make_program_args",
+   "quote_cmd_arg",
+   "make_program_env"
+  ],
+  "call_edges": [
+   [
+    "uv_spawn",
+    "make_program_args"
+   ],
+   [
+    "make_program_args",
+    "quote_cmd_arg"
+   ],
+   [
+    "uv_spawn",
+    "make_program_env"
+   ]
+  ],
+  "justification": "argument line, quoting, environment block"
+ },
+ {
+  "id": "q053",
+  "split": "TEST",
+  "program": "p011",
+  "question": "How is a remote machine contacted, and how is its first answer awaited with a time limit?",
+  "program_name": "certpeek",
+  "origin": "oss",
+  "targets": [
+   "0x411bb0",
+   "0x412180"
+  ],
+  "target_names": [
+   "mbedtls_net_connect",
+   "mbedtls_net_recv_timeout"
+  ],
+  "call_edges": [
+   [
+    "banner",
+    "mbedtls_net_connect"
+   ],
+   [
+    "banner",
+    "mbedtls_net_recv_timeout"
+   ]
+  ],
+  "justification": "contact and limited waiting"
+ },
+ {
+  "id": "q054",
+  "split": "TEST",
+  "program": "p007",
+  "question": "How is an outgoing message put together, and how is it protected against corruption before it is transmitted?",
+  "program_name": "logship",
+  "origin": "self",
+  "targets": [
+   "0x401c50",
+   "0x401da0"
+  ],
+  "target_names": [
+   "build_frame",
+   "line_guard"
+  ],
+  "call_edges": [
+   [
+    "handle_line",
+    "build_frame"
+   ],
+   [
+    "build_frame",
+    "line_guard"
+   ]
+  ],
+  "justification": "layout in the first, protection value in the second"
+ },
+ {
+  "id": "q055",
+  "split": "TEST",
+  "program": "p013",
+  "question": "Which ways of turning text-safe attachments back into raw bytes does the program know, and how do they work?",
+  "program_name": "mailcat",
+  "origin": "self",
+  "targets": [
+   "0x402080",
+   "0x402180",
+   "0x4022a0"
+  ],
+  "target_names": [
+   "soft_text",
+   "uu_lines",
+   "five_bit"
+  ],
+  "call_edges": [
+   [
+    "handle_part",
+    "soft_text"
+   ],
+   [
+    "handle_part",
+    "uu_lines"
+   ],
+   [
+    "handle_part",
+    "five_bit"
+   ]
+  ],
+  "justification": "the three alternatives"
+ },
+ {
+  "id": "q056",
+  "split": "TEST",
+  "program": "p020",
+  "question": "How does the input text become a structure of steps with their dependencies?",
+  "program_name": "taskrun",
+  "origin": "self",
+  "targets": [
+   "0x4011e0",
+   "0x401810"
+  ],
+  "target_names": [
+   "load_steps",
+   "read_rule"
+  ],
+  "call_edges": [
+   [
+    "main",
+    "load_steps"
+   ],
+   [
+    "load_steps",
+    "read_rule"
+   ]
+  ],
+  "justification": "line loop and rule line"
+ }
+]

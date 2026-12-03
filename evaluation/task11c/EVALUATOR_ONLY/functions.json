@@ -1,0 +1,5222 @@
+[
+ {
+  "id": "f001",
+  "split": "TEST",
+  "program": "p019",
+  "address": "0x401730",
+  "use": "CORE",
+  "labels": [
+   "FILE_WRITE"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "telem",
+  "function": "add_row",
+  "source": "telem.c",
+  "lines": [
+   173,
+   182
+  ],
+  "justification": "formats one row and appends it with fputs",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 198,
+  "pseudocode_chars": 518,
+  "imported_calls": [
+   "fclose",
+   "fopen",
+   "fputs"
+  ],
+  "strings": [
+   "ab",
+   "20%02u-%02u-%02u,%02u:%02u:%02u,%u,%u,%d,%s,%d\r\n"
+  ]
+ },
+ {
+  "id": "f002",
+  "split": "TEST",
+  "program": "p004",
+  "address": "0x4025a0",
+  "use": "CORE",
+  "labels": [
+   "REGISTRY"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "sesskeep",
+  "function": "enum_regkey",
+  "source": "@putty/windows/utils/registry.c",
+  "lines": [
+   57,
+   72
+  ],
+  "justification": "RegEnumKeyA with a growing buffer",
+  "licence": "MIT",
+  "source_url": "https://git.tartarus.org/simon/putty.git@b26077b1aee0d0ee5d0f20750f86cff047287ac1",
+  "size_bytes": 178,
+  "pseudocode_chars": 502,
+  "imported_calls": [
+   "RegEnumKeyA"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f003",
+  "split": "TEST",
+  "program": "p005",
+  "address": "0x401740",
+  "use": "CORE",
+  "labels": [
+   "PATTERN_MATCH"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "prefsync",
+  "function": "in_scope",
+  "source": "prefsync.c",
+  "lines": [
+   162,
+   180
+  ],
+  "justification": "returns whether a dotted name fits a scope with per-segment star and trailing wildcard",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 204,
+  "pseudocode_chars": 1129,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f004",
+  "split": "TEST",
+  "program": "p013",
+  "address": "0x401840",
+  "use": "CORE",
+  "labels": [
+   "CONFIG_PARSE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "mailcat",
+  "function": "read_addr",
+  "source": "mailcat.c",
+  "lines": [
+   169,
+   183
+  ],
+  "justification": "splits a mail address into shown name, local part and domain",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 503,
+  "pseudocode_chars": 3366,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f005",
+  "split": "DEV",
+  "program": "p015",
+  "address": "0x401280",
+  "use": "CORE",
+  "labels": [
+   "NETWORK"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "wxpoll",
+  "function": "get_text",
+  "source": "wxpoll.c",
+  "lines": [
+   17,
+   34
+  ],
+  "justification": "InternetOpenUrlA and InternetReadFile loop",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 280,
+  "pseudocode_chars": 1191,
+  "imported_calls": [
+   "InternetCloseHandle",
+   "InternetOpenA",
+   "InternetOpenUrlA",
+   "InternetReadFile",
+   "realloc"
+  ],
+  "strings": [
+   "wxpoll"
+  ]
+ },
+ {
+  "id": "f006",
+  "split": "TEST",
+  "program": "p002",
+  "address": "0x4090e0",
+  "use": "CORE",
+  "labels": [
+   "FILE_READ",
+   "NETWORK"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "webshare",
+  "function": "pull_inner",
+  "source": "@civetweb/src/civetweb.c",
+  "lines": [
+   6209,
+   6435
+  ],
+  "justification": "_read from a file descriptor or recv from the socket, depending on the source",
+  "licence": "MIT",
+  "source_url": "https://github.com/civetweb/civetweb@d7ba35bbb649209c66e582d5a0244ba988a15159",
+  "size_bytes": 303,
+  "pseudocode_chars": 1428,
+  "imported_calls": [
+   "GetLastError",
+   "_fileno",
+   "_read",
+   "recv"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f007",
+  "split": "DEV",
+  "program": "p015",
+  "address": "0x401740",
+  "use": "CORE",
+  "labels": [
+   "PATTERN_MATCH"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "wxpoll",
+  "function": "region_of",
+  "source": "wxpoll.c",
+  "lines": [
+   78,
+   88
+  ],
+  "justification": "returns the region of the longest listed prefix of the number",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 88,
+  "pseudocode_chars": 683,
+  "imported_calls": [],
+  "strings": [
+   "33",
+   "336"
+  ]
+ },
+ {
+  "id": "f008",
+  "split": "TEST",
+  "program": "p014",
+  "address": "0x401930",
+  "use": "CORE",
+  "labels": [
+   "DATA_DECODE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "backidx",
+  "function": "unpack_runs",
+  "source": "backidx.c",
+  "lines": [
+   106,
+   125
+  ],
+  "justification": "expands literal and repeat runs into the original bytes (PackBits)",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 196,
+  "pseudocode_chars": 1358,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f009",
+  "split": "DEV",
+  "program": "p016",
+  "address": "0x4010e0",
+  "use": "CORE",
+  "labels": [
+   "REGISTRY"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "notekeep",
+  "function": "show_recent",
+  "source": "notekeep.c",
+  "lines": [
+   146,
+   156
+  ],
+  "justification": "RegGetValueA in a loop, prints to the console",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 170,
+  "pseudocode_chars": 466,
+  "imported_calls": [
+   "RegGetValueA",
+   "puts",
+   "wsprintfA"
+  ],
+  "strings": [
+   "Software\\DacnLab\\NoteKeep",
+   "r%d"
+  ]
+ },
+ {
+  "id": "f010",
+  "split": "DEV",
+  "program": "p016",
+  "address": "0x401440",
+  "use": "SPARE",
+  "labels": [
+   "FILE_WRITE"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "notekeep",
+  "function": "put_note",
+  "source": "notekeep.c",
+  "lines": [
+   116,
+   130
+  ],
+  "justification": "one WriteFile of the prepared copy",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 269,
+  "pseudocode_chars": 874,
+  "imported_calls": [
+   "CloseHandle",
+   "CreateFileA",
+   "WriteFile",
+   "free",
+   "malloc"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f011",
+  "split": "TEST",
+  "program": "p002",
+  "address": "0x403730",
+  "use": "CORE",
+  "labels": [
+   "PATTERN_MATCH"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "oss",
+  "program_name": "webshare",
+  "function": "mg_strcasestr",
+  "source": "@civetweb/src/civetweb.c",
+  "lines": [
+   3074,
+   3088
+  ],
+  "justification": "returns the position of a substring, ignoring case; single comparisons are a callee",
+  "licence": "MIT",
+  "source_url": "https://github.com/civetweb/civetweb@d7ba35bbb649209c66e582d5a0244ba988a15159",
+  "size_bytes": 99,
+  "pseudocode_chars": 465,
+  "imported_calls": [
+   "strlen"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f012",
+  "split": "TEST",
+  "program": "p004",
+  "address": "0x401de0",
+  "use": "CORE",
+  "labels": [
+   "FILE_READ"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "sesskeep",
+  "function": "read_random_seed",
+  "source": "@putty/windows/storage.c",
+  "lines": [
+   665,
+   681
+  ],
+  "justification": "ReadFile loop handing blocks to a callback",
+  "licence": "MIT",
+  "source_url": "https://git.tartarus.org/simon/putty.git@b26077b1aee0d0ee5d0f20750f86cff047287ac1",
+  "size_bytes": 181,
+  "pseudocode_chars": 561,
+  "imported_calls": [
+   "CloseHandle",
+   "ReadFile"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f013",
+  "split": "TEST",
+  "program": "p006",
+  "address": "0x401b60",
+  "use": "SPARE",
+  "labels": [
+   "CONFIG_PARSE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "hostinv",
+  "function": "read_ver",
+  "source": "hostinv.c",
+  "lines": [
+   99,
+   114
+  ],
+  "justification": "reads up to four dotted numbers and a tail into a struct",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 447,
+  "pseudocode_chars": 2343,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f014",
+  "split": "TEST",
+  "program": "p013",
+  "address": "0x402080",
+  "use": "SPARE",
+  "labels": [
+   "DATA_DECODE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "mailcat",
+  "function": "soft_text",
+  "source": "mailcat.c",
+  "lines": [
+   58,
+   74
+  ],
+  "justification": "reverses quoted-printable text (=XX and soft line ends)",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 221,
+  "pseudocode_chars": 1563,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f015",
+  "split": "TEST",
+  "program": "p018",
+  "address": "0x407bc0",
+  "use": "SPARE",
+  "labels": [
+   "FILE_READ"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "zipkeep",
+  "function": "mz_zip_file_read_func",
+  "source": "@miniz/miniz_zip.c",
+  "lines": [
+   998,
+   1009
+  ],
+  "justification": "fread at a requested offset",
+  "licence": "MIT",
+  "source_url": "https://github.com/richgel999/miniz@293d4db1b7d0ffee9756d035b9ac6f7431ef8492",
+  "size_bytes": 115,
+  "pseudocode_chars": 634,
+  "imported_calls": [
+   "_fseeki64",
+   "_ftelli64",
+   "fread"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f016",
+  "split": "TEST",
+  "program": "p007",
+  "address": "0x4017c0",
+  "use": "CORE",
+  "labels": [
+   "CONFIG_PARSE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "logship",
+  "function": "severity_of",
+  "source": "logship.c",
+  "lines": [
+   137,
+   148
+  ],
+  "justification": "reads \"<number>\" at the line start and returns/stores its two sub-fields",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 214,
+  "pseudocode_chars": 1332,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f017",
+  "split": "TEST",
+  "program": "p008",
+  "address": "0x4016b0",
+  "use": "SPARE",
+  "labels": [
+   "PATTERN_MATCH"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "nameq",
+  "function": "covered_by",
+  "source": "nameq.c",
+  "lines": [
+   138,
+   154
+  ],
+  "justification": "returns the list entry that equals the name or is a parent domain of it",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 244,
+  "pseudocode_chars": 1193,
+  "imported_calls": [
+   "strlen"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f018",
+  "split": "TEST",
+  "program": "p006",
+  "address": "0x401790",
+  "use": "CORE",
+  "labels": [
+   "NETWORK"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "hostinv",
+  "function": "deliver",
+  "source": "hostinv.c",
+  "lines": [
+   77,
+   96
+  ],
+  "justification": "WSASocketA, WSAConnect, WSASend",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 309,
+  "pseudocode_chars": 1175,
+  "imported_calls": [
+   "WSAConnect",
+   "WSASend",
+   "WSASocketA",
+   "closesocket",
+   "htons",
+   "inet_addr"
+  ],
+  "strings": [
+   "%u\n"
+  ]
+ },
+ {
+  "id": "f019",
+  "split": "TEST",
+  "program": "p005",
+  "address": "0x401c00",
+  "use": "CORE",
+  "labels": [
+   "DATA_DECODE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "prefsync",
+  "function": "blob_from_text",
+  "source": "prefsync.c",
+  "lines": [
+   124,
+   138
+  ],
+  "justification": "converts a list of hexadecimal pairs of any length into bytes",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 159,
+  "pseudocode_chars": 1109,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f020",
+  "split": "TEST",
+  "program": "p011",
+  "address": "0x4036e0",
+  "use": "CORE",
+  "labels": [
+   "DATA_DECODE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "oss",
+  "program_name": "certpeek",
+  "function": "mbedtls_base64_decode",
+  "source": "@mbedtls/library/base64.c",
+  "lines": [
+   94,
+   197
+  ],
+  "justification": "base-64 text to bytes",
+  "licence": "Apache-2.0 OR GPL-2.0-or-later (used under Apache-2.0)",
+  "source_url": "https://github.com/Mbed-TLS/mbedtls@5e146adef63b326b04282252639bebc2730939c6",
+  "size_bytes": 583,
+  "pseudocode_chars": 3468,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f021",
+  "split": "TEST",
+  "program": "p006",
+  "address": "0x4013e0",
+  "use": "SPARE",
+  "labels": [
+   "CHECKSUM"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "hostinv",
+  "function": "serial_remainder",
+  "source": "hostinv.c",
+  "lines": [
+   174,
+   182
+  ],
+  "justification": "computes ISO 7064 MOD 97-10 check digits over letters and digits",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 149,
+  "pseudocode_chars": 596,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f022",
+  "split": "TEST",
+  "program": "p012",
+  "address": "0x401410",
+  "use": "CORE",
+  "labels": [
+   "NETWORK"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "feedget",
+  "function": "ask",
+  "source": "feedget.c",
+  "lines": [
+   80,
+   94
+  ],
+  "justification": "WinHttpConnect, WinHttpOpenRequest, WinHttpSendRequest, WinHttpReceiveResponse",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 322,
+  "pseudocode_chars": 1174,
+  "imported_calls": [
+   "MultiByteToWideChar",
+   "WinHttpCloseHandle",
+   "WinHttpConnect",
+   "WinHttpOpenRequest",
+   "WinHttpReceiveResponse",
+   "WinHttpSendRequest"
+  ],
+  "strings": [
+   "GET",
+   "Accept: text/xml\r\n"
+  ]
+ },
+ {
+  "id": "f023",
+  "split": "TEST",
+  "program": "p008",
+  "address": "0x4019a0",
+  "use": "CORE",
+  "labels": [
+   "NETWORK"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "nameq",
+  "function": "ask_datagram",
+  "source": "nameq.c",
+  "lines": [
+   32,
+   49
+  ],
+  "justification": "sendto and recv with retries",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 341,
+  "pseudocode_chars": 1145,
+  "imported_calls": [
+   "closesocket",
+   "htons",
+   "inet_addr",
+   "recv",
+   "sendto",
+   "setsockopt",
+   "socket"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f024",
+  "split": "DEV",
+  "program": "p015",
+  "address": "0x4018f0",
+  "use": "CORE",
+  "labels": [
+   "CHECKSUM"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "wxpoll",
+  "function": "sentence_ok",
+  "source": "wxpoll.c",
+  "lines": [
+   37,
+   46
+  ],
+  "justification": "xor of the characters between $ and *, compared with the two digits behind it",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 111,
+  "pseudocode_chars": 688,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f025",
+  "split": "TEST",
+  "program": "p018",
+  "address": "0x4080f0",
+  "use": "CORE",
+  "labels": [
+   "PATTERN_MATCH"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "oss",
+  "program_name": "zipkeep",
+  "function": "mz_zip_locate_file_binary_search",
+  "source": "@miniz/miniz_zip.c",
+  "lines": [
+   1349,
+   1387
+  ],
+  "justification": "binary search of a name table, returns the index; the comparison is a callee",
+  "licence": "MIT",
+  "source_url": "https://github.com/richgel999/miniz@293d4db1b7d0ffee9756d035b9ac6f7431ef8492",
+  "size_bytes": 349,
+  "pseudocode_chars": 2290,
+  "imported_calls": [
+   "strlen"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f026",
+  "split": "TEST",
+  "program": "p005",
+  "address": "0x401300",
+  "use": "CORE",
+  "labels": [
+   "FILE_WRITE"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "prefsync",
+  "function": "dump_profile",
+  "source": "prefsync.c",
+  "lines": [
+   227,
+   249
+  ],
+  "justification": "formats each entry and writes it with WriteFile; the scope test is a callee",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 433,
+  "pseudocode_chars": 1679,
+  "imported_calls": [
+   "CloseHandle",
+   "CreateFileW",
+   "WriteFile",
+   "wsprintfW"
+  ],
+  "strings": [
+   "%02x,",
+   "%s = %%%u\r\n",
+   "%s = %s\r\n",
+   "%s = $",
+   "\r\n"
+  ]
+ },
+ {
+  "id": "f027",
+  "split": "TEST",
+  "program": "p002",
+  "address": "0x408510",
+  "use": "CORE",
+  "labels": [
+   "PROCESS_CREATE"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "webshare",
+  "function": "spawn_process",
+  "source": "@civetweb/src/civetweb.c",
+  "lines": [
+   5455,
+   5625
+  ],
+  "justification": "CreateProcessA with redirected handles",
+  "licence": "MIT",
+  "source_url": "https://github.com/civetweb/civetweb@d7ba35bbb649209c66e582d5a0244ba988a15159",
+  "size_bytes": 1122,
+  "pseudocode_chars": 4184,
+  "imported_calls": [
+   "CloseHandle",
+   "CreateProcessA",
+   "DuplicateHandle",
+   "GetCurrentProcess",
+   "GetFullPathNameA",
+   "GetLastError",
+   "SetHandleInformation",
+   "_get_osfhandle"
+  ],
+  "strings": [
+   "\"%s\" %s \"%s\\%s\"",
+   "%s/%s",
+   "\"%s\" \"%s\\%s\"",
+   "\"%s\\%s\"",
+   "%s: CreateProcess(%s): %ld"
+  ]
+ },
+ {
+  "id": "f028",
+  "split": "TEST",
+  "program": "p019",
+  "address": "0x401ce0",
+  "use": "SPARE",
+  "labels": [
+   "DATA_DECODE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "telem",
+  "function": "clock_fields",
+  "source": "telem.c",
+  "lines": [
+   116,
+   126
+  ],
+  "justification": "converts packed two-digits-per-byte numbers to binary values and range-checks them",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 324,
+  "pseudocode_chars": 1114,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f029",
+  "split": "DEV",
+  "program": "p003",
+  "address": "0x4026b0",
+  "use": "CORE",
+  "labels": [
+   "FILE_READ"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "jobpick",
+  "function": "subprocess_read_stdout",
+  "source": "@subprocess/subprocess.h",
+  "lines": [
+   2025,
+   2086
+  ],
+  "justification": "ReadFile on the output pipe",
+  "licence": "Unlicense",
+  "source_url": "https://github.com/sheredom/subprocess.h@dd21826d00b680e4ca0565f447ae4ef313fc4560",
+  "size_bytes": 270,
+  "pseudocode_chars": 1152,
+  "imported_calls": [
+   "GetLastError",
+   "GetOverlappedResult",
+   "PeekNamedPipe",
+   "ReadFile",
+   "_fileno",
+   "_get_osfhandle"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f030",
+  "split": "DEV",
+  "program": "p009",
+  "address": "0x401ba0",
+  "use": "CORE",
+  "labels": [
+   "NETWORK"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "relay",
+  "function": "stream_flushWriteBuffer",
+  "source": "@dyad/src/dyad.c",
+  "lines": [
+   623,
+   665
+  ],
+  "justification": "send of the pending buffer",
+  "licence": "MIT",
+  "source_url": "https://github.com/rxi/dyad@915ae4939529b9aaaf6ebfd2f65c6cff45fc0eac",
+  "size_bytes": 209,
+  "pseudocode_chars": 1126,
+  "imported_calls": [
+   "WSAGetLastError",
+   "send"
+  ],
+  "strings": [
+   "stream is ready for more data"
+  ]
+ },
+ {
+  "id": "f031",
+  "split": "TEST",
+  "program": "p014",
+  "address": "0x401110",
+  "use": "CORE",
+  "labels": [
+   "CONFIG_PARSE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "backidx",
+  "function": "read_keep",
+  "source": "backidx.c",
+  "lines": [
+   252,
+   268
+  ],
+  "justification": "reads \"7d4w12m\" into four counters",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 158,
+  "pseudocode_chars": 1132,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f032",
+  "split": "TEST",
+  "program": "p013",
+  "address": "0x4011b0",
+  "use": "CORE",
+  "labels": [
+   "NETWORK"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "mailcat",
+  "function": "remote_message",
+  "source": "mailcat.c",
+  "lines": [
+   28,
+   44
+  ],
+  "justification": "send of a command, then a recv loop until the end marker",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 273,
+  "pseudocode_chars": 1165,
+  "imported_calls": [
+   "free",
+   "malloc",
+   "realloc",
+   "recv",
+   "send",
+   "strlen"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f033",
+  "split": "TEST",
+  "program": "p002",
+  "address": "0x404160",
+  "use": "CORE",
+  "labels": [
+   "FILE_READ"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "webshare",
+  "function": "send_file_data",
+  "source": "@civetweb/src/civetweb.c",
+  "lines": [
+   10054,
+   10165
+  ],
+  "justification": "fread loop; sending is a callee",
+  "licence": "MIT",
+  "source_url": "https://github.com/civetweb/civetweb@d7ba35bbb649209c66e582d5a0244ba988a15159",
+  "size_bytes": 337,
+  "pseudocode_chars": 2904,
+  "imported_calls": [
+   "GetLastError",
+   "_fileno",
+   "_lseeki64",
+   "fread",
+   "strerror"
+  ],
+  "strings": [
+   "%s: fseeko() failed: %s",
+   "%s",
+   "Error: Unable to access file at requested position."
+  ]
+ },
+ {
+  "id": "f034",
+  "split": "TEST",
+  "program": "p011",
+  "address": "0x411bb0",
+  "use": "CORE",
+  "labels": [
+   "NETWORK"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "certpeek",
+  "function": "mbedtls_net_connect",
+  "source": "@mbedtls/library/net_sockets.c",
+  "lines": [
+   163,
+   205
+  ],
+  "justification": "getaddrinfo, socket, connect",
+  "licence": "Apache-2.0 OR GPL-2.0-or-later (used under Apache-2.0)",
+  "source_url": "https://github.com/Mbed-TLS/mbedtls@5e146adef63b326b04282252639bebc2730939c6",
+  "size_bytes": 258,
+  "pseudocode_chars": 1653,
+  "imported_calls": [
+   "closesocket",
+   "connect",
+   "freeaddrinfo",
+   "getaddrinfo",
+   "socket"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f035",
+  "split": "TEST",
+  "program": "p008",
+  "address": "0x401b00",
+  "use": "SPARE",
+  "labels": [
+   "NETWORK"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "nameq",
+  "function": "ask_stream",
+  "source": "nameq.c",
+  "lines": [
+   51,
+   68
+  ],
+  "justification": "connect, send and a length-driven recv loop",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 333,
+  "pseudocode_chars": 1404,
+  "imported_calls": [
+   "closesocket",
+   "connect",
+   "htons",
+   "inet_addr",
+   "recv",
+   "send",
+   "socket"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f036",
+  "split": "TEST",
+  "program": "p012",
+  "address": "0x4011f0",
+  "use": "SPARE",
+  "labels": [
+   "CONFIG_PARSE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "feedget",
+  "function": "split_where",
+  "source": "feedget.c",
+  "lines": [
+   30,
+   52
+  ],
+  "justification": "splits an address into scheme flag, host, port and path",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 463,
+  "pseudocode_chars": 2887,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f037",
+  "split": "TEST",
+  "program": "p020",
+  "address": "0x401f00",
+  "use": "CORE",
+  "labels": [
+   "PROCESS_CREATE"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "taskrun",
+  "function": "launch_step",
+  "source": "taskrun.c",
+  "lines": [
+   139,
+   160
+  ],
+  "justification": "CreateProcessA, waits and returns the exit code",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 286,
+  "pseudocode_chars": 1514,
+  "imported_calls": [
+   "CloseHandle",
+   "CreateProcessA",
+   "GenerateConsoleCtrlEvent",
+   "GetExitCodeProcess",
+   "GetLastError",
+   "WaitForSingleObject",
+   "_strdup",
+   "free"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f038",
+  "split": "TEST",
+  "program": "p002",
+  "address": "0x404c80",
+  "use": "CORE",
+  "labels": [
+   "FILE_WRITE"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "webshare",
+  "function": "mg_store_body",
+  "source": "@civetweb/src/civetweb.c",
+  "lines": [
+   10621,
+   10671
+  ],
+  "justification": "fwrite loop; receiving is a callee",
+  "licence": "MIT",
+  "source_url": "https://github.com/civetweb/civetweb@d7ba35bbb649209c66e582d5a0244ba988a15159",
+  "size_bytes": 349,
+  "pseudocode_chars": 2884,
+  "imported_calls": [
+   "fwrite"
+  ],
+  "strings": [
+   "%s: Contents already consumed"
+  ]
+ },
+ {
+  "id": "f039",
+  "split": "TEST",
+  "program": "p013",
+  "address": "0x4013c0",
+  "use": "CORE",
+  "labels": [
+   "PROCESS_CREATE"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "mailcat",
+  "function": "show_in_editor",
+  "source": "mailcat.c",
+  "lines": [
+   212,
+   222
+  ],
+  "justification": "CreateProcessA on a formatted command line",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 215,
+  "pseudocode_chars": 1093,
+  "imported_calls": [
+   "CloseHandle",
+   "CreateProcessA"
+  ],
+  "strings": [
+   "notepad.exe \"%s\""
+  ]
+ },
+ {
+  "id": "f040",
+  "split": "TEST",
+  "program": "p013",
+  "address": "0x4022a0",
+  "use": "SPARE",
+  "labels": [
+   "DATA_DECODE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "mailcat",
+  "function": "five_bit",
+  "source": "mailcat.c",
+  "lines": [
+   100,
+   117
+  ],
+  "justification": "reverses base-32 text",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 123,
+  "pseudocode_chars": 1073,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f041",
+  "split": "TEST",
+  "program": "p014",
+  "address": "0x401770",
+  "use": "CORE",
+  "labels": [
+   "FILE_WRITE"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "backidx",
+  "function": "catalog_store",
+  "source": "backidx.c",
+  "lines": [
+   208,
+   222
+  ],
+  "justification": "two fwrite calls to a temporary file; packing is done by callees",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 355,
+  "pseudocode_chars": 1319,
+  "imported_calls": [
+   "MoveFileExA",
+   "calloc",
+   "fclose",
+   "fopen",
+   "free",
+   "fwrite",
+   "lstrcatA",
+   "lstrcpynA",
+   "malloc"
+  ],
+  "strings": [
+   "wb"
+  ]
+ },
+ {
+  "id": "f042",
+  "split": "TEST",
+  "program": "p011",
+  "address": "0x41cef0",
+  "use": "CORE",
+  "labels": [
+   "CONFIG_PARSE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "oss",
+  "program_name": "certpeek",
+  "function": "x509_parse_time",
+  "source": "@mbedtls/library/x509.c",
+  "lines": [
+   582,
+   640
+  ],
+  "justification": "reads a certificate time text into date and time fields",
+  "licence": "Apache-2.0 OR GPL-2.0-or-later (used under Apache-2.0)",
+  "source_url": "https://github.com/Mbed-TLS/mbedtls@5e146adef63b326b04282252639bebc2730939c6",
+  "size_bytes": 261,
+  "pseudocode_chars": 1425,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f043",
+  "split": "TEST",
+  "program": "p020",
+  "address": "0x401360",
+  "use": "CORE",
+  "labels": [
+   "CONFIG_PARSE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "taskrun",
+  "function": "read_ranges",
+  "source": "taskrun.c",
+  "lines": [
+   76,
+   96
+  ],
+  "justification": "reads \"1-4,7,9-12\" into a bit set",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 284,
+  "pseudocode_chars": 1438,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f044",
+  "split": "TEST",
+  "program": "p004",
+  "address": "0x4026f0",
+  "use": "CORE",
+  "labels": [
+   "REGISTRY"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "sesskeep",
+  "function": "get_reg_sz",
+  "source": "@putty/windows/utils/registry.c",
+  "lines": [
+   93,
+   113
+  ],
+  "justification": "RegQueryValueExA twice, size then data",
+  "licence": "MIT",
+  "source_url": "https://git.tartarus.org/simon/putty.git@b26077b1aee0d0ee5d0f20750f86cff047287ac1",
+  "size_bytes": 158,
+  "pseudocode_chars": 610,
+  "imported_calls": [
+   "RegQueryValueExA"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f045",
+  "split": "TEST",
+  "program": "p006",
+  "address": "0x401300",
+  "use": "CORE",
+  "labels": [
+   "FILE_READ",
+   "PROCESS_CREATE"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "hostinv",
+  "function": "first_line_of",
+  "source": "hostinv.c",
+  "lines": [
+   62,
+   75
+  ],
+  "justification": "_popen, then fgets on its output",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 217,
+  "pseudocode_chars": 913,
+  "imported_calls": [
+   "_pclose",
+   "_popen",
+   "fgets",
+   "strlen",
+   "strncpy"
+  ],
+  "strings": [
+   "wmic bios get serialnumber /value",
+   "rt"
+  ]
+ },
+ {
+  "id": "f046",
+  "split": "DEV",
+  "program": "p016",
+  "address": "0x401680",
+  "use": "CORE",
+  "labels": [
+   "PROCESS_CREATE"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "notekeep",
+  "function": "hand_over",
+  "source": "notekeep.c",
+  "lines": [
+   158,
+   168
+  ],
+  "justification": "ShellExecuteExA",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 157,
+  "pseudocode_chars": 799,
+  "imported_calls": [
+   "CloseHandle",
+   "ShellExecuteExA",
+   "WaitForInputIdle"
+  ],
+  "strings": [
+   "open"
+  ]
+ },
+ {
+  "id": "f047",
+  "split": "TEST",
+  "program": "p019",
+  "address": "0x401bf0",
+  "use": "CORE",
+  "labels": [
+   "CHECKSUM"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "telem",
+  "function": "block_sum",
+  "source": "telem.c",
+  "lines": [
+   86,
+   93
+  ],
+  "justification": "ones-complement 16-bit sum with carry folding",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 230,
+  "pseudocode_chars": 1310,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f048",
+  "split": "TEST",
+  "program": "p010",
+  "address": "0x401620",
+  "use": "CORE",
+  "labels": [
+   "FILE_WRITE"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "archview",
+  "function": "put_member",
+  "source": "archview.c",
+  "lines": [
+   31,
+   46
+  ],
+  "justification": "builds a path and writes the member with fwrite",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 241,
+  "pseudocode_chars": 1054,
+  "imported_calls": [
+   "fclose",
+   "fopen",
+   "fwrite",
+   "strcpy",
+   "strlen"
+  ],
+  "strings": [
+   "wb"
+  ]
+ },
+ {
+  "id": "f049",
+  "split": "TEST",
+  "program": "p020",
+  "address": "0x401490",
+  "use": "CORE",
+  "labels": [
+   "PATTERN_MATCH"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "taskrun",
+  "function": "path_fits",
+  "source": "taskrun.c",
+  "lines": [
+   115,
+   137
+  ],
+  "justification": "glob match with ?, * and ** and backtracking",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 290,
+  "pseudocode_chars": 1802,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f050",
+  "split": "TEST",
+  "program": "p001",
+  "address": "0x4150e0",
+  "use": "CORE",
+  "labels": [
+   "CONFIG_PARSE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "oss",
+  "program_name": "lua",
+  "function": "l_str2int",
+  "source": "@lua/lobject.c",
+  "lines": [
+   276,
+   305
+  ],
+  "justification": "reads a decimal or hexadecimal integer literal with sign and blanks into a number",
+  "licence": "MIT",
+  "source_url": "https://github.com/lua/lua@1ab3208a1fceb12fca8f24ba57d6e13c5bff15e3",
+  "size_bytes": 336,
+  "pseudocode_chars": 1773,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f051",
+  "split": "TEST",
+  "program": "p001",
+  "address": "0x41a400",
+  "use": "CORE",
+  "labels": [
+   "CHECKSUM"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "oss",
+  "program_name": "lua",
+  "function": "luaS_hash",
+  "source": "@lua/lstring.c",
+  "lines": [
+   43,
+   48
+  ],
+  "justification": "shift/xor hash over all bytes with a seed",
+  "licence": "MIT",
+  "source_url": "https://github.com/lua/lua@1ab3208a1fceb12fca8f24ba57d6e13c5bff15e3",
+  "size_bytes": 139,
+  "pseudocode_chars": 803,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f052",
+  "split": "TEST",
+  "program": "p020",
+  "address": "0x401ed0",
+  "use": "CORE",
+  "labels": [
+   "PROCESS_CREATE"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "taskrun",
+  "function": "launch_argv",
+  "source": "taskrun.c",
+  "lines": [
+   189,
+   193
+  ],
+  "justification": "_spawnvp",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 34,
+  "pseudocode_chars": 224,
+  "imported_calls": [
+   "_spawnvp"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f053",
+  "split": "TEST",
+  "program": "p006",
+  "address": "0x401180",
+  "use": "CORE",
+  "labels": [
+   "REGISTRY"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "hostinv",
+  "function": "each_product",
+  "source": "hostinv.c",
+  "lines": [
+   42,
+   59
+  ],
+  "justification": "RegOpenKeyExA and a RegEnumKeyExA loop",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 355,
+  "pseudocode_chars": 1307,
+  "imported_calls": [
+   "RegCloseKey",
+   "RegEnumKeyExA",
+   "RegOpenKeyExA",
+   "lstrcpyA"
+  ],
+  "strings": [
+   "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall"
+  ]
+ },
+ {
+  "id": "f054",
+  "split": "TEST",
+  "program": "p019",
+  "address": "0x4010a0",
+  "use": "CORE",
+  "labels": [
+   "FILE_READ",
+   "CONFIG_PARSE"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "telem",
+  "function": "load_rules",
+  "source": "telem.c",
+  "lines": [
+   141,
+   171
+  ],
+  "justification": "fgets loop; the same body turns each row into five numeric fields of a rule",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 463,
+  "pseudocode_chars": 2541,
+  "imported_calls": [
+   "fclose",
+   "fgets",
+   "fopen"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f055",
+  "split": "TEST",
+  "program": "p001",
+  "address": "0x4230d0",
+  "use": "CORE",
+  "labels": [
+   "DATA_DECODE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "oss",
+  "program_name": "lua",
+  "function": "utf8_decode",
+  "source": "@lua/lutf8lib.c",
+  "lines": [
+   61,
+   88
+  ],
+  "justification": "one UTF-8 sequence to its code point, with range checks",
+  "licence": "MIT",
+  "source_url": "https://github.com/lua/lua@1ab3208a1fceb12fca8f24ba57d6e13c5bff15e3",
+  "size_bytes": 225,
+  "pseudocode_chars": 1238,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f056",
+  "split": "DEV",
+  "program": "p016",
+  "address": "0x401830",
+  "use": "CORE",
+  "labels": [
+   "CHECKSUM"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "notekeep",
+  "function": "seal_of",
+  "source": "notekeep.c",
+  "lines": [
+   16,
+   24
+  ],
+  "justification": "nibble-table byte digest over the text",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 202,
+  "pseudocode_chars": 1018,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f057",
+  "split": "TEST",
+  "program": "p005",
+  "address": "0x401a00",
+  "use": "CORE",
+  "labels": [
+   "CONFIG_PARSE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "prefsync",
+  "function": "tint_value",
+  "source": "prefsync.c",
+  "lines": [
+   141,
+   159
+  ],
+  "justification": "reads a colour setting (#rgb, #rrggbb or r,g,b) into one number",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 497,
+  "pseudocode_chars": 2260,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f058",
+  "split": "TEST",
+  "program": "p014",
+  "address": "0x401290",
+  "use": "CORE",
+  "labels": [
+   "FILE_READ"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "backidx",
+  "function": "catalog_load",
+  "source": "backidx.c",
+  "lines": [
+   164,
+   188
+  ],
+  "justification": "two fread calls; unpacking is done by callees, the loop only copies fixed-layout records",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 569,
+  "pseudocode_chars": 3068,
+  "imported_calls": [
+   "fclose",
+   "fopen",
+   "fread",
+   "free",
+   "malloc"
+  ],
+  "strings": [
+   "rb"
+  ]
+ },
+ {
+  "id": "f059",
+  "split": "TEST",
+  "program": "p011",
+  "address": "0x420880",
+  "use": "CORE",
+  "labels": [
+   "PATTERN_MATCH"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "oss",
+  "program_name": "certpeek",
+  "function": "x509_check_wildcard",
+  "source": "@mbedtls/library/x509_crt.c",
+  "lines": [
+   245,
+   272
+  ],
+  "justification": "returns whether a host name fits a \"*.domain\" name",
+  "licence": "Apache-2.0 OR GPL-2.0-or-later (used under Apache-2.0)",
+  "source_url": "https://github.com/Mbed-TLS/mbedtls@5e146adef63b326b04282252639bebc2730939c6",
+  "size_bytes": 136,
+  "pseudocode_chars": 810,
+  "imported_calls": [
+   "strlen"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f060",
+  "split": "TEST",
+  "program": "p018",
+  "address": "0x40b4f0",
+  "use": "CORE",
+  "labels": [
+   "PATTERN_MATCH"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "oss",
+  "program_name": "zipkeep",
+  "function": "mz_zip_reader_locate_header_sig",
+  "source": "@miniz/miniz_zip.c",
+  "lines": [
+   580,
+   624
+  ],
+  "justification": "scans blocks backwards for a 32-bit signature and returns its offset; blocks come through a caller supplied reader",
+  "licence": "MIT",
+  "source_url": "https://github.com/richgel999/miniz@293d4db1b7d0ffee9756d035b9ac6f7431ef8492",
+  "size_bytes": 295,
+  "pseudocode_chars": 1820,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f061",
+  "split": "TEST",
+  "program": "p001",
+  "address": "0x415e50",
+  "use": "CORE",
+  "labels": [
+   "PROCESS_CREATE"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "lua",
+  "function": "os_execute",
+  "source": "@lua/loslib.c",
+  "lines": [
+   142,
+   153
+  ],
+  "justification": "system() with the given command",
+  "licence": "MIT",
+  "source_url": "https://github.com/lua/lua@1ab3208a1fceb12fca8f24ba57d6e13c5bff15e3",
+  "size_bytes": 86,
+  "pseudocode_chars": 446,
+  "imported_calls": [
+   "_errno",
+   "system"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f062",
+  "split": "TEST",
+  "program": "p006",
+  "address": "0x401ad0",
+  "use": "CORE",
+  "labels": [
+   "PATTERN_MATCH"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "hostinv",
+  "function": "loose_fit",
+  "source": "hostinv.c",
+  "lines": [
+   141,
+   155
+  ],
+  "justification": "case-blind subsequence match with a score, 0 when the query does not fit",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 127,
+  "pseudocode_chars": 886,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f063",
+  "split": "TEST",
+  "program": "p020",
+  "address": "0x402020",
+  "use": "CORE",
+  "labels": [
+   "FILE_WRITE"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "taskrun",
+  "function": "note_done",
+  "source": "taskrun.c",
+  "lines": [
+   195,
+   206
+  ],
+  "justification": "_open for writing and two _write calls",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 181,
+  "pseudocode_chars": 672,
+  "imported_calls": [
+   "_close",
+   "_open",
+   "_write",
+   "strlen"
+  ],
+  "strings": [
+   "%s/%s.ok",
+   "%08x %d\n"
+  ]
+ },
+ {
+  "id": "f064",
+  "split": "TEST",
+  "program": "p013",
+  "address": "0x402180",
+  "use": "CORE",
+  "labels": [
+   "DATA_DECODE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "mailcat",
+  "function": "uu_lines",
+  "source": "mailcat.c",
+  "lines": [
+   77,
+   97
+  ],
+  "justification": "reverses uuencoded lines",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 264,
+  "pseudocode_chars": 1582,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f065",
+  "split": "TEST",
+  "program": "p002",
+  "address": "0x406f90",
+  "use": "CORE",
+  "labels": [
+   "CONFIG_PARSE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "oss",
+  "program_name": "webshare",
+  "function": "next_option",
+  "source": "@civetweb/src/civetweb.c",
+  "lines": [
+   3898,
+   3948
+  ],
+  "justification": "takes the next entry of a comma separated option list and splits it at \"=\"",
+  "licence": "MIT",
+  "source_url": "https://github.com/civetweb/civetweb@d7ba35bbb649209c66e582d5a0244ba988a15159",
+  "size_bytes": 301,
+  "pseudocode_chars": 1829,
+  "imported_calls": [
+   "memchr",
+   "strchr",
+   "strlen"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f066",
+  "split": "TEST",
+  "program": "p006",
+  "address": "0x4015a0",
+  "use": "SPARE",
+  "labels": [
+   "FILE_WRITE"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "hostinv",
+  "function": "keep_text",
+  "source": "hostinv.c",
+  "lines": [
+   229,
+   238
+  ],
+  "justification": "fputs/fputc of the report",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 117,
+  "pseudocode_chars": 432,
+  "imported_calls": [
+   "fclose",
+   "fopen",
+   "fputc",
+   "fputs"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f067",
+  "split": "TEST",
+  "program": "p001",
+  "address": "0x4111a0",
+  "use": "CORE",
+  "labels": [
+   "FILE_WRITE"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "lua",
+  "function": "g_write",
+  "source": "@lua/liolib.c",
+  "lines": [
+   664,
+   688
+  ],
+  "justification": "fwrite/fprintf of each argument to the file",
+  "licence": "MIT",
+  "source_url": "https://github.com/lua/lua@1ab3208a1fceb12fca8f24ba57d6e13c5bff15e3",
+  "size_bytes": 281,
+  "pseudocode_chars": 1411,
+  "imported_calls": [
+   "_errno",
+   "fwrite"
+  ],
+  "strings": [
+   "%.14g",
+   "%lld"
+  ]
+ },
+ {
+  "id": "f068",
+  "split": "TEST",
+  "program": "p018",
+  "address": "0x4013e0",
+  "use": "CORE",
+  "labels": [
+   "CHECKSUM"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "oss",
+  "program_name": "zipkeep",
+  "function": "mz_adler32",
+  "source": "@miniz/miniz.c",
+  "lines": [
+   39,
+   65
+  ],
+  "justification": "Adler-32",
+  "licence": "MIT",
+  "source_url": "https://github.com/richgel999/miniz@293d4db1b7d0ffee9756d035b9ac6f7431ef8492",
+  "size_bytes": 453,
+  "pseudocode_chars": 2850,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f069",
+  "split": "TEST",
+  "program": "p012",
+  "address": "0x401970",
+  "use": "CORE",
+  "labels": [
+   "FILE_READ"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "feedget",
+  "function": "view_copy",
+  "source": "feedget.c",
+  "lines": [
+   134,
+   151
+  ],
+  "justification": "maps the file for reading and copies the view",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 231,
+  "pseudocode_chars": 858,
+  "imported_calls": [
+   "CloseHandle",
+   "CreateFileA",
+   "CreateFileMappingA",
+   "GetFileSize",
+   "MapViewOfFile",
+   "UnmapViewOfFile"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f070",
+  "split": "TEST",
+  "program": "p008",
+  "address": "0x4017b0",
+  "use": "CORE",
+  "labels": [
+   "REGISTRY"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "nameq",
+  "function": "system_server",
+  "source": "nameq.c",
+  "lines": [
+   15,
+   30
+  ],
+  "justification": "RegOpenKeyExA and RegQueryValueExA; afterwards only cuts the text at the first delimiter",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 287,
+  "pseudocode_chars": 1262,
+  "imported_calls": [
+   "RegCloseKey",
+   "RegOpenKeyExA",
+   "RegQueryValueExA"
+  ],
+  "strings": [
+   "SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters",
+   "NameServer",
+   "DhcpNameServer"
+  ]
+ },
+ {
+  "id": "f071",
+  "split": "TEST",
+  "program": "p013",
+  "address": "0x402330",
+  "use": "SPARE",
+  "labels": [
+   "FILE_WRITE"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "mailcat",
+  "function": "save_part",
+  "source": "mailcat.c",
+  "lines": [
+   199,
+   210
+  ],
+  "justification": "CreateFileA(CREATE_NEW) and one WriteFile",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 302,
+  "pseudocode_chars": 1064,
+  "imported_calls": [
+   "CloseHandle",
+   "CreateFileA",
+   "GetLastError",
+   "WriteFile",
+   "memchr",
+   "strlen"
+  ],
+  "strings": [
+   "part.dat",
+   "%s\\%s",
+   "\\/:*?\"<>|"
+  ]
+ },
+ {
+  "id": "f072",
+  "split": "TEST",
+  "program": "p005",
+  "address": "0x401df0",
+  "use": "CORE",
+  "labels": [
+   "REGISTRY"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "prefsync",
+  "function": "drop_stale",
+  "source": "prefsync.c",
+  "lines": [
+   107,
+   114
+  ],
+  "justification": "RegDeleteValueW for values missing from the wanted list",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 101,
+  "pseudocode_chars": 585,
+  "imported_calls": [
+   "RegDeleteValueW"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f073",
+  "split": "TEST",
+  "program": "p020",
+  "address": "0x401810",
+  "use": "CORE",
+  "labels": [
+   "CONFIG_PARSE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "taskrun",
+  "function": "read_rule",
+  "source": "taskrun.c",
+  "lines": [
+   50,
+   73
+  ],
+  "justification": "splits \"name: dep dep\" into a name field and a dependency array",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 512,
+  "pseudocode_chars": 3156,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f074",
+  "split": "TEST",
+  "program": "p007",
+  "address": "0x401d00",
+  "use": "CORE",
+  "labels": [
+   "NETWORK"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "logship",
+  "function": "ship_frame",
+  "source": "logship.c",
+  "lines": [
+   108,
+   120
+  ],
+  "justification": "send loop until the whole frame is out",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 138,
+  "pseudocode_chars": 538,
+  "imported_calls": [
+   "Sleep",
+   "WSAGetLastError",
+   "send"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f075",
+  "split": "TEST",
+  "program": "p002",
+  "address": "0x407ca0",
+  "use": "CORE",
+  "labels": [
+   "PATTERN_MATCH"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "oss",
+  "program_name": "webshare",
+  "function": "mg_match_impl",
+  "source": "@civetweb/src/match.inl",
+  "lines": [
+   28,
+   127
+  ],
+  "justification": "wildcard match with ?, *, ** and $, returns the matched length",
+  "licence": "MIT",
+  "source_url": "https://github.com/civetweb/civetweb@d7ba35bbb649209c66e582d5a0244ba988a15159",
+  "size_bytes": 482,
+  "pseudocode_chars": 2727,
+  "imported_calls": [
+   "strcspn",
+   "strlen"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f076",
+  "split": "TEST",
+  "program": "p019",
+  "address": "0x401280",
+  "use": "CORE",
+  "labels": [
+   "NETWORK"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "telem",
+  "function": "open_port",
+  "source": "telem.c",
+  "lines": [
+   21,
+   34
+  ],
+  "justification": "socket and bind of a datagram port",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 178,
+  "pseudocode_chars": 876,
+  "imported_calls": [
+   "bind",
+   "closesocket",
+   "htonl",
+   "htons",
+   "setsockopt",
+   "socket"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f077",
+  "split": "TEST",
+  "program": "p005",
+  "address": "0x4014c0",
+  "use": "CORE",
+  "labels": [
+   "FILE_READ"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "prefsync",
+  "function": "slurp_profile",
+  "source": "prefsync.c",
+  "lines": [
+   217,
+   225
+  ],
+  "justification": "fgetws loop over the opened text file; line interpretation is a callee",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 148,
+  "pseudocode_chars": 603,
+  "imported_calls": [
+   "_wfopen",
+   "fclose",
+   "fgetws"
+  ],
+  "strings": [
+   "rt, ccs=UTF-8"
+  ]
+ },
+ {
+  "id": "f078",
+  "split": "DEV",
+  "program": "p015",
+  "address": "0x4017b0",
+  "use": "SPARE",
+  "labels": [
+   "DATA_DECODE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "wxpoll",
+  "function": "widen",
+  "source": "wxpoll.c",
+  "lines": [
+   91,
+   108
+  ],
+  "justification": "adaptive differential 4-bit samples to 16-bit samples",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 302,
+  "pseudocode_chars": 1525,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f079",
+  "split": "TEST",
+  "program": "p010",
+  "address": "0x401540",
+  "use": "SPARE",
+  "labels": [
+   "CONFIG_PARSE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "archview",
+  "function": "read_block",
+  "source": "archview.c",
+  "lines": [
+   173,
+   183
+  ],
+  "justification": "copies the fixed text fields of a 512-byte block into a struct; number conversion is a callee",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 213,
+  "pseudocode_chars": 1319,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f080",
+  "split": "TEST",
+  "program": "p004",
+  "address": "0x402660",
+  "use": "SPARE",
+  "labels": [
+   "REGISTRY"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "sesskeep",
+  "function": "get_reg_dword",
+  "source": "@putty/windows/utils/registry.c",
+  "lines": [
+   74,
+   85
+  ],
+  "justification": "RegQueryValueExA of a number",
+  "licence": "MIT",
+  "source_url": "https://git.tartarus.org/simon/putty.git@b26077b1aee0d0ee5d0f20750f86cff047287ac1",
+  "size_bytes": 67,
+  "pseudocode_chars": 319,
+  "imported_calls": [
+   "RegQueryValueExA"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f081",
+  "split": "DEV",
+  "program": "p016",
+  "address": "0x401290",
+  "use": "CORE",
+  "labels": [
+   "CONFIG_PARSE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "notekeep",
+  "function": "read_chord",
+  "source": "notekeep.c",
+  "lines": [
+   58,
+   77
+  ],
+  "justification": "reads \"c+s+F5\" into modifier bits and a key code",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 180,
+  "pseudocode_chars": 1181,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f082",
+  "split": "TEST",
+  "program": "p017",
+  "address": "0x406870",
+  "use": "CORE",
+  "labels": [
+   "FILE_READ"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "nodewatch",
+  "function": "fs__read",
+  "source": "@libuv/src/win/fs.c",
+  "lines": [
+   802,
+   881
+  ],
+  "justification": "ReadFile per buffer",
+  "licence": "MIT",
+  "source_url": "https://github.com/libuv/libuv@e1095c7a4373ce00cd8874d8e820de5afb25776e",
+  "size_bytes": 421,
+  "pseudocode_chars": 2335,
+  "imported_calls": [
+   "GetLastError",
+   "ReadFile",
+   "SetFilePointerEx",
+   "_get_osfhandle"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f083",
+  "split": "TEST",
+  "program": "p001",
+  "address": "0x4040e0",
+  "use": "CORE",
+  "labels": [
+   "FILE_READ"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "lua",
+  "function": "getF",
+  "source": "@lua/lauxlib.c",
+  "lines": [
+   719,
+   734
+  ],
+  "justification": "fread of the next block of a script file",
+  "licence": "MIT",
+  "source_url": "https://github.com/lua/lua@1ab3208a1fceb12fca8f24ba57d6e13c5bff15e3",
+  "size_bytes": 87,
+  "pseudocode_chars": 415,
+  "imported_calls": [
+   "feof",
+   "fread"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f084",
+  "split": "DEV",
+  "program": "p016",
+  "address": "0x401720",
+  "use": "CORE",
+  "labels": [
+   "DATA_DECODE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "notekeep",
+  "function": "unscramble",
+  "source": "notekeep.c",
+  "lines": [
+   27,
+   36
+  ],
+  "justification": "xor with a generated keystream; the same operation removes the scrambling",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 258,
+  "pseudocode_chars": 983,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f085",
+  "split": "TEST",
+  "program": "p001",
+  "address": "0x410c90",
+  "use": "SPARE",
+  "labels": [
+   "FILE_READ"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "lua",
+  "function": "read_line",
+  "source": "@lua/liolib.c",
+  "lines": [
+   522,
+   540
+  ],
+  "justification": "getc loop to the end of the line",
+  "licence": "MIT",
+  "source_url": "https://github.com/lua/lua@1ab3208a1fceb12fca8f24ba57d6e13c5bff15e3",
+  "size_bytes": 278,
+  "pseudocode_chars": 1353,
+  "imported_calls": [
+   "getc"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f086",
+  "split": "TEST",
+  "program": "p010",
+  "address": "0x401790",
+  "use": "CORE",
+  "labels": [
+   "DATA_DECODE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "archview",
+  "function": "unfold",
+  "source": "archview.c",
+  "lines": [
+   61,
+   89
+  ],
+  "justification": "LZSS expansion with a 4 KiB window",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 373,
+  "pseudocode_chars": 2314,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f087",
+  "split": "TEST",
+  "program": "p005",
+  "address": "0x4010f0",
+  "use": "CORE",
+  "labels": [
+   "REGISTRY"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "prefsync",
+  "function": "pull_live",
+  "source": "prefsync.c",
+  "lines": [
+   73,
+   96
+  ],
+  "justification": "RegOpenKeyExW and a RegEnumValueW loop",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 439,
+  "pseudocode_chars": 1901,
+  "imported_calls": [
+   "RegCloseKey",
+   "RegEnumValueW",
+   "RegOpenKeyExW",
+   "lstrcpynW"
+  ],
+  "strings": [
+   "Software\\DacnLab\\Viewer"
+  ]
+ },
+ {
+  "id": "f088",
+  "split": "TEST",
+  "program": "p002",
+  "address": "0x409d60",
+  "use": "CORE",
+  "labels": [
+   "FILE_WRITE",
+   "NETWORK"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "webshare",
+  "function": "push_inner",
+  "source": "@civetweb/src/civetweb.c",
+  "lines": [
+   6002,
+   6158
+  ],
+  "justification": "fwrite to a FILE or send to the socket, depending on the sink",
+  "licence": "MIT",
+  "source_url": "https://github.com/civetweb/civetweb@d7ba35bbb649209c66e582d5a0244ba988a15159",
+  "size_bytes": 459,
+  "pseudocode_chars": 1944,
+  "imported_calls": [
+   "GetLastError",
+   "Sleep",
+   "ferror",
+   "fwrite",
+   "send"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f089",
+  "split": "TEST",
+  "program": "p020",
+  "address": "0x401770",
+  "use": "CORE",
+  "labels": [
+   "CHECKSUM"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "taskrun",
+  "function": "step_print",
+  "source": "taskrun.c",
+  "lines": [
+   99,
+   112
+  ],
+  "justification": "one-at-a-time hash over two strings, returns 32 bits",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 149,
+  "pseudocode_chars": 585,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f090",
+  "split": "TEST",
+  "program": "p010",
+  "address": "0x401d40",
+  "use": "CORE",
+  "labels": [
+   "DATA_DECODE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "archview",
+  "function": "unsort",
+  "source": "archview.c",
+  "lines": [
+   107,
+   120
+  ],
+  "justification": "inverse Burrows-Wheeler transform",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 556,
+  "pseudocode_chars": 3425,
+  "imported_calls": [
+   "free",
+   "malloc"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f091",
+  "split": "DEV",
+  "program": "p016",
+  "address": "0x401900",
+  "use": "CORE",
+  "labels": [
+   "PATTERN_MATCH"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "notekeep",
+  "function": "seek_word",
+  "source": "notekeep.c",
+  "lines": [
+   80,
+   96
+  ],
+  "justification": "bit-parallel search, returns the position",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 211,
+  "pseudocode_chars": 977,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f092",
+  "split": "TEST",
+  "program": "p004",
+  "address": "0x4020e0",
+  "use": "CORE",
+  "labels": [
+   "FILE_WRITE"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "sesskeep",
+  "function": "write_random_seed",
+  "source": "@putty/windows/storage.c",
+  "lines": [
+   683,
+   693
+  ],
+  "justification": "WriteFile",
+  "licence": "MIT",
+  "source_url": "https://git.tartarus.org/simon/putty.git@b26077b1aee0d0ee5d0f20750f86cff047287ac1",
+  "size_bytes": 78,
+  "pseudocode_chars": 277,
+  "imported_calls": [
+   "CloseHandle",
+   "WriteFile"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f093",
+  "split": "TEST",
+  "program": "p017",
+  "address": "0x4163b0",
+  "use": "CORE",
+  "labels": [
+   "REGISTRY"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "nodewatch",
+  "function": "uv_cpu_info",
+  "source": "@libuv/src/win/util.c",
+  "lines": [
+   529,
+   651
+  ],
+  "justification": "RegOpenKeyExW and RegQueryValueExW per processor",
+  "licence": "MIT",
+  "source_url": "https://github.com/libuv/libuv@e1095c7a4373ce00cd8874d8e820de5afb25776e",
+  "size_bytes": 702,
+  "pseudocode_chars": 3219,
+  "imported_calls": [
+   "GetSystemInfo",
+   "RegCloseKey",
+   "RegOpenKeyExW",
+   "RegQueryValueExW",
+   "calloc"
+  ],
+  "strings": [
+   "~MHz",
+   "ProcessorNameString"
+  ]
+ },
+ {
+  "id": "f094",
+  "split": "TEST",
+  "program": "p020",
+  "address": "0x401c30",
+  "use": "CORE",
+  "labels": [
+   "FILE_READ",
+   "PROCESS_CREATE"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "taskrun",
+  "function": "capture_step",
+  "source": "taskrun.c",
+  "lines": [
+   162,
+   187
+  ],
+  "justification": "CreateProcessA with a pipe, then ReadFile on the pipe",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 529,
+  "pseudocode_chars": 2358,
+  "imported_calls": [
+   "CloseHandle",
+   "CreatePipe",
+   "CreateProcessA",
+   "GetExitCodeProcess",
+   "ReadFile",
+   "SetHandleInformation",
+   "WaitForSingleObject",
+   "lstrcpynA"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f095",
+  "split": "TEST",
+  "program": "p014",
+  "address": "0x401b00",
+  "use": "CORE",
+  "labels": [
+   "DATA_DECODE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "backidx",
+  "function": "read_deltas",
+  "source": "backidx.c",
+  "lines": [
+   146,
+   162
+  ],
+  "justification": "turns variable-length, zig-zag, delta-coded bytes back into 64-bit values",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 117,
+  "pseudocode_chars": 898,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f096",
+  "split": "TEST",
+  "program": "p012",
+  "address": "0x401e80",
+  "use": "CORE",
+  "labels": [
+   "PATTERN_MATCH"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "feedget",
+  "function": "locate",
+  "source": "feedget.c",
+  "lines": [
+   210,
+   227
+  ],
+  "justification": "Knuth-Morris-Pratt search, returns the position of the needle",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 219,
+  "pseudocode_chars": 1240,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f097",
+  "split": "TEST",
+  "program": "p007",
+  "address": "0x401b20",
+  "use": "CORE",
+  "labels": [
+   "PATTERN_MATCH"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "logship",
+  "function": "keep_line",
+  "source": "logship.c",
+  "lines": [
+   179,
+   194
+  ],
+  "justification": "returns whether the +/- words occur anywhere in the line, ignoring case",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 284,
+  "pseudocode_chars": 1526,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f098",
+  "split": "DEV",
+  "program": "p015",
+  "address": "0x401960",
+  "use": "CORE",
+  "labels": [
+   "CONFIG_PARSE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "wxpoll",
+  "function": "degrees_field",
+  "source": "wxpoll.c",
+  "lines": [
+   49,
+   60
+  ],
+  "justification": "takes the n-th comma field and converts degrees, minutes and hemisphere to a number",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 359,
+  "pseudocode_chars": 1562,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f099",
+  "split": "DEV",
+  "program": "p003",
+  "address": "0x403220",
+  "use": "CORE",
+  "labels": [
+   "PATTERN_MATCH"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "oss",
+  "program_name": "jobpick",
+  "function": "matchcharclass",
+  "source": "@tinyregex/re.c",
+  "lines": [
+   345,
+   381
+  ],
+  "justification": "returns whether a character belongs to a class with ranges and meta characters",
+  "licence": "Unlicense",
+  "source_url": "https://github.com/kokke/tiny-regex-c@f2632c6d9ed25272987471cdb8b70395c2460bdb",
+  "size_bytes": 128,
+  "pseudocode_chars": 1005,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f100",
+  "split": "TEST",
+  "program": "p006",
+  "address": "0x401ea0",
+  "use": "CORE",
+  "labels": [
+   "CHECKSUM"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "hostinv",
+  "function": "label_digit",
+  "source": "hostinv.c",
+  "lines": [
+   158,
+   171
+  ],
+  "justification": "computes the Luhn check digit of a text",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 157,
+  "pseudocode_chars": 851,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f101",
+  "split": "TEST",
+  "program": "p013",
+  "address": "0x401a50",
+  "use": "CORE",
+  "labels": [
+   "CONFIG_PARSE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "mailcat",
+  "function": "attribute",
+  "source": "mailcat.c",
+  "lines": [
+   143,
+   166
+  ],
+  "justification": "walks \";key=value\" attributes and copies out the value of the requested key",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 323,
+  "pseudocode_chars": 1841,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f102",
+  "split": "TEST",
+  "program": "p004",
+  "address": "0x4023e0",
+  "use": "CORE",
+  "labels": [
+   "REGISTRY"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "sesskeep",
+  "function": "open_regkey_fn",
+  "source": "@putty/windows/utils/registry.c",
+  "lines": [
+   8,
+   45
+  ],
+  "justification": "RegCreateKeyExA/RegOpenKeyExA along a path",
+  "licence": "MIT",
+  "source_url": "https://git.tartarus.org/simon/putty.git@b26077b1aee0d0ee5d0f20750f86cff047287ac1",
+  "size_bytes": 391,
+  "pseudocode_chars": 1526,
+  "imported_calls": [
+   "RegCloseKey",
+   "RegCreateKeyExA",
+   "RegOpenKeyExA"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f103",
+  "split": "DEV",
+  "program": "p015",
+  "address": "0x401170",
+  "use": "SPARE",
+  "labels": [
+   "CONFIG_PARSE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "wxpoll",
+  "function": "read_span",
+  "source": "wxpoll.c",
+  "lines": [
+   63,
+   75
+  ],
+  "justification": "reads \"0830-1745\" into two minute values",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 266,
+  "pseudocode_chars": 1220,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f104",
+  "split": "TEST",
+  "program": "p010",
+  "address": "0x4010b0",
+  "use": "SPARE",
+  "labels": [
+   "FILE_READ"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "archview",
+  "function": "take_all",
+  "source": "archview.c",
+  "lines": [
+   19,
+   29
+  ],
+  "justification": "CreateFileA and one ReadFile of the whole file",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 198,
+  "pseudocode_chars": 896,
+  "imported_calls": [
+   "CloseHandle",
+   "CreateFileA",
+   "GetFileSize",
+   "ReadFile",
+   "free",
+   "malloc"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f105",
+  "split": "TEST",
+  "program": "p017",
+  "address": "0x40f0c0",
+  "use": "CORE",
+  "labels": [
+   "PATTERN_MATCH"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "oss",
+  "program_name": "nodewatch",
+  "function": "find_path",
+  "source": "@libuv/src/win/process.c",
+  "lines": [
+   785,
+   797
+  ],
+  "justification": "scans an environment block for the entry whose first letters fit, ignoring case, and returns it",
+  "licence": "MIT",
+  "source_url": "https://github.com/libuv/libuv@e1095c7a4373ce00cd8874d8e820de5afb25776e",
+  "size_bytes": 108,
+  "pseudocode_chars": 602,
+  "imported_calls": [
+   "wcslen"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f106",
+  "split": "TEST",
+  "program": "p011",
+  "address": "0x421000",
+  "use": "CORE",
+  "labels": [
+   "DATA_DECODE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "oss",
+  "program_name": "certpeek",
+  "function": "mbedtls_xtea_crypt_ecb",
+  "source": "@mbedtls/library/xtea.c",
+  "lines": [
+   52,
+   84
+  ],
+  "justification": "32 XTEA rounds on one block; one of its two modes decrypts",
+  "licence": "Apache-2.0 OR GPL-2.0-or-later (used under Apache-2.0)",
+  "source_url": "https://github.com/Mbed-TLS/mbedtls@5e146adef63b326b04282252639bebc2730939c6",
+  "size_bytes": 288,
+  "pseudocode_chars": 1531,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f107",
+  "split": "DEV",
+  "program": "p016",
+  "address": "0x401190",
+  "use": "CORE",
+  "labels": [
+   "FILE_READ"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "notekeep",
+  "function": "take_note",
+  "source": "notekeep.c",
+  "lines": [
+   98,
+   114
+  ],
+  "justification": "fread of header and body; unscrambling and the seal are callees",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 246,
+  "pseudocode_chars": 1000,
+  "imported_calls": [
+   "calloc",
+   "fclose",
+   "fopen",
+   "fread",
+   "fseek",
+   "ftell",
+   "rewind"
+  ],
+  "strings": [
+   "rb"
+  ]
+ },
+ {
+  "id": "f108",
+  "split": "TEST",
+  "program": "p006",
+  "address": "0x401d20",
+  "use": "SPARE",
+  "labels": [
+   "PATTERN_MATCH"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "hostinv",
+  "function": "ver_within",
+  "source": "hostinv.c",
+  "lines": [
+   124,
+   138
+  ],
+  "justification": "returns whether a version satisfies every condition of a list",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 239,
+  "pseudocode_chars": 1008,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f109",
+  "split": "TEST",
+  "program": "p011",
+  "address": "0x4081c0",
+  "use": "CORE",
+  "labels": [
+   "FILE_READ"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "certpeek",
+  "function": "mbedtls_ctr_drbg_update_seed_file",
+  "source": "@mbedtls/library/ctr_drbg.c",
+  "lines": [
+   634,
+   670
+  ],
+  "justification": "fread of the old seed; the write is a callee",
+  "licence": "Apache-2.0 OR GPL-2.0-or-later (used under Apache-2.0)",
+  "source_url": "https://github.com/Mbed-TLS/mbedtls@5e146adef63b326b04282252639bebc2730939c6",
+  "size_bytes": 232,
+  "pseudocode_chars": 819,
+  "imported_calls": [
+   "fclose",
+   "ferror",
+   "fopen",
+   "fread"
+  ],
+  "strings": [
+   "rb"
+  ]
+ },
+ {
+  "id": "f110",
+  "split": "TEST",
+  "program": "p011",
+  "address": "0x412110",
+  "use": "CORE",
+  "labels": [
+   "NETWORK"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "certpeek",
+  "function": "mbedtls_net_recv",
+  "source": "@mbedtls/library/net_sockets.c",
+  "lines": [
+   545,
+   581
+  ],
+  "justification": "recv with error translation",
+  "licence": "Apache-2.0 OR GPL-2.0-or-later (used under Apache-2.0)",
+  "source_url": "https://github.com/Mbed-TLS/mbedtls@5e146adef63b326b04282252639bebc2730939c6",
+  "size_bytes": 97,
+  "pseudocode_chars": 522,
+  "imported_calls": [
+   "WSAGetLastError",
+   "recv"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f111",
+  "split": "TEST",
+  "program": "p019",
+  "address": "0x401870",
+  "use": "CORE",
+  "labels": [
+   "DATA_DECODE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "telem",
+  "function": "unstuff",
+  "source": "telem.c",
+  "lines": [
+   57,
+   67
+  ],
+  "justification": "reverses consistent overhead byte stuffing",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 599,
+  "pseudocode_chars": 6499,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f112",
+  "split": "TEST",
+  "program": "p001",
+  "address": "0x41ca90",
+  "use": "CORE",
+  "labels": [
+   "PATTERN_MATCH"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "oss",
+  "program_name": "lua",
+  "function": "matchbracketclass",
+  "source": "@lua/lstrlib.c",
+  "lines": [
+   447,
+   467
+  ],
+  "justification": "returns whether a character belongs to a [set] with ranges, classes and negation",
+  "licence": "MIT",
+  "source_url": "https://github.com/lua/lua@1ab3208a1fceb12fca8f24ba57d6e13c5bff15e3",
+  "size_bytes": 141,
+  "pseudocode_chars": 872,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f113",
+  "split": "TEST",
+  "program": "p012",
+  "address": "0x4015e0",
+  "use": "CORE",
+  "labels": [
+   "CONFIG_PARSE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "feedget",
+  "function": "read_fresh",
+  "source": "feedget.c",
+  "lines": [
+   55,
+   78
+  ],
+  "justification": "reads comma separated directives with optional \"=number\" into three fields",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 367,
+  "pseudocode_chars": 2272,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f114",
+  "split": "TEST",
+  "program": "p017",
+  "address": "0x40a7a0",
+  "use": "SPARE",
+  "labels": [
+   "NETWORK"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "nodewatch",
+  "function": "uv__getaddrinfo_work",
+  "source": "@libuv/src/win/getaddrinfo.c",
+  "lines": [
+   82,
+   92
+  ],
+  "justification": "GetAddrInfoW",
+  "licence": "MIT",
+  "source_url": "https://github.com/libuv/libuv@e1095c7a4373ce00cd8874d8e820de5afb25776e",
+  "size_bytes": 54,
+  "pseudocode_chars": 386,
+  "imported_calls": [
+   "GetAddrInfoW"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f115",
+  "split": "TEST",
+  "program": "p007",
+  "address": "0x4013f0",
+  "use": "CORE",
+  "labels": [
+   "FILE_WRITE"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "logship",
+  "function": "save_cursor",
+  "source": "logship.c",
+  "lines": [
+   65,
+   75
+  ],
+  "justification": "writes one fixed record with WriteFile",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 152,
+  "pseudocode_chars": 639,
+  "imported_calls": [
+   "CloseHandle",
+   "CreateFileA",
+   "FlushFileBuffers",
+   "WriteFile"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f116",
+  "split": "TEST",
+  "program": "p007",
+  "address": "0x401da0",
+  "use": "CORE",
+  "labels": [
+   "CHECKSUM"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "logship",
+  "function": "line_guard",
+  "source": "logship.c",
+  "lines": [
+   123,
+   134
+  ],
+  "justification": "two running sums modulo 255 over all bytes, returned as one 16-bit value (Fletcher-16)",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 279,
+  "pseudocode_chars": 1312,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f117",
+  "split": "DEV",
+  "program": "p016",
+  "address": "0x401550",
+  "use": "CORE",
+  "labels": [
+   "REGISTRY"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "notekeep",
+  "function": "note_recent",
+  "source": "notekeep.c",
+  "lines": [
+   132,
+   144
+  ],
+  "justification": "RegCreateKeyExA, RegQueryValueExA, RegSetValueExA",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 296,
+  "pseudocode_chars": 765,
+  "imported_calls": [
+   "RegCloseKey",
+   "RegCreateKeyExA",
+   "RegQueryValueExA",
+   "RegSetValueExA",
+   "lstrlenA",
+   "wsprintfA"
+  ],
+  "strings": [
+   "Software\\DacnLab\\NoteKeep",
+   "next",
+   "r%u"
+  ]
+ },
+ {
+  "id": "f118",
+  "split": "DEV",
+  "program": "p009",
+  "address": "0x4023c0",
+  "use": "CORE",
+  "labels": [
+   "NETWORK"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "relay",
+  "function": "dyad_listenEx",
+  "source": "@dyad/src/dyad.c",
+  "lines": [
+   951,
+   1002
+  ],
+  "justification": "getaddrinfo, bind, listen",
+  "licence": "MIT",
+  "source_url": "https://github.com/rxi/dyad@915ae4939529b9aaaf6ebfd2f65c6cff45fc0eac",
+  "size_bytes": 410,
+  "pseudocode_chars": 2064,
+  "imported_calls": [
+   "WSAGetLastError",
+   "bind",
+   "freeaddrinfo",
+   "getaddrinfo",
+   "listen",
+   "setsockopt"
+  ],
+  "strings": [
+   "%d",
+   "could not get addrinfo",
+   "could not bind socket",
+   "socket failed on listen",
+   "socket is listening"
+  ]
+ },
+ {
+  "id": "f119",
+  "split": "TEST",
+  "program": "p013",
+  "address": "0x401130",
+  "use": "SPARE",
+  "labels": [
+   "NETWORK"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "mailcat",
+  "function": "dial",
+  "source": "mailcat.c",
+  "lines": [
+   46,
+   55
+  ],
+  "justification": "socket and connect to one address",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 125,
+  "pseudocode_chars": 593,
+  "imported_calls": [
+   "closesocket",
+   "connect",
+   "htons",
+   "inet_addr",
+   "socket"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f120",
+  "split": "TEST",
+  "program": "p014",
+  "address": "0x401e50",
+  "use": "CORE",
+  "labels": [
+   "FILE_READ",
+   "FILE_WRITE",
+   "CHECKSUM"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "backidx",
+  "function": "copy_payload",
+  "source": "backidx.c",
+  "lines": [
+   225,
+   249
+  ],
+  "justification": "ReadFile/WriteFile copy loop with a 64-bit FNV-1a value updated over every byte in the same body",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 540,
+  "pseudocode_chars": 2311,
+  "imported_calls": [
+   "CloseHandle",
+   "CreateFileA",
+   "ReadFile",
+   "WriteFile"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f121",
+  "split": "TEST",
+  "program": "p001",
+  "address": "0x4104d0",
+  "use": "CORE",
+  "labels": [
+   "PROCESS_CREATE"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "lua",
+  "function": "io_popen",
+  "source": "@lua/liolib.c",
+  "lines": [
+   291,
+   300
+  ],
+  "justification": "_popen() with the given command and mode",
+  "licence": "MIT",
+  "source_url": "https://github.com/lua/lua@1ab3208a1fceb12fca8f24ba57d6e13c5bff15e3",
+  "size_bytes": 202,
+  "pseudocode_chars": 965,
+  "imported_calls": [
+   "_errno",
+   "_popen"
+  ],
+  "strings": [
+   "invalid mode"
+  ]
+ },
+ {
+  "id": "f122",
+  "split": "TEST",
+  "program": "p013",
+  "address": "0x4012d0",
+  "use": "SPARE",
+  "labels": [
+   "FILE_READ"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "mailcat",
+  "function": "read_message",
+  "source": "mailcat.c",
+  "lines": [
+   11,
+   25
+  ],
+  "justification": "fread loop into a growing buffer",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 219,
+  "pseudocode_chars": 961,
+  "imported_calls": [
+   "fclose",
+   "fopen",
+   "fread",
+   "free",
+   "malloc",
+   "realloc"
+  ],
+  "strings": [
+   "rb"
+  ]
+ },
+ {
+  "id": "f123",
+  "split": "TEST",
+  "program": "p019",
+  "address": "0x401800",
+  "use": "SPARE",
+  "labels": [
+   "PATTERN_MATCH"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "telem",
+  "function": "tripped",
+  "source": "telem.c",
+  "lines": [
+   129,
+   138
+  ],
+  "justification": "returns the first rule of a table whose masked id and kind fit the sample",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 104,
+  "pseudocode_chars": 732,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f124",
+  "split": "TEST",
+  "program": "p017",
+  "address": "0x411400",
+  "use": "CORE",
+  "labels": [
+   "NETWORK"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "nodewatch",
+  "function": "uv__tcp_try_write",
+  "source": "@libuv/src/win/tcp.c",
+  "lines": [
+   958,
+   979
+  ],
+  "justification": "WSASend",
+  "licence": "MIT",
+  "source_url": "https://github.com/libuv/libuv@e1095c7a4373ce00cd8874d8e820de5afb25776e",
+  "size_bytes": 82,
+  "pseudocode_chars": 453,
+  "imported_calls": [
+   "WSAGetLastError",
+   "WSASend"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f125",
+  "split": "TEST",
+  "program": "p014",
+  "address": "0x401c60",
+  "use": "SPARE",
+  "labels": [
+   "PATTERN_MATCH"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "backidx",
+  "function": "is_excluded",
+  "source": "backidx.c",
+  "lines": [
+   271,
+   286
+  ],
+  "justification": "returns whether the name ends with one of the listed endings, ignoring case",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 214,
+  "pseudocode_chars": 936,
+  "imported_calls": [
+   "strlen"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f126",
+  "split": "TEST",
+  "program": "p012",
+  "address": "0x401b60",
+  "use": "CORE",
+  "labels": [
+   "CHECKSUM"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "feedget",
+  "function": "body_tag",
+  "source": "feedget.c",
+  "lines": [
+   230,
+   243
+  ],
+  "justification": "nibble-table CRC-64 over the buffer",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 324,
+  "pseudocode_chars": 3302,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f127",
+  "split": "TEST",
+  "program": "p019",
+  "address": "0x4014c0",
+  "use": "CORE",
+  "labels": [
+   "NETWORK"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "telem",
+  "function": "next_datagram",
+  "source": "telem.c",
+  "lines": [
+   36,
+   45
+  ],
+  "justification": "waits and then recvfrom",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 142,
+  "pseudocode_chars": 478,
+  "imported_calls": [
+   "recvfrom",
+   "select"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f128",
+  "split": "TEST",
+  "program": "p010",
+  "address": "0x401920",
+  "use": "CORE",
+  "labels": [
+   "DATA_DECODE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "archview",
+  "function": "expand_codes",
+  "source": "archview.c",
+  "lines": [
+   135,
+   162
+  ],
+  "justification": "builds canonical prefix-code tables and expands the bit stream; single bits come from a callee",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 532,
+  "pseudocode_chars": 3406,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f129",
+  "split": "TEST",
+  "program": "p001",
+  "address": "0x410fb0",
+  "use": "CORE",
+  "labels": [
+   "FILE_READ"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "lua",
+  "function": "read_all",
+  "source": "@lua/liolib.c",
+  "lines": [
+   543,
+   553
+  ],
+  "justification": "fread loop until a short read",
+  "licence": "MIT",
+  "source_url": "https://github.com/lua/lua@1ab3208a1fceb12fca8f24ba57d6e13c5bff15e3",
+  "size_bytes": 101,
+  "pseudocode_chars": 541,
+  "imported_calls": [
+   "fread"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f130",
+  "split": "DEV",
+  "program": "p015",
+  "address": "0x4015c0",
+  "use": "SPARE",
+  "labels": [
+   "FILE_READ"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "wxpoll",
+  "function": "last_history",
+  "source": "wxpoll.c",
+  "lines": [
+   121,
+   131
+  ],
+  "justification": "ReadFile of the last record",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 164,
+  "pseudocode_chars": 546,
+  "imported_calls": [
+   "CloseHandle",
+   "CreateFileA",
+   "ReadFile",
+   "SetFilePointerEx"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f131",
+  "split": "TEST",
+  "program": "p006",
+  "address": "0x401950",
+  "use": "CORE",
+  "labels": [
+   "REGISTRY"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "hostinv",
+  "function": "product_details",
+  "source": "hostinv.c",
+  "lines": [
+   27,
+   40
+  ],
+  "justification": "RegOpenKeyExA and four RegQueryValueExA calls",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 321,
+  "pseudocode_chars": 1172,
+  "imported_calls": [
+   "RegCloseKey",
+   "RegOpenKeyExA",
+   "RegQueryValueExA"
+  ],
+  "strings": [
+   "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall",
+   "DisplayName",
+   "Publisher",
+   "DisplayVersion",
+   "EstimatedSize"
+  ]
+ },
+ {
+  "id": "f132",
+  "split": "DEV",
+  "program": "p009",
+  "address": "0x401970",
+  "use": "CORE",
+  "labels": [
+   "NETWORK"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "relay",
+  "function": "stream_handleReceivedData",
+  "source": "@dyad/src/dyad.c",
+  "lines": [
+   518,
+   586
+  ],
+  "justification": "recv loop; splitting buffered text at line ends is not configuration parsing",
+  "licence": "MIT",
+  "source_url": "https://github.com/rxi/dyad@915ae4939529b9aaaf6ebfd2f65c6cff45fc0eac",
+  "size_bytes": 532,
+  "pseudocode_chars": 4248,
+  "imported_calls": [
+   "WSAGetLastError",
+   "recv"
+  ],
+  "strings": [
+   "received data",
+   "received line"
+  ]
+ },
+ {
+  "id": "f133",
+  "split": "TEST",
+  "program": "p019",
+  "address": "0x401ae0",
+  "use": "CORE",
+  "labels": [
+   "CHECKSUM"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "telem",
+  "function": "frame_guard",
+  "source": "telem.c",
+  "lines": [
+   70,
+   83
+  ],
+  "justification": "reflected CRC-8 (0x8C) over the frame",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 267,
+  "pseudocode_chars": 1219,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f134",
+  "split": "DEV",
+  "program": "p015",
+  "address": "0x401690",
+  "use": "CORE",
+  "labels": [
+   "FILE_WRITE"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "wxpoll",
+  "function": "add_history",
+  "source": "wxpoll.c",
+  "lines": [
+   110,
+   119
+  ],
+  "justification": "fwrite of a counter and the records",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 168,
+  "pseudocode_chars": 637,
+  "imported_calls": [
+   "fclose",
+   "fopen",
+   "fwrite"
+  ],
+  "strings": [
+   "ab"
+  ]
+ },
+ {
+  "id": "f135",
+  "split": "TEST",
+  "program": "p017",
+  "address": "0x4160e0",
+  "use": "CORE",
+  "labels": [
+   "NETWORK"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "nodewatch",
+  "function": "uv__udp_try_send",
+  "source": "@libuv/src/win/udp.c",
+  "lines": [
+   1094,
+   1143
+  ],
+  "justification": "WSASendTo",
+  "licence": "MIT",
+  "source_url": "https://github.com/libuv/libuv@e1095c7a4373ce00cd8874d8e820de5afb25776e",
+  "size_bytes": 217,
+  "pseudocode_chars": 1087,
+  "imported_calls": [
+   "WSAGetLastError",
+   "WSASendTo"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f136",
+  "split": "TEST",
+  "program": "p011",
+  "address": "0x414080",
+  "use": "CORE",
+  "labels": [
+   "FILE_READ"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "certpeek",
+  "function": "mbedtls_pk_load_file",
+  "source": "@mbedtls/library/pkparse.c",
+  "lines": [
+   55,
+   101
+  ],
+  "justification": "fread of the whole file",
+  "licence": "Apache-2.0 OR GPL-2.0-or-later (used under Apache-2.0)",
+  "source_url": "https://github.com/Mbed-TLS/mbedtls@5e146adef63b326b04282252639bebc2730939c6",
+  "size_bytes": 260,
+  "pseudocode_chars": 1199,
+  "imported_calls": [
+   "calloc",
+   "fclose",
+   "fopen",
+   "fread",
+   "free",
+   "fseek",
+   "ftell",
+   "strstr"
+  ],
+  "strings": [
+   "rb",
+   "-----BEGIN "
+  ]
+ },
+ {
+  "id": "f137",
+  "split": "DEV",
+  "program": "p009",
+  "address": "0x402b30",
+  "use": "CORE",
+  "labels": [
+   "CONFIG_PARSE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "oss",
+  "program_name": "relay",
+  "function": "ini_parse_stream",
+  "source": "@inih/ini.c",
+  "lines": [
+   97,
+   247
+  ],
+  "justification": "reads sections and name/value lines and hands the fields to a callback; lines come through a caller supplied reader",
+  "licence": "BSD-3-Clause",
+  "source_url": "https://github.com/benhoyt/inih@5cc5e2c24642513aaa5b19126aad42d0e4e0923e",
+  "size_bytes": 593,
+  "pseudocode_chars": 3431,
+  "imported_calls": [],
+  "strings": [
+   "=:"
+  ]
+ },
+ {
+  "id": "f138",
+  "split": "TEST",
+  "program": "p017",
+  "address": "0x4166f0",
+  "use": "CORE",
+  "labels": [
+   "REGISTRY"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "nodewatch",
+  "function": "uv_os_uname",
+  "source": "@libuv/src/win/util.c",
+  "lines": [
+   1517,
+   1582
+  ],
+  "justification": "RegOpenKeyExW and RegGetValueW for the product name",
+  "licence": "MIT",
+  "source_url": "https://github.com/libuv/libuv@e1095c7a4373ce00cd8874d8e820de5afb25776e",
+  "size_bytes": 833,
+  "pseudocode_chars": 3045,
+  "imported_calls": [
+   "GetSystemInfo",
+   "RegCloseKey",
+   "RegGetValueW",
+   "RegOpenKeyExW",
+   "wcsncmp"
+  ],
+  "strings": [
+   "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion",
+   "ProductName",
+   "MINGW32_NT-%u.%u",
+   "%d.%d.%d",
+   "alpha",
+   "Windows 10",
+   "sh",
+   "i386",
+   "arm",
+   "mips",
+   "ia64",
+   "unknown",
+   "powerpc",
+   "i686",
+   "x86_64"
+  ]
+ },
+ {
+  "id": "f139",
+  "split": "TEST",
+  "program": "p004",
+  "address": "0x402e60",
+  "use": "CORE",
+  "labels": [
+   "PATTERN_MATCH"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "oss",
+  "program_name": "sesskeep",
+  "function": "wc_match_fragment",
+  "source": "@putty/utils/wildcard.c",
+  "lines": [
+   100,
+   201
+  ],
+  "justification": "matches literals, ?, \\x and [sets] up to the next star",
+  "licence": "MIT",
+  "source_url": "https://git.tartarus.org/simon/putty.git@b26077b1aee0d0ee5d0f20750f86cff047287ac1",
+  "size_bytes": 378,
+  "pseudocode_chars": 2296,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f140",
+  "split": "TEST",
+  "program": "p010",
+  "address": "0x401b60",
+  "use": "CORE",
+  "labels": [
+   "DATA_DECODE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "archview",
+  "function": "ranks_to_symbols",
+  "source": "archview.c",
+  "lines": [
+   92,
+   104
+  ],
+  "justification": "inverse move-to-front transform",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 470,
+  "pseudocode_chars": 3704,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f141",
+  "split": "TEST",
+  "program": "p019",
+  "address": "0x401e30",
+  "use": "SPARE",
+  "labels": [
+   "DATA_DECODE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "telem",
+  "function": "spread_septets",
+  "source": "telem.c",
+  "lines": [
+   96,
+   113
+  ],
+  "justification": "unpacks 7-bit characters packed into octets",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 153,
+  "pseudocode_chars": 1393,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f142",
+  "split": "TEST",
+  "program": "p011",
+  "address": "0x408120",
+  "use": "CORE",
+  "labels": [
+   "FILE_WRITE"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "certpeek",
+  "function": "mbedtls_ctr_drbg_write_seed_file",
+  "source": "@mbedtls/library/ctr_drbg.c",
+  "lines": [
+   604,
+   632
+  ],
+  "justification": "fwrite of freshly generated bytes",
+  "licence": "Apache-2.0 OR GPL-2.0-or-later (used under Apache-2.0)",
+  "source_url": "https://github.com/Mbed-TLS/mbedtls@5e146adef63b326b04282252639bebc2730939c6",
+  "size_bytes": 145,
+  "pseudocode_chars": 522,
+  "imported_calls": [
+   "fclose",
+   "fopen",
+   "fwrite"
+  ],
+  "strings": [
+   "wb"
+  ]
+ },
+ {
+  "id": "f143",
+  "split": "TEST",
+  "program": "p007",
+  "address": "0x4018a0",
+  "use": "CORE",
+  "labels": [
+   "CONFIG_PARSE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "logship",
+  "function": "split_stamp",
+  "source": "logship.c",
+  "lines": [
+   151,
+   176
+  ],
+  "justification": "walks a date-time text by a fixed shape and stores seven numeric fields",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 377,
+  "pseudocode_chars": 1975,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f144",
+  "split": "TEST",
+  "program": "p018",
+  "address": "0x409790",
+  "use": "CORE",
+  "labels": [
+   "FILE_WRITE"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "zipkeep",
+  "function": "mz_zip_file_write_func",
+  "source": "@miniz/miniz_zip.c",
+  "lines": [
+   2817,
+   2831
+  ],
+  "justification": "fwrite at a requested offset",
+  "licence": "MIT",
+  "source_url": "https://github.com/richgel999/miniz@293d4db1b7d0ffee9756d035b9ac6f7431ef8492",
+  "size_bytes": 122,
+  "pseudocode_chars": 699,
+  "imported_calls": [
+   "_fseeki64",
+   "_ftelli64",
+   "fwrite"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f145",
+  "split": "TEST",
+  "program": "p002",
+  "address": "0x401d40",
+  "use": "SPARE",
+  "labels": [
+   "CONFIG_PARSE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "oss",
+  "program_name": "webshare",
+  "function": "parse_http_headers",
+  "source": "@civetweb/src/civetweb.c",
+  "lines": [
+   10724,
+   10797
+  ],
+  "justification": "splits \"Name: value\" lines into an array of name/value fields",
+  "licence": "MIT",
+  "source_url": "https://github.com/civetweb/civetweb@d7ba35bbb649209c66e582d5a0244ba988a15159",
+  "size_bytes": 277,
+  "pseudocode_chars": 1587,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f146",
+  "split": "TEST",
+  "program": "p013",
+  "address": "0x401cc0",
+  "use": "CORE",
+  "labels": [
+   "PATTERN_MATCH"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "mailcat",
+  "function": "find_edge",
+  "source": "mailcat.c",
+  "lines": [
+   186,
+   197
+  ],
+  "justification": "Boyer-Moore-Horspool search, returns the position",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 398,
+  "pseudocode_chars": 2733,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f147",
+  "split": "TEST",
+  "program": "p008",
+  "address": "0x401600",
+  "use": "SPARE",
+  "labels": [
+   "FILE_READ"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "nameq",
+  "function": "list_text",
+  "source": "nameq.c",
+  "lines": [
+   204,
+   215
+  ],
+  "justification": "CreateFileA and one ReadFile",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 167,
+  "pseudocode_chars": 620,
+  "imported_calls": [
+   "CloseHandle",
+   "CreateFileA",
+   "GetFileSize",
+   "ReadFile",
+   "VirtualAlloc"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f148",
+  "split": "TEST",
+  "program": "p012",
+  "address": "0x401840",
+  "use": "CORE",
+  "labels": [
+   "FILE_WRITE",
+   "NETWORK"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "feedget",
+  "function": "body_to_copy",
+  "source": "feedget.c",
+  "lines": [
+   106,
+   119
+  ],
+  "justification": "WinHttpReadData loop with WriteFile of each block",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 303,
+  "pseudocode_chars": 2399,
+  "imported_calls": [
+   "CloseHandle",
+   "CreateFileA",
+   "WinHttpReadData",
+   "WriteFile"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f149",
+  "split": "TEST",
+  "program": "p012",
+  "address": "0x401a60",
+  "use": "SPARE",
+  "labels": [
+   "DATA_DECODE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "feedget",
+  "function": "join_pieces",
+  "source": "feedget.c",
+  "lines": [
+   154,
+   175
+  ],
+  "justification": "removes the size-line framing of a chunked body and yields the original bytes",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 215,
+  "pseudocode_chars": 1269,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f150",
+  "split": "TEST",
+  "program": "p018",
+  "address": "0x4015c0",
+  "use": "CORE",
+  "labels": [
+   "CHECKSUM"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "oss",
+  "program_name": "zipkeep",
+  "function": "mz_crc32",
+  "source": "@miniz/miniz.c",
+  "lines": [
+   94,
+   158
+  ],
+  "justification": "table-driven CRC-32",
+  "licence": "MIT",
+  "source_url": "https://github.com/richgel999/miniz@293d4db1b7d0ffee9756d035b9ac6f7431ef8492",
+  "size_bytes": 221,
+  "pseudocode_chars": 1415,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f151",
+  "split": "TEST",
+  "program": "p013",
+  "address": "0x401730",
+  "use": "CORE",
+  "labels": [
+   "CONFIG_PARSE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "mailcat",
+  "function": "next_field",
+  "source": "mailcat.c",
+  "lines": [
+   120,
+   137
+  ],
+  "justification": "reads one \"Name: value\" header with folded lines into two buffers",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 258,
+  "pseudocode_chars": 1552,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f152",
+  "split": "TEST",
+  "program": "p010",
+  "address": "0x401180",
+  "use": "CORE",
+  "labels": [
+   "PATTERN_MATCH"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "archview",
+  "function": "kind_of",
+  "source": "archview.c",
+  "lines": [
+   49,
+   58
+  ],
+  "justification": "compares bytes at table offsets and returns the id of the first entry that fits",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 125,
+  "pseudocode_chars": 840,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f153",
+  "split": "DEV",
+  "program": "p003",
+  "address": "0x401320",
+  "use": "SPARE",
+  "labels": [
+   "CONFIG_PARSE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "oss",
+  "program_name": "jobpick",
+  "function": "jsmn_parse_string",
+  "source": "@jsmn/jsmn.h",
+  "lines": [
+   193,
+   263
+  ],
+  "justification": "finds the end of a JSON string, checks its escapes and stores it as a token",
+  "licence": "MIT",
+  "source_url": "https://github.com/zserge/jsmn@25647e692c7906b96ffd2b05ca54c097948e879c",
+  "size_bytes": 502,
+  "pseudocode_chars": 3117,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f154",
+  "split": "TEST",
+  "program": "p011",
+  "address": "0x411d00",
+  "use": "SPARE",
+  "labels": [
+   "NETWORK"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "certpeek",
+  "function": "mbedtls_net_bind",
+  "source": "@mbedtls/library/net_sockets.c",
+  "lines": [
+   210,
+   274
+  ],
+  "justification": "getaddrinfo, socket, bind, listen",
+  "licence": "Apache-2.0 OR GPL-2.0-or-later (used under Apache-2.0)",
+  "source_url": "https://github.com/Mbed-TLS/mbedtls@5e146adef63b326b04282252639bebc2730939c6",
+  "size_bytes": 386,
+  "pseudocode_chars": 2151,
+  "imported_calls": [
+   "bind",
+   "closesocket",
+   "freeaddrinfo",
+   "getaddrinfo",
+   "listen",
+   "setsockopt",
+   "socket"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f155",
+  "split": "TEST",
+  "program": "p004",
+  "address": "0x402dc0",
+  "use": "CORE",
+  "labels": [
+   "DATA_DECODE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "oss",
+  "program_name": "sesskeep",
+  "function": "wc_unescape",
+  "source": "@putty/utils/wildcard.c",
+  "lines": [
+   322,
+   345
+  ],
+  "justification": "removes backslash escapes and yields the literal text, refusing real wildcards",
+  "licence": "MIT",
+  "source_url": "https://git.tartarus.org/simon/putty.git@b26077b1aee0d0ee5d0f20750f86cff047287ac1",
+  "size_bytes": 120,
+  "pseudocode_chars": 1388,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f156",
+  "split": "TEST",
+  "program": "p012",
+  "address": "0x401780",
+  "use": "SPARE",
+  "labels": [
+   "NETWORK"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "feedget",
+  "function": "body_to_memory",
+  "source": "feedget.c",
+  "lines": [
+   121,
+   132
+  ],
+  "justification": "WinHttpQueryDataAvailable/WinHttpReadData loop into a growing buffer",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 184,
+  "pseudocode_chars": 801,
+  "imported_calls": [
+   "WinHttpQueryDataAvailable",
+   "WinHttpReadData"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f157",
+  "split": "TEST",
+  "program": "p014",
+  "address": "0x401b80",
+  "use": "CORE",
+  "labels": [
+   "CHECKSUM"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "backidx",
+  "function": "path_key",
+  "source": "backidx.c",
+  "lines": [
+   39,
+   56
+  ],
+  "justification": "folds the whole string into one 32-bit value with multiply/rotate/xor rounds (MurmurHash3)",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 188,
+  "pseudocode_chars": 928,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f158",
+  "split": "TEST",
+  "program": "p007",
+  "address": "0x4011d0",
+  "use": "SPARE",
+  "labels": [
+   "FILE_READ"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "logship",
+  "function": "load_cursor",
+  "source": "logship.c",
+  "lines": [
+   77,
+   86
+  ],
+  "justification": "fread of the same fixed record",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 87,
+  "pseudocode_chars": 357,
+  "imported_calls": [
+   "fclose",
+   "fopen",
+   "fread"
+  ],
+  "strings": [
+   "rb"
+  ]
+ },
+ {
+  "id": "f159",
+  "split": "TEST",
+  "program": "p011",
+  "address": "0x4106a0",
+  "use": "CORE",
+  "labels": [
+   "CHECKSUM"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "oss",
+  "program_name": "certpeek",
+  "function": "mbedtls_internal_md4_process",
+  "source": "@mbedtls/library/md4.c",
+  "lines": [
+   72,
+   197
+  ],
+  "justification": "MD4 compression of one block into the state",
+  "licence": "Apache-2.0 OR GPL-2.0-or-later (used under Apache-2.0)",
+  "source_url": "https://github.com/Mbed-TLS/mbedtls@5e146adef63b326b04282252639bebc2730939c6",
+  "size_bytes": 1734,
+  "pseudocode_chars": 7115,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f160",
+  "split": "TEST",
+  "program": "p010",
+  "address": "0x401f70",
+  "use": "CORE",
+  "labels": [
+   "CHECKSUM"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "archview",
+  "function": "turning_sum",
+  "source": "archview.c",
+  "lines": [
+   195,
+   201
+  ],
+  "justification": "16-bit rotating sum over the buffer",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 152,
+  "pseudocode_chars": 1620,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f161",
+  "split": "TEST",
+  "program": "p010",
+  "address": "0x4014c0",
+  "use": "CORE",
+  "labels": [
+   "CHECKSUM"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "archview",
+  "function": "block_ok",
+  "source": "archview.c",
+  "lines": [
+   186,
+   192
+  ],
+  "justification": "sums all header bytes with the stored field blanked and compares with the stored sum",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 109,
+  "pseudocode_chars": 520,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f162",
+  "split": "TEST",
+  "program": "p008",
+  "address": "0x401290",
+  "use": "SPARE",
+  "labels": [
+   "CONFIG_PARSE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "nameq",
+  "function": "read_net",
+  "source": "nameq.c",
+  "lines": [
+   157,
+   173
+  ],
+  "justification": "reads \"a.b.c.d/n\" into base and prefix length",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 484,
+  "pseudocode_chars": 2725,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f163",
+  "split": "TEST",
+  "program": "p005",
+  "address": "0x401ef0",
+  "use": "CORE",
+  "labels": [
+   "CHECKSUM"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "prefsync",
+  "function": "pref_mark",
+  "source": "prefsync.c",
+  "lines": [
+   50,
+   59
+  ],
+  "justification": "bitwise CRC-16 with polynomial 0x1021 over the buffer, returns the register",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 231,
+  "pseudocode_chars": 1147,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f164",
+  "split": "TEST",
+  "program": "p007",
+  "address": "0x401230",
+  "use": "CORE",
+  "labels": [
+   "NETWORK"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "logship",
+  "function": "open_sink",
+  "source": "logship.c",
+  "lines": [
+   88,
+   105
+  ],
+  "justification": "getaddrinfo, socket and connect over the address list",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 271,
+  "pseudocode_chars": 1346,
+  "imported_calls": [
+   "closesocket",
+   "connect",
+   "freeaddrinfo",
+   "getaddrinfo",
+   "setsockopt",
+   "socket"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f165",
+  "split": "TEST",
+  "program": "p008",
+  "address": "0x401fa0",
+  "use": "CORE",
+  "labels": [
+   "DATA_DECODE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "nameq",
+  "function": "wire_name",
+  "source": "nameq.c",
+  "lines": [
+   71,
+   91
+  ],
+  "justification": "expands a length-prefixed, pointer-compressed name into dotted text",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 658,
+  "pseudocode_chars": 6293,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f166",
+  "split": "TEST",
+  "program": "p020",
+  "address": "0x401110",
+  "use": "SPARE",
+  "labels": [
+   "FILE_READ"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "taskrun",
+  "function": "whole_text",
+  "source": "taskrun.c",
+  "lines": [
+   34,
+   47
+  ],
+  "justification": "_open and an _read loop",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 193,
+  "pseudocode_chars": 1101,
+  "imported_calls": [
+   "_close",
+   "_fstat64",
+   "_open",
+   "_read",
+   "malloc"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f167",
+  "split": "TEST",
+  "program": "p002",
+  "address": "0x403400",
+  "use": "CORE",
+  "labels": [
+   "DATA_DECODE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "oss",
+  "program_name": "webshare",
+  "function": "mg_url_decode",
+  "source": "@civetweb/src/civetweb.c",
+  "lines": [
+   7047,
+   7075
+  ],
+  "justification": "%XX and + back to characters",
+  "licence": "MIT",
+  "source_url": "https://github.com/civetweb/civetweb@d7ba35bbb649209c66e582d5a0244ba988a15159",
+  "size_bytes": 345,
+  "pseudocode_chars": 1585,
+  "imported_calls": [
+   "isxdigit",
+   "tolower"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f168",
+  "split": "DEV",
+  "program": "p016",
+  "address": "0x401bc0",
+  "use": "CORE",
+  "labels": [
+   "DATA_DECODE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "notekeep",
+  "function": "five_to_four",
+  "source": "notekeep.c",
+  "lines": [
+   39,
+   55
+  ],
+  "justification": "base-85 text to bytes",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 963,
+  "pseudocode_chars": 12048,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f169",
+  "split": "TEST",
+  "program": "p005",
+  "address": "0x401d50",
+  "use": "CORE",
+  "labels": [
+   "REGISTRY"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "prefsync",
+  "function": "push_one",
+  "source": "prefsync.c",
+  "lines": [
+   98,
+   105
+  ],
+  "justification": "RegSetValueExW for one of three value types",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 155,
+  "pseudocode_chars": 524,
+  "imported_calls": [
+   "RegSetValueExW",
+   "lstrlenW"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f170",
+  "split": "TEST",
+  "program": "p002",
+  "address": "0x412270",
+  "use": "CORE",
+  "labels": [
+   "NETWORK"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "webshare",
+  "function": "accept_new_connection",
+  "source": "@civetweb/src/civetweb.c",
+  "lines": [
+   19956,
+   20040
+  ],
+  "justification": "accept() and socket set-up",
+  "licence": "MIT",
+  "source_url": "https://github.com/civetweb/civetweb@d7ba35bbb649209c66e582d5a0244ba988a15159",
+  "size_bytes": 523,
+  "pseudocode_chars": 3291,
+  "imported_calls": [
+   "GetLastError",
+   "accept",
+   "closesocket",
+   "getsockname",
+   "setsockopt",
+   "strcmp",
+   "strerror"
+  ],
+  "strings": [
+   "%s: getsockname() failed: %s",
+   "%s: setsockopt(SOL_SOCKET SO_KEEPALIVE) failed: %s",
+   "%s: setsockopt(IPPROTO_TCP TCP_NODELAY) failed: %s",
+   "%s: %s is not allowed to connect"
+  ]
+ },
+ {
+  "id": "f171",
+  "split": "TEST",
+  "program": "p012",
+  "address": "0x402030",
+  "use": "CORE",
+  "labels": [
+   "DATA_DECODE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "feedget",
+  "function": "plain_text",
+  "source": "feedget.c",
+  "lines": [
+   178,
+   207
+  ],
+  "justification": "replaces character entities (&lt; &#NN; &#xHH;) by the characters they stand for",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 488,
+  "pseudocode_chars": 2623,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f172",
+  "split": "TEST",
+  "program": "p019",
+  "address": "0x4016b0",
+  "use": "SPARE",
+  "labels": [
+   "NETWORK"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "telem",
+  "function": "answer",
+  "source": "telem.c",
+  "lines": [
+   49,
+   54
+  ],
+  "justification": "builds a seven byte reply and calls sendto; the guard byte comes from a callee",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 124,
+  "pseudocode_chars": 591,
+  "imported_calls": [
+   "sendto"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f173",
+  "split": "TEST",
+  "program": "p008",
+  "address": "0x401e30",
+  "use": "CORE",
+  "labels": [
+   "PATTERN_MATCH"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "nameq",
+  "function": "in_nets",
+  "source": "nameq.c",
+  "lines": [
+   126,
+   135
+  ],
+  "justification": "returns which masked network of a table contains the address",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 81,
+  "pseudocode_chars": 741,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f174",
+  "split": "TEST",
+  "program": "p008",
+  "address": "0x402240",
+  "use": "CORE",
+  "labels": [
+   "DATA_DECODE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "nameq",
+  "function": "wide_label",
+  "source": "nameq.c",
+  "lines": [
+   94,
+   123
+  ],
+  "justification": "Punycode label to UTF-16 units",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 813,
+  "pseudocode_chars": 4235,
+  "imported_calls": [],
+  "strings": []
+ },
+ {
+  "id": "f175",
+  "split": "TEST",
+  "program": "p017",
+  "address": "0x40eb00",
+  "use": "CORE",
+  "labels": [
+   "PROCESS_CREATE"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "nodewatch",
+  "function": "uv_spawn",
+  "source": "@libuv/src/win/process.c",
+  "lines": [
+   890,
+   1155
+  ],
+  "justification": "CreateProcessW",
+  "licence": "MIT",
+  "source_url": "https://github.com/libuv/libuv@e1095c7a4373ce00cd8874d8e820de5afb25776e",
+  "size_bytes": 1315,
+  "pseudocode_chars": 7239,
+  "imported_calls": [
+   "AssignProcessToJobObject",
+   "CloseHandle",
+   "CreateProcessW",
+   "GetCurrentDirectoryW",
+   "GetEnvironmentVariableW",
+   "GetLastError",
+   "RegisterWaitForSingleObject",
+   "ResumeThread",
+   "TerminateProcess"
+  ],
+  "strings": [
+   "PATH",
+   "RegisterWaitForSingleObject",
+   "AssignProcessToJobObject"
+  ]
+ },
+ {
+  "id": "f176",
+  "split": "TEST",
+  "program": "p007",
+  "address": "0x401490",
+  "use": "CORE",
+  "labels": [
+   "FILE_READ"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "logship",
+  "function": "tail_new_bytes",
+  "source": "logship.c",
+  "lines": [
+   43,
+   63
+  ],
+  "justification": "CreateFileA then a ReadFile loop from the remembered offset; the ring buffer copy is a callee",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 285,
+  "pseudocode_chars": 2196,
+  "imported_calls": [
+   "CloseHandle",
+   "CreateFileA",
+   "GetFileSizeEx",
+   "ReadFile",
+   "SetFilePointerEx"
+  ],
+  "strings": []
+ },
+ {
+  "id": "f177",
+  "split": "TEST",
+  "program": "p017",
+  "address": "0x406f50",
+  "use": "SPARE",
+  "labels": [
+   "FILE_WRITE"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "nodewatch",
+  "function": "fs__write",
+  "source": "@libuv/src/win/fs.c",
+  "lines": [
+   1008,
+   1083
+  ],
+  "justification": "WriteFile per buffer",
+  "licence": "MIT",
+  "source_url": "https://github.com/libuv/libuv@e1095c7a4373ce00cd8874d8e820de5afb25776e",
+  "size_bytes": 423,
+  "pseudocode_chars": 2513,
+  "imported_calls": [
+   "GetLastError",
+   "SetFilePointerEx",
+   "WriteFile",
+   "_get_osfhandle"
+  ],
+  "strings": []
+ }
+]
