@@ -60,7 +60,7 @@ def test_runs_root_must_be_outside_git(tmp_path):
 def test_plan_matches_protocol():
     assert {(a, s) for a, s, r in H.PLAN["E1"]} == {("DET", None), ("RULES", None), ("AGENT", 42), ("AGENT", 7),
                                                   ("NOGROUND", 42), ("NOGROUND", 7)}
-    assert H.PLAN["E1_REPEAT20"] == [("AGENT", 42, 2), ("AGENT", 42, 3)] and H.PLAN["E2"] == [("AGENT", 42, 1)]
+    assert set(H.PLAN["E1_REPEAT20"]) == {(a, 42, r) for a in A.SLM_ARMS for r in (2, 3)} and H.PLAN["E2"] == [("AGENT", 42, 1)]
 
 
 # ---------------------------------------------------------------- execution: write-once, denominator, abort, attempts
@@ -460,16 +460,19 @@ def test_compute_end_to_end_synthetic(tmp_path):
     _export(tmp_path, "E1_AGENT_s7", [AL] * 78 + [RE] * 22)
     _export(tmp_path, "E1_REPEAT20_AGENT_s42_rep2", [AL] * 20)
     _export(tmp_path, "E1_REPEAT20_AGENT_s42_rep3", [AL] * 19 + [RE])
+    _export(tmp_path, "E1_NOGROUND_s42", [RE] * 100)
+    for r in (2, 3):
+        _export(tmp_path, f"E1_REPEAT20_NOGROUND_s42_rep{r}", [RE] * 18 + [AL] * 2)
     _export(tmp_path, "SMOKE", [AL], kind=H.DEV)
     got = M.load_results(tmp_path)
     assert "SMOKE" not in got["runs"] and sum(a["status"] == "INFRA_ABORT" for a in got["attempts"]) == 1
     m = M.compute(got["runs"], None)
-    assert m["e1_e4_arms"]["NOGROUND_s42"]["status"] == "NOT_RUN" and m["e2"]["status"] == "NOT_RUN"
+    assert m["repeatability"]["three_repeats_20_files"]["NOGROUND"]["k"] == 2 and m["e1_e4_arms"]["NOGROUND_s7"]["status"] == "NOT_RUN" and m["e2"]["status"] == "NOT_RUN"
     assert m["w1"]["AGENT_vs_DET"]["primary"]["verdict"] == "INCREASES"
     assert m["w1"]["AGENT_vs_RULES"]["primary"]["verdict"] == "DECREASES"
     assert m["w3"]["AGENT_vs_RULES"]["primary"][42]["break_even_ratio"] == 2.0
     assert m["delta_f1_agent_vs_rules"]["decision"] == "BLOCKED"
-    assert m["repeatability"]["seed42_vs_seed7_all"]["k"] == 2 and m["repeatability"]["three_repeats_20_files"]["changed_ids"] == ["c019"]
+    assert m["repeatability"]["seed42_vs_seed7_all"]["k"] == 2 and m["repeatability"]["three_repeats_20_files"]["AGENT"]["changed_ids"] == ["c019"]
     _export(tmp_path, "E1_DET", [AL] * 100, attempt=2)
     with pytest.raises(ValueError, match="TWO_COMPLETE"):
         M.load_results(tmp_path)
@@ -486,3 +489,118 @@ def test_mixed_freeze_commits_rejected(tmp_path):
     _export(tmp_path, "E1_RULES", [AL] * 3, commit="g")
     with pytest.raises(ValueError, match="MIXED_FREEZE"):
         M.load_results(tmp_path)
+
+
+# ---------------------------------------------------------------- review fixes M1-M4, L1, L5
+def test_m1_http_5xx_is_infra_but_timeout_is_not(tmp_path):
+    def with_error(msg, where):
+        rep = {"turns": [{"error": msg}]} if where == "turn" else {"group_judgments": {"groups": {"IMPORTS": {"runs": [{"error": msg}]}}}}
+        return lambda cfg, path, seed: dict(_ok(cfg, path, seed), raw={"report": rep})
+    e500 = "Ollama inference failed: HTTPError: HTTP Error 500: Internal Server Error"
+    for i, where in enumerate(("turn", "vote")):
+        res = H.execute(tmp_path / f"r{i}", _cases(tmp_path), arm="AGENT", seed=42, meta={}, runner=with_error(e500, where))
+        assert (res["status"], res["n_done"]) == ("INFRA_ABORT", 1) and "HTTP Error 500" in res["reason"]
+    for i, msg in enumerate(("Ollama inference failed: TimeoutError: timed out", "Ollama inference failed: HTTPError: HTTP Error 400: Bad Request")):
+        assert H.execute(tmp_path / f"t{i}", _cases(tmp_path), arm="AGENT", seed=42, meta={}, runner=with_error(msg, "turn"))["status"] == "COMPLETE"
+
+
+def test_m2_surrogates_survive_and_print_is_ascii(tmp_path, capsys):
+    odd = "bad \ud800 tail \u202e \u6f22"
+
+    def runner(cfg, path, seed):
+        r = _ok(cfg, path, seed)
+        r["record"]["failure"], r["raw"] = odd, {"raw": odd}
+        return r
+    out = tmp_path / "attempt1"
+    assert H.execute(out, _cases(tmp_path), arm="AGENT", seed=42, meta={"kind": H.CONFIRMATORY, "run_name": "X"}, runner=runner)["status"] == "COMPLETE"
+    assert capsys.readouterr().out.isascii()
+    assert read(out / "raw" / "C0.json")["raw"] == odd == read(out / "cases" / "C0.json")["failure"]
+    assert read(H.export(out, tmp_path / "res"))["per_file"][0]["failure"] == odd
+
+
+def test_m2_unexpected_run_level_exception_is_harness_abort_without_rerun(tmp_path):
+    def bug():
+        raise KeyError("harness bug")
+    root = tmp_path / "runs"
+    d = H.next_attempt(root, "E1_AGENT_s42")
+    res = H.execute(d, _cases(tmp_path), arm="AGENT", seed=42, meta={}, runner=_ok, infra_check=bug)
+    assert res["status"] == "HARNESS_ABORT" == H.attempt_state(d) and "bug" in res["traceback"]
+    H.verify_manifest(d)
+    with pytest.raises(H.GuardError, match="HARNESS_ABORT_NEEDS_DECISION"):
+        H.next_attempt(root, "E1_AGENT_s42")
+
+
+def _killed(tmp_path, monkeypatch=None, name="E1_DET"):
+    """An attempt as a hard kill leaves it: run_meta + one case, no marker, no manifest, one partial file."""
+    d = tmp_path / "runs" / name / "attempt1"
+    H.execute(d, _cases(tmp_path, 1), arm="DET", seed=None, runner=_ok,
+              meta={"kind": H.CONFIRMATORY, "run_name": name, "attempt": 1, "freeze_commit": "f", "previous_attempts": {}})
+    for n in ("COMPLETE.json", "MANIFEST_SHA256.json", "resources_samples.json"):
+        (d / n).unlink()
+    (d / "cases" / "C1.json.1.partial").write_bytes(b"{")
+    return d
+
+
+def test_m3_seal_adds_files_only_then_export_and_metrics_see_it(tmp_path, monkeypatch):
+    d = _killed(tmp_path)
+    with pytest.raises(H.GuardError, match="ATTEMPT_NOT_SEALED"):
+        H.next_attempt(tmp_path / "runs", "E1_DET")
+    with pytest.raises(H.GuardError, match="ATTEMPT_NOT_SEALED"):
+        H.export(d, tmp_path / "res")
+    with pytest.raises(H.GuardError, match="ATTEMPT_NOT_SEALED"):
+        H.export_all(tmp_path / "runs", tmp_path / "res")
+    with pytest.raises(H.GuardError, match="STILL_RUNNING"):      # this process wrote run_meta and is alive
+        H.seal(d, "x")
+    monkeypatch.setattr(H, "_alive", lambda m: False)
+    before = {p: p.read_bytes() for p in d.rglob("*") if p.is_file()}
+    assert H.seal(d, "power loss") == "INFRA_ABORT"
+    assert all(p.read_bytes() == b for p, b in before.items())
+    assert "power loss" in read(d / "INFRA_ABORT.json")["reason"] and read(d / "INFRA_ABORT.json")["n_done"] == 1
+    with pytest.raises(H.GuardError, match="ALREADY_SEALED"):
+        H.seal(d, "again")
+    d2 = H.next_attempt(tmp_path / "runs", "E1_DET")
+    H.execute(d2, _cases(tmp_path), arm="DET", seed=None, runner=_ok,
+              meta={"kind": H.CONFIRMATORY, "run_name": "E1_DET", "attempt": 2, "freeze_commit": "f", "previous_attempts": {"attempt1": "INFRA_ABORT"}})
+    H.export(d2, tmp_path / "only2")
+    with pytest.raises(ValueError, match="ATTEMPT_NOT_EXPORTED"):
+        M.load_results(tmp_path / "only2")
+    assert len(H.export_all(tmp_path / "runs", tmp_path / "all")) == 2
+    got = M.load_results(tmp_path / "all")
+    assert [a["status"] for a in got["attempts"]] == ["INFRA_ABORT", "COMPLETE"] and set(got["runs"]) == {"E1_DET"}
+
+
+def test_m3_seal_attempt_killed_before_run_meta(tmp_path):
+    d = tmp_path / "runs" / "E1_DET" / "attempt1"
+    d.mkdir(parents=True)
+    assert H.seal(d, "killed") == "INFRA_ABORT"
+    H.export(d, tmp_path / "res")
+    assert M.load_results(tmp_path / "res")["attempts"][0]["n_done"] == 0
+
+
+def test_m3_write_once_leaves_no_truncated_json(tmp_path, monkeypatch):
+    def killed(a, b):
+        raise KeyboardInterrupt
+    monkeypatch.setattr(os, "rename", killed)
+    with pytest.raises(KeyboardInterrupt):
+        write_once(tmp_path / "x.json", {"a": 1})
+    assert not (tmp_path / "x.json").exists()
+
+
+def test_signature_differences_between_arms():
+    a, b = _rows([AL] * 3, signature_status="VALID"), _rows([AL] * 3, signature_status="VALID")
+    b[1]["signature_status"] = "NOT_CHECKED"
+    d = M.signature_differences({"RULES": a, "AGENT_s42": b})
+    assert (d["n"], d["n_different"], list(d["cases"])) == (3, 1, ["c001"])
+
+
+def test_end_check_and_committed_sha(tmp_path):
+    assert H.blob_sha("evaluation/task10/PROTOCOL.md") == H.PROTOCOL_SHA       # LF blob, whatever autocrlf does
+    e = H.end_check("0" * 40)
+    assert e["ok"] is False and e["head_is_freeze"] is False
+    res = H.execute(tmp_path / "r", _cases(tmp_path), arm="DET", seed=None, meta={}, runner=_ok, final_check=lambda: e)
+    assert res["status"] == "COMPLETE" and read(tmp_path / "r" / "COMPLETE.json")["end_check"]["ok"] is False
+
+
+def test_check_command_refuses_without_freeze(capsys):
+    assert H.main(["check", "--freeze-commit", FREEZE]) == 2
+    assert "HEAD_NOT_FREEZE" in capsys.readouterr().err

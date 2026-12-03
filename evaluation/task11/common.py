@@ -22,11 +22,19 @@ def file_sha(path) -> str:
 
 
 def write_once(path: Path, obj: Any) -> str:
-    """Create `path`; FileExistsError if it exists (never overwrites). Returns the SHA-256 of the written bytes."""
-    raw = obj if isinstance(obj, bytes) else (json.dumps(obj, ensure_ascii=False, indent=1, default=str) + "\n").encode("utf-8")
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "xb") as f:
+    """Create `path` atomically; FileExistsError if it exists (never overwrites). Returns the SHA-256 of the bytes.
+    A lone surrogate inside a JSON string becomes its \\udXXX escape, so reading the file gives the same string back.
+    A killed process can leave only a `*.partial` file, never a truncated JSON file."""
+    path = Path(path)
+    raw = obj if isinstance(obj, bytes) else (json.dumps(obj, ensure_ascii=False, indent=1, default=str) + "\n").encode(
+        "utf-8", "backslashreplace")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists():
+        raise FileExistsError(str(path))
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.partial")
+    with open(tmp, "xb") as f:
         f.write(raw)
+    os.rename(tmp, path)   # Windows: fails if `path` appeared meanwhile
     return hashlib.sha256(raw).hexdigest()
 
 

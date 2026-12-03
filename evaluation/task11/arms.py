@@ -8,6 +8,7 @@ AGENT     product contract investigation-v5.2 through dacn.mvp.scan_file (cache 
 from __future__ import annotations
 
 import json
+import re
 from functools import partial
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -110,7 +111,7 @@ def make_record(status, pred, proposed, effective, **kw):
     base = {"status": status, "detector_label": pred.get("predicted_label"), "raw_score": pred.get("raw_score"),
             "proposed_action": proposed, "effective_action": effective, "risk_assessment": None, "group_labels": None,
             "blocking_flags": None, "advisory_flags": None, "valid_final": None, "citations_checkable": None,
-            "n_refs": None, "slm_calls": 0, "slm_latency_s": None, "failure": None}
+            "n_refs": None, "signature_status": None, "slm_calls": 0, "slm_latency_s": None, "failure": None}
     unknown = set(kw) - set(base)
     if unknown:
         raise KeyError(unknown)
@@ -138,7 +139,7 @@ def run_rules(cfg, path, seed=None):
     pol = d["recommendation"]
     fail = (rec.reason_code or "DETECTOR_FAILED") if not pred else None if ev else "T0_STRUCTURE_MISSING"
     r = make_record("OK" if fail is None else "T0_INCOMPLETE", pred, pol["agent_proposed_action"], pol["action"],
-                    failure=fail, blocking_flags=pol["flag_classes"]["blocking"],
+                    failure=fail, signature_status=v5._sig_status(st), blocking_flags=pol["flag_classes"]["blocking"],
                     advisory_flags=pol["flag_classes"]["advisory"],
                     group_labels={g: v["consensus"]["label"] for g, v in d["groups"].items() if v["status"] == "JUDGED"})
     return {"record": r, "raw": {"map_version": MAP_VERSION, "decision": d, "trusted_collection": log, "case": st}}
@@ -174,7 +175,7 @@ def run_noground(cfg, path, seed, planner=None):
     lat = [t["latency_s"] for t in rep["turns"] if t.get("latency_s") is not None]
     r = make_record(rep["status"], pred, act, act or FAIL_CLOSED, risk_assessment=(final or {}).get("risk_assessment"),
                     valid_final=final is not None, slm_calls=len(rep["turns"]), slm_latency_s=round(sum(lat), 2),
-                    failure=rep.get("failure"))
+                    failure=rep.get("failure"), signature_status=v5._sig_status(rep["final_state"]))
     return {"record": r, "raw": {"report": rep}}
 
 
@@ -206,6 +207,7 @@ def run_agent(cfg, path, seed, investigate=None):
                     risk_assessment=scan["risk_assessment"], group_labels=scan["group_labels"],
                     blocking_flags=fl.get("blocking"), advisory_flags=fl.get("advisory"),
                     valid_final=rep.get("final") is not None, citations_checkable=ok, n_refs=n,
+                    signature_status=v5._sig_status(rep["final_state"]) if rep.get("final_state") else None,
                     slm_calls=len(rep.get("turns", [])) + len(votes), slm_latency_s=round(sum(lat), 2),
                     failure=rep.get("failure") if rep else scan["overall_status"])
     return {"record": r, "raw": {"scan_record": scan, "report": rep}}
@@ -213,11 +215,12 @@ def run_agent(cfg, path, seed, investigate=None):
 
 RUNNERS = {"DET": run_det, "RULES": run_rules, "NOGROUND": run_noground, "AGENT": run_agent}
 INFRA_MARKS = ("ConnectionRefusedError", "ConnectionResetError", "RemoteDisconnected", "WinError 10061", "WinError 10054")
+HTTP_5XX = re.compile(r"HTTP Error 5\d\d")   # e.g. the model cannot be loaded (out of VRAM) or its runner crashed
 
 
 def transport_failure(raw: Dict[str, Any]) -> Optional[str]:
-    """Connection-level Ollama failure inside any turn / J vote. Timeouts are NOT infrastructure (stay in denominator)."""
+    """Connection-level or HTTP 5xx Ollama failure inside any turn / J vote. Timeouts are NOT infrastructure (stay in denominator)."""
     rep = raw.get("report") or {}
     errs = [t.get("error") for t in rep.get("turns", [])] + [rep.get("failure")]
     errs += [r.get("error") for g in (rep.get("group_judgments") or {}).get("groups", {}).values() for r in g.get("runs", [])]
-    return next((e for e in errs if e and any(m in e for m in INFRA_MARKS)), None)
+    return next((e for e in errs if e and (HTTP_5XX.search(e) or any(m in e for m in INFRA_MARKS))), None)

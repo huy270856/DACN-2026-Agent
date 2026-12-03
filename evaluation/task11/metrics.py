@@ -203,6 +203,16 @@ def change_rate(*runs: List[Dict]) -> Dict[str, Any]:
     return dict(wilson(len(changed), len(ids)), changed_ids=changed)
 
 
+def signature_differences(runs: Dict[str, List[Dict]]) -> Dict[str, Any]:
+    """Cases whose committed signature status is not the same in every arm that collects T0 (DET does not)."""
+    if len(runs) < 2:
+        return {"status": "NOT_RUN"}
+    by = {k: {r["id"]: r.get("signature_status") for r in v} for k, v in runs.items()}
+    ids = set.intersection(*(set(b) for b in by.values()))
+    diff = {i: {k: b[i] for k, b in by.items()} for i in sorted(ids) if len({b[i] for b in by.values()}) > 1}
+    return {"runs": sorted(by), "n": len(ids), "n_different": len(diff), "cases": diff}
+
+
 # ------------------------------------------------------------------------------------------------ driver
 def compute(runs: Dict[str, Dict[str, Any]], labels: Optional[List[Dict]]) -> Dict[str, Any]:
     """runs: run_name -> exported payload of the COMPLETE attempt. Missing runs are NOT_RUN, never filled in."""
@@ -235,8 +245,11 @@ def compute(runs: Dict[str, Dict[str, Any]], labels: Optional[List[Dict]]) -> Di
         "seed42_vs_seed7_all": change_rate(ag[42], ag[7]) if ag[42] and ag[7] else {"status": "NOT_RUN"},
         "noground_seed42_vs_seed7_all": change_rate(rows("E1_NOGROUND_s42"), rows("E1_NOGROUND_s7"))
         if "E1_NOGROUND_s42" in runs and "E1_NOGROUND_s7" in runs else {"status": "NOT_RUN"}}
-    r2, r3 = rows("E1_REPEAT20_AGENT_s42_rep2"), rows("E1_REPEAT20_AGENT_s42_rep3")
-    out["repeatability"]["three_repeats_20_files"] = change_rate(ag[42], r2, r3) if ag[42] and r2 and r3 else {"status": "NOT_RUN"}
+    out["repeatability"]["three_repeats_20_files"] = {}
+    for arm in ("AGENT", "NOGROUND"):
+        reps = [rows(f"E1_{arm}_s42"), rows(f"E1_REPEAT20_{arm}_s42_rep2"), rows(f"E1_REPEAT20_{arm}_s42_rep3")]
+        out["repeatability"]["three_repeats_20_files"][arm] = change_rate(*reps) if all(reps) else {"status": "NOT_RUN"}
+    out["signature_status_differences"] = signature_differences({k: rows(n) for k, n in names.items() if n in runs and k != "DET"})
     e2 = runs.get("E2_AGENT_s42")
     out["e2"] = e2_metrics(e2["per_file"], labels) if e2 and labels else {"status": "NOT_RUN"}
     return out
@@ -244,15 +257,17 @@ def compute(runs: Dict[str, Dict[str, Any]], labels: Optional[List[Dict]]) -> Di
 
 def load_results(folder: Path) -> Dict[str, Any]:
     """COMPLETE confirmatory attempts (exactly one per run) + the list of every exported attempt, aborted ones included."""
-    runs, attempts, sources, freezes = {}, [], {}, set()
+    runs, attempts, sources, freezes, needed = {}, [], {}, set(), set()
     for p in sorted(Path(folder).glob("*.json")):
         d = read(p)
         meta = d.get("meta") if isinstance(d, dict) else None
         if not meta or meta.get("kind") != "INDEPENDENT_CONFIRMATORY":
             continue   # DEV smoke and other files never enter confirmatory numbers
         attempts.append({"file": p.name, "run": meta["run_name"], "attempt": meta["attempt"], "status": d["end"]["status"],
-                         "reason": d["end"]["reason"], "n_done": d["end"]["n_done"]})
-        freezes.add(meta["freeze_commit"])
+                         "reason": d["end"]["reason"], "n_done": d["end"]["n_done"], "end_check": d["end"].get("end_check")})
+        freezes |= {meta["freeze_commit"]} - {None}   # None: killed before run_meta.json existed
+        needed |= {(meta["run_name"], int(k[7:])) for k in meta.get("previous_attempts") or {}}
+        needed |= {(meta["run_name"], i) for i in range(1, meta["attempt"])}
         if d["end"]["status"] != "COMPLETE":
             continue
         if meta["run_name"] in runs:
@@ -260,6 +275,9 @@ def load_results(folder: Path) -> Dict[str, Any]:
         if sorted(r["id"] for r in d["per_file"]) != sorted(meta["case_ids"]) or len(d["per_file"]) != meta["n"]:
             raise ValueError("INCOMPLETE_DENOMINATOR " + meta["run_name"])
         runs[meta["run_name"]], sources[p.name] = d, file_sha(p)
+    missing = sorted(needed - {(x["run"], x["attempt"]) for x in attempts})
+    if missing:
+        raise ValueError(f"ATTEMPT_NOT_EXPORTED {missing}: aborted attempts must be reported too")
     if len(freezes) > 1:
         raise ValueError(f"MIXED_FREEZE_COMMITS {freezes}")
     return {"runs": runs, "attempts": attempts, "sources": sources}

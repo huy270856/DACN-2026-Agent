@@ -1,8 +1,10 @@
-"""TASK 11 harness (`task11-harness-v1`) for E1 / E2 / E4.
+"""TASK 11 harness (`task11-harness-v2`) for E1 / E2 / E4.
 
   run    one arm, one seed, one repetition over a frozen cohort (confirmatory). Refuses: --use-cache, a dirty tree,
          HEAD != --freeze-commit, a changed PROTOCOL, an ADDENDUM that is not FROZEN, a wrong Ollama / model / detector,
          changed input files, an arm that already completed.
+  check  every guard of `run` without starting anything.
+  seal   add the missing marker + manifest to an attempt whose process was killed (new files only).
   smoke  DEV only, files outside the cohort.
   export compact, path-redacted records of a finished run -> evaluation/task11/results/ (Git).
 
@@ -29,7 +31,7 @@ from typing import Any, Callable, Dict, List, Optional
 from evaluation.task11 import arms as A
 from evaluation.task11.common import HERE, ROOT, expand, file_sha, has_user_path, read, redact, write_once
 
-VERSION = "task11-harness-v1"
+VERSION = "task11-harness-v2"
 DEFAULT_RUNS = Path(r"D:\dacn_task11\runs")
 DEFAULT_LAB = Path(r"D:\dacn_task11\e2_lab")
 PROTOCOL_SHA = "a951a17dd7f6c6ef2ce7ec29516e29247fa5a22e30d31673ce143d171de66a17"
@@ -37,9 +39,9 @@ CONFIRMATORY, DEV = "INDEPENDENT_CONFIRMATORY", "DEV_SMOKE"
 # The only untracked paths tolerated (owner files that existed before TASK 11; no run imports or reads them).
 ALLOWED_UNTRACKED = (".claude/", "docs/ARCHITECTURE.md", "docs/HANDOFF.md", "docs/REVIEW.md", "docs/TASK.md")
 MIN_FREE_BYTES = 5 * 1024 ** 3
-# cohort -> allowed (arm, seed, rep). rep 1 = main run; reps 2 and 3 exist only for AGENT seed 42 on the 20-file subset.
+# cohort -> allowed (arm, seed, rep). rep 1 = main run; reps 2 and 3: every SLM arm, seed 42, on the 20-file subset.
 PLAN = {"E1": [("DET", None, 1), ("RULES", None, 1), ("AGENT", 42, 1), ("AGENT", 7, 1), ("NOGROUND", 42, 1), ("NOGROUND", 7, 1)],
-        "E1_REPEAT20": [("AGENT", 42, 2), ("AGENT", 42, 3)],
+        "E1_REPEAT20": [("AGENT", 42, 2), ("AGENT", 42, 3), ("NOGROUND", 42, 2), ("NOGROUND", 42, 3)],
         "E2": [("AGENT", 42, 1)]}
 
 
@@ -93,6 +95,17 @@ def confirmatory_guard(freeze_commit: str, use_cache: bool) -> None:
     check_guards(use_cache=use_cache, freeze_commit=freeze_commit, head=git("rev-parse", "HEAD").strip(),
                  porcelain=git("status", "--porcelain", "--untracked-files=all"), protocol=protocol,
                  addendum=(HERE / "ADDENDUM.md").read_text(encoding="utf-8"))
+
+
+def blob_sha(rel: str) -> str:
+    """SHA-256 of the committed content (`git show HEAD:<rel> | sha256sum`): independent of core.autocrlf."""
+    return hashlib.sha256(subprocess.run(["git", "show", f"HEAD:{rel}"], cwd=ROOT, capture_output=True, check=True).stdout).hexdigest()
+
+
+def end_check(freeze_commit: str) -> Dict[str, Any]:
+    """HEAD and tree re-checked when a run ends. Recorded with the run and repeated in the metrics file."""
+    head, bad = git("rev-parse", "HEAD").strip(), tree_problems(git("status", "--porcelain", "--untracked-files=all"))
+    return {"head": head, "head_is_freeze": head == freeze_commit, "tree_problems": bad, "ok": head == freeze_commit and not bad}
 
 
 def outside_git(p: Path) -> Path:
@@ -246,33 +259,77 @@ def run_name(cohort, arm, seed, rep):
     return f"{cohort}_{arm}" + (f"_s{seed}" if seed is not None else "") + (f"_rep{rep}" if rep != 1 else "")
 
 
+STATES = ("HARNESS_ABORT", "INFRA_ABORT", "COMPLETE")
+
+
 def attempt_state(d: Path) -> str:
-    return "COMPLETE" if (d / "COMPLETE.json").exists() else "INFRA_ABORT"   # no marker = killed run = aborted
+    """UNSEALED = still running, or killed before its marker / manifest was written."""
+    if not (d / "MANIFEST_SHA256.json").exists():
+        return "UNSEALED"
+    return next((s for s in STATES if (d / f"{s}.json").exists()), "UNSEALED")
+
+
+def _alive(meta: Dict[str, Any]) -> bool:
+    import psutil
+    try:
+        return abs(psutil.Process(meta["process"]["pid"]).create_time() - meta["process"]["create_time"]) < 1
+    except (KeyError, psutil.Error):
+        return False
+
+
+def seal(d: Path, reason: str) -> str:
+    """Killed attempt -> INFRA_ABORT marker + manifest. Creates new files only; refuses a sealed or running attempt."""
+    if not re.fullmatch(r"attempt\d+", d.name) or not d.is_dir():
+        raise GuardError(f"NOT_AN_ATTEMPT_DIRECTORY: {d}")
+    if attempt_state(d) != "UNSEALED":
+        raise GuardError(f"ALREADY_SEALED: {d}")
+    if not (d / "run_meta.json").exists():
+        write_once(d / "run_meta.json", {"kind": CONFIRMATORY, "run_name": d.parent.name, "attempt": int(d.name[7:]),
+                                         "freeze_commit": None, "n": None, "case_ids": [],
+                                         "note": "process was killed before run_meta.json existed; written by seal"})
+    elif _alive(read(d / "run_meta.json")):
+        raise GuardError(f"ATTEMPT_STILL_RUNNING: {d}")
+    if not any((d / f"{s}.json").exists() for s in STATES):
+        write_once(d / "INFRA_ABORT.json", {
+            "status": "INFRA_ABORT", "reason": redact(f"KILLED_WITHOUT_MARKER: {reason}"), "sealed_at": now(),
+            "n_done": len(list((d / "cases").glob("*.json"))), "n_planned": read(d / "run_meta.json").get("n"),
+            "finished_at": None, "wall_s": None, "throughput_files_per_min": None, "resources": None, "end_check": None})
+    write_once(d / "MANIFEST_SHA256.json", manifest(d))
+    return attempt_state(d)
 
 
 def next_attempt(root: Path, name: str) -> Path:
-    """A new directory per attempt. Refused when a COMPLETE attempt exists: every arm runs exactly once."""
+    """A new directory per attempt. Refused after COMPLETE (every arm runs exactly once), after HARNESS_ABORT (a harness
+    bug: stop and report), and while an attempt is UNSEALED."""
     base = root / name
     old = sorted(base.glob("attempt*"), key=lambda p: int(p.name[7:])) if base.is_dir() else []
-    if any(attempt_state(p) == "COMPLETE" for p in old):
+    states = {p.name: attempt_state(p) for p in old}
+    if "COMPLETE" in states.values():
         raise GuardError(f"ARM_ALREADY_COMPLETE: {name}; PROTOCOL section 6 forbids a second run")
+    if "HARNESS_ABORT" in states.values():
+        raise GuardError(f"HARNESS_ABORT_NEEDS_DECISION: {name} {states}; no automatic rerun, stop and report")
+    if "UNSEALED" in states.values():
+        raise GuardError(f"ATTEMPT_NOT_SEALED: {name} {states}; use `seal` if its process was killed")
     return base / f"attempt{len(old) + 1}"
 
 
 # ------------------------------------------------------------------------------------------------ execution
 def execute(out: Path, cases: List[Dict[str, Any]], *, arm: str, seed: Optional[int], meta: Dict[str, Any],
-            runner: Optional[Callable] = None, infra_check: Optional[Callable[[], None]] = None) -> Dict[str, Any]:
-    """Run every case once, write-once. InfraError / input drift / interrupt / trace I/O error -> INFRA_ABORT (the
-    directory is kept and never resumed). Any other per-case exception is recorded, counted, and gets the fail-closed
-    MANUAL_REVIEW action."""
+            runner: Optional[Callable] = None, infra_check: Optional[Callable[[], None]] = None,
+            final_check: Optional[Callable[[], Dict[str, Any]]] = None) -> Dict[str, Any]:
+    """Run every case once, write-once. InfraError / input drift / interrupt / trace I/O error -> INFRA_ABORT; any other
+    exception outside a case runner -> HARNESS_ABORT (harness bug, no rerun). The directory is kept, never resumed. A
+    per-case exception is recorded, counted, and gets the fail-closed MANUAL_REVIEW action."""
     from dacn.config import AppConfig
+    import psutil
     runner = runner or A.RUNNERS[arm]
     out.mkdir(parents=True)   # FileExistsError if this attempt exists
     write_once(out / "run_meta.json", dict(meta, harness_version=VERSION, arm=arm, seed=seed, n=len(cases),
+                                           process={"pid": os.getpid(), "create_time": psutil.Process().create_time()},
                                            started_at=now(), case_ids=[c["id"] for c in cases]))
-    done, abort, t_run, sampler = 0, None, time.monotonic(), Sampler()
-    with sampler:
-        try:
+    done, status, reason, tb, t_run, sampler = 0, "COMPLETE", None, None, time.monotonic(), Sampler()
+    try:
+        with sampler:
             for c in cases:
                 if shutil.disk_usage(out).free < MIN_FREE_BYTES:
                     raise A.InfraError("DISK_LOW")
@@ -299,19 +356,24 @@ def execute(out: Path, cases: List[Dict[str, Any]], *, arm: str, seed: Optional[
                 write_once(out / "cases" / f"{c['id']}.json", redact(rec))
                 done += 1
                 print(c["id"], arm, seed, rec["status"], rec["detector_label"], rec["proposed_action"], "->",
-                      rec["effective_action"], rec["latency_s"], redact(str(rec["failure"] or ""))[:120], flush=True)
+                      rec["effective_action"], rec["latency_s"], ascii(redact(str(rec["failure"] or ""))[:120]), flush=True)
                 if lost:
-                    raise A.InfraError("OLLAMA_CONNECTION_LOST: " + lost[:200])
+                    raise A.InfraError("OLLAMA_TRANSPORT_FAILURE: " + lost[:200])
                 if infra_check:
                     infra_check()
-        except (A.InfraError, KeyboardInterrupt, OSError) as exc:
-            abort = f"{type(exc).__name__}: {exc}"
+    except BaseException as exc:   # every end of a run gets a marker and a manifest
+        infra = isinstance(exc, (A.InfraError, KeyboardInterrupt, OSError)) and not isinstance(exc, FileExistsError)
+        status, reason, tb = "INFRA_ABORT" if infra else "HARNESS_ABORT", f"{type(exc).__name__}: {exc}", traceback.format_exc()
     wall = time.monotonic() - t_run
-    res = {"status": "INFRA_ABORT" if abort else "COMPLETE", "reason": redact(abort), "n_done": done,
+    try:
+        end = final_check() if final_check else None
+    except Exception as exc:
+        end = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+    res = {"status": status, "reason": redact(reason), "traceback": redact(tb), "end_check": redact(end), "n_done": done,
            "n_planned": len(cases), "finished_at": now(), "wall_s": round(wall, 2),
            "throughput_files_per_min": round(done / wall * 60, 3) if done and wall else None, "resources": sampler.summary()}
     write_once(out / "resources_samples.json", sampler.samples())
-    write_once(out / ("INFRA_ABORT.json" if abort else "COMPLETE.json"), res)
+    write_once(out / f"{status}.json", res)
     write_once(out / "MANIFEST_SHA256.json", manifest(out))
     return res
 
@@ -339,6 +401,25 @@ def ollama_infra_check() -> None:
     raise A.InfraError("OLLAMA_UNAVAILABLE")
 
 
+def check_all(a) -> Dict[str, Any]:
+    """Every guard of `run`, for all cohorts, without creating a directory or calling the model."""
+    confirmatory_guard(a.freeze_commit, False)
+    outside_git(a.runs_root)
+    n = {}
+    for cohort in PLAN:
+        cases = load_cohort(cohort, a.lab)
+        bad = {c["id"]: p for c in cases if (p := input_problem(c))}
+        if bad:
+            raise GuardError(f"INPUT_DRIFT_BEFORE_RUN: {cohort} {bad}")
+        n[cohort] = len(cases)
+    info = probe()
+    check_ollama(info)
+    environment(info)   # verifies the detector artifact
+    runs = {run_name(c, *r): [attempt_state(p) for p in sorted((a.runs_root / run_name(c, *r)).glob("attempt*"))]
+            for c, rs in PLAN.items() for r in rs}
+    return {"status": "READY", "freeze_commit": a.freeze_commit, "inputs_verified": n, "ollama": info["version"], "attempts": runs}
+
+
 def run_confirmatory(a) -> Dict[str, Any]:
     confirmatory_guard(a.freeze_commit, a.use_cache)
     if (a.arm, a.seed, a.rep) not in PLAN[a.cohort]:
@@ -353,15 +434,15 @@ def run_confirmatory(a) -> Dict[str, Any]:
         check_ollama(info)
     name = run_name(a.cohort, a.arm, a.seed, a.rep)
     out = next_attempt(root, name)
-    man = HERE / "cohort" / ("e2_manifest.json" if a.cohort == "E2" else "e1_manifest.json")
+    man = "evaluation/task11/cohort/" + ("e2_manifest.json" if a.cohort == "E2" else "e1_manifest.json")
     meta = {"kind": CONFIRMATORY, "track": "RAW_PE_E2E", "cohort": a.cohort, "rep": a.rep, "run_name": name,
             "attempt": int(out.name[7:]),
             "previous_attempts": {p.name: attempt_state(p) for p in sorted(out.parent.glob("attempt*"))},
             "freeze_commit": a.freeze_commit, "protocol_sha256": PROTOCOL_SHA,
-            "addendum_sha256": file_sha(HERE / "ADDENDUM.md"), "cohort_manifest_sha256": file_sha(man),
+            "addendum_sha256": blob_sha("evaluation/task11/ADDENDUM.md"), "cohort_manifest_sha256": blob_sha(man),
             "environment": environment(info)}
-    return dict(execute(out, cases, arm=a.arm, seed=a.seed, meta=meta, infra_check=ollama_infra_check if slm else None),
-                dir=str(out))
+    return dict(execute(out, cases, arm=a.arm, seed=a.seed, meta=meta, infra_check=ollama_infra_check if slm else None,
+                        final_check=lambda: end_check(a.freeze_commit)), dir=str(out))
 
 
 def run_smoke(a) -> Dict[str, Any]:
@@ -389,6 +470,8 @@ def run_smoke(a) -> Dict[str, Any]:
 # ------------------------------------------------------------------------------------------------ export to Git
 def export(run_dir: Path, dest_root: Path = HERE / "results") -> Path:
     """Compact records + metadata only (no model text, strings or PE bytes). Aborted attempts are exported too."""
+    if attempt_state(run_dir) == "UNSEALED":
+        raise GuardError(f"ATTEMPT_NOT_SEALED: {run_dir}; use `seal` if its process was killed")
     verify_manifest(run_dir)
     meta = read(run_dir / "run_meta.json")
     end = read(run_dir / f"{attempt_state(run_dir)}.json")
@@ -401,6 +484,15 @@ def export(run_dir: Path, dest_root: Path = HERE / "results") -> Path:
                         else f"DEV_{meta['run_name']}.json")
     write_once(dest, payload)
     return dest
+
+
+def export_all(root: Path, dest_root: Path = HERE / "results") -> List[Path]:
+    """Every attempt of every confirmatory run, aborted ones included. Nothing is written if one attempt is unsealed."""
+    dirs = [d for d in sorted(Path(root).glob("*/attempt*")) if d.parent.name != "_DEV"]
+    bad = [str(d) for d in dirs if attempt_state(d) == "UNSEALED"]
+    if bad:
+        raise GuardError(f"ATTEMPT_NOT_SEALED: {bad}")
+    return [export(d, dest_root) for d in dirs]
 
 
 def main(argv=None):
@@ -420,19 +512,39 @@ def main(argv=None):
         else:
             p.add_argument("--files", nargs="+", required=True)
     e = sub.add_parser("export")
-    e.add_argument("--run-dir", type=Path, required=True)
+    g = e.add_mutually_exclusive_group(required=True)
+    g.add_argument("--run-dir", type=Path)
+    g.add_argument("--all", action="store_true")
+    e.add_argument("--runs-root", type=Path, default=DEFAULT_RUNS)
+    s = sub.add_parser("seal")
+    s.add_argument("--run-dir", type=Path, required=True)
+    s.add_argument("--reason", required=True)
+    k = sub.add_parser("check")
+    k.add_argument("--freeze-commit", required=True)
+    k.add_argument("--runs-root", type=Path, default=DEFAULT_RUNS)
+    k.add_argument("--lab", type=Path, default=DEFAULT_LAB)
     a = ap.parse_args(argv)
-    if a.cmd == "export":
-        print(export(a.run_dir))
-        return 0
+    if a.cmd in ("export", "seal", "check"):
+        try:
+            if a.cmd == "check":
+                print(json.dumps(check_all(a), indent=1))
+            elif a.cmd == "seal":
+                print(seal(a.run_dir, a.reason))
+            else:
+                for p in export_all(a.runs_root) if a.all else [export(a.run_dir)]:
+                    print(ascii(str(p)))
+            return 0
+        except (GuardError, ValueError, RuntimeError) as exc:
+            print("REFUSED", ascii(str(exc)), file=sys.stderr)
+            return 2
     if (a.seed is None) == (a.arm in A.SLM_ARMS):
         ap.error("--seed is required for SLM arms and forbidden for DET / RULES")
     try:
         res = run_confirmatory(a) if a.cmd == "run" else run_smoke(a)
     except GuardError as exc:
-        print("REFUSED", exc, file=sys.stderr)
+        print("REFUSED", ascii(str(exc)), file=sys.stderr)
         return 2
-    print(json.dumps({k: v for k, v in res.items() if k != "resources"}, ensure_ascii=False))
+    print(json.dumps({k: v for k, v in res.items() if k not in ("resources", "traceback")}))
     return 0 if res["status"] == "COMPLETE" else 3
 
 

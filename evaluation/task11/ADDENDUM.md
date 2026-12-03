@@ -22,9 +22,11 @@ Mỗi dòng chạy đúng một lần:
 | E1 | AGENT | 7 | 100 | E4, W1 |
 | E1 | NOGROUND | 42, 7 | 100 mỗi seed | E4 |
 | E1_REPEAT20 | AGENT | 42 (rep 2, rep 3) | 20 mỗi lần | độ lặp lại 3 lần |
+| E1_REPEAT20 | NOGROUND | 42 (rep 2, rep 3) | 20 mỗi lần | độ lặp lại 3 lần |
 | E2 | AGENT | 42 | 20 | E2 |
 
-- **Đo lặp 3 lần trên 20 file** = run chính (rep 1) + 2 run thêm, mỗi run một thư mục riêng. Rep 2 và rep 3 không được dùng cho bất kỳ metric nào khác.
+- **Đo lặp 3 lần trên 20 file**, cho **cả hai arm có SLM** (PROTOCOL §5) = run chính seed 42 (rep 1) + 2 run thêm của chính arm đó, mỗi run một thư mục riêng. Rep 2 và rep 3 không được dùng cho bất kỳ metric nào khác.
+- **Thời gian máy ước tính** (thô, từ smoke DEV, 2 file mỗi arm): khoảng 4 giờ cho toàn bộ, chưa tính timeout và chạy lại sau abort.
 - **20 file con** đã cố định trong `cohort/e1_manifest.json` (`repeat_subset`): 7 SYSTEM, 7 PROGRAM_FILES, 6 THIRD_PARTY, lấy các file có `sha256("task11-repeat-v1:" + sha256_file)` nhỏ nhất ở mỗi tầng. Không phụ thuộc kết quả.
 
 ## 3. Arm NOGROUND: `investigation-nog-2` (opt-in, v5.2 không đổi)
@@ -120,7 +122,8 @@ Danh sách cố ý rộng hơn mức cần. Nó là ảnh chụp trước commit
 - **RULES:** fact "cấu trúc khác" = rule `SEC_*`, `ENTRY_*`, `HDR_*`, `GEN_*`, `EXP_*` không thuộc nhóm STRONG. Lựa chọn này chỉ ảnh hưởng nhãn COMMON_IN_BENIGN hay IRRELEVANT, không đổi hành động. Nếu thiếu evidence `static.pe_structure`, các nhóm ghi là chưa phán đoán và policy ra `MANUAL_REVIEW`; `flags` vẫn là `[]`.
 - **DET / RULES:** không có SLM nên "final hợp lệ" là `NOT_APPLICABLE`. Detector không ra nhãn → `MANUAL_REVIEW`.
 - **Final có trích dẫn kiểm được (AGENT):** có final, có ≥ 1 handle được trích trong findings, và mọi handle đều trỏ tới item đã commit mà model đã thấy. Điều này không chứng minh bằng chứng suy ra được nhận định.
-- **Độ bất định:** báo tỷ lệ file đổi `effective_action` giữa seed 42 và 7 (100 file) và giữa 3 lần lặp (20 file).
+- **Độ bất định:** cho cả AGENT và NOGROUND, báo tỷ lệ file đổi `effective_action` giữa seed 42 và 7 (100 file) và giữa 3 lần lặp (20 file).
+- **Chữ ký:** mỗi arm tự thu thập T0 nên trạng thái chữ ký có thể khác nhau giữa các arm (ví dụ PowerShell timeout). Metric đếm số ca E1 có `signature_status` khác nhau giữa các run RULES, NOGROUND và AGENT.
 
 ## 10. Guard của harness
 Run confirmatory bị từ chối khi:
@@ -136,11 +139,20 @@ Run confirmatory bị từ chối khi:
 
 **Cây Git sạch:** từ chối mọi thay đổi trên file đã track, và từ chối **mọi** file untracked, trừ đúng các mục có sẵn từ trước của Owner: `.claude/`, `docs/ARCHITECTURE.md`, `docs/HANDOFF.md`, `docs/REVIEW.md`, `docs/TASK.md`. Không run nào import hay đọc các file này. Quy tắc này chặt hơn yêu cầu "file untracked trong vùng source/evaluation".
 
+**Kiểm lại khi kết thúc:** cuối mỗi run, harness đọc lại `HEAD` và trạng thái cây Git, ghi vào `end_check` và đưa vào file metric. REPORT phải nêu mọi run có `ok = false`.
+
+**Cách tính SHA-256:** `addendum_sha256` và `cohort_manifest_sha256` tính trên nội dung đã commit (`git show HEAD:<file> | sha256sum`), giống PROTOCOL, nên không phụ thuộc `core.autocrlf=true`. Băm thẳng file trong thư mục làm việc có thể ra giá trị khác nếu Git đổi LF thành CRLF khi checkout. SHA-256 của trace và PE tính trên byte trên đĩa.
+
 **Freeze:** mọi run chạy khi `HEAD` là commit freeze. Ghi SHA của commit freeze vào file khác sẽ tạo commit mới, nên chỉ làm sau khi chạy xong.
 
 ## 11. Stopping rule (PROTOCOL §6) trong code
 - Mỗi run một thư mục `D:\dacn_task11\runs\<run>\attempt<k>`, ghi một lần, có manifest SHA-256. Không có chức năng resume hay chạy lại từng ca.
-- **INFRA_ABORT:** Ollama mất kết nối, đổi version hoặc digest; ổ đĩa còn < 5 GiB; không ghi được trace; detector không nạp được; file cohort bị đổi giữa run; bị ngắt tay. Thư mục bị kill không có marker cũng tính là INFRA_ABORT. Arm chạy lại **toàn bộ** ở `attempt<k+1>`, thư mục cũ giữ nguyên, báo cáo cả hai.
+- **INFRA_ABORT:** Ollama mất kết nối, trả **HTTP 5xx** (ví dụ không nạp được model vì thiếu VRAM, runner crash), đổi version hoặc digest; ổ đĩa còn < 5 GiB; không ghi được trace; detector không nạp được; file cohort bị đổi giữa run; bị ngắt tay. Arm chạy lại **toàn bộ** ở `attempt<k+1>`, thư mục cũ giữ nguyên, báo cáo cả hai.
+- Nếu HTTP 5xx lặp lại ở đúng một file trong hai attempt thì dừng và báo Planner, không chạy lại tiếp.
+- **HARNESS_ABORT:** exception ngoài dự kiến ở cấp run, tức lỗi của harness, không phải lỗi hạ tầng. Dừng, giữ thư mục, báo cáo. Harness **từ chối** tạo attempt mới sau trạng thái này; chỉ Planner quyết định bước tiếp.
+- **Tiến trình bị kill:** thư mục thiếu marker hoặc manifest ở trạng thái `UNSEALED`. Phải chạy `harness seal --run-dir <dir> --reason "<lý do>"` trước khi chạy lại hoặc export. Lệnh này chỉ thêm file mới (marker `INFRA_ABORT` nếu chưa có marker nào, và manifest), không sửa file cũ, và từ chối khi tiến trình còn sống.
+- `export` từ chối attempt chưa seal. `metrics` dừng với lỗi nếu thiếu bất kỳ attempt nào trước đó, nên attempt bị abort không thể biến mất khỏi báo cáo.
+- **Ký tự lạ trong output model** (lone surrogate) được ghi bằng escape JSON, đọc lại không mất thông tin.
 - Timeout suy luận, final không hợp lệ và exception ở một ca **không phải** lỗi hạ tầng. Ca đó nằm trong mẫu số với hành động của policy, hoặc `MANUAL_REVIEW` nếu không có hành động nào.
 - File cohort đổi hoặc mất vĩnh viễn (do phần mềm tự cập nhật): không thay file, dừng và báo Owner. Nên tắt tự cập nhật và chạy sớm sau freeze.
 
@@ -160,11 +172,21 @@ python -m evaluation.task11.harness run --cohort E1 --arm NOGROUND --seed 42 --f
 python -m evaluation.task11.harness run --cohort E1 --arm NOGROUND --seed 7 --freeze-commit $c
 python -m evaluation.task11.harness run --cohort E1_REPEAT20 --arm AGENT --seed 42 --rep 2 --freeze-commit $c
 python -m evaluation.task11.harness run --cohort E1_REPEAT20 --arm AGENT --seed 42 --rep 3 --freeze-commit $c
+python -m evaluation.task11.harness run --cohort E1_REPEAT20 --arm NOGROUND --seed 42 --rep 2 --freeze-commit $c
+python -m evaluation.task11.harness run --cohort E1_REPEAT20 --arm NOGROUND --seed 42 --rep 3 --freeze-commit $c
 python -m evaluation.task11.harness run --cohort E2 --arm AGENT --seed 42 --freeze-commit $c
 ```
-Chạy xong **toàn bộ** mới `export` (kể cả các attempt bị abort), vì `export` ghi file vào repo và làm bẩn cây Git. Sau đó chạy `python -m evaluation.task11.metrics --out evaluation/task11/results/metrics.json`.
+Trước lệnh `run` đầu tiên, chạy `python -m evaluation.task11.harness check --freeze-commit $c` và chỉ tiếp tục khi có `READY`. Dừng ngay khi một lệnh trả mã khác 0.
+
+Chạy xong **toàn bộ** mới chạy `python -m evaluation.task11.harness export --all` (gồm cả các attempt bị abort), vì `export` ghi file vào repo và làm bẩn cây Git. Sau đó chạy `python -m evaluation.task11.metrics --out evaluation/task11/results/metrics.json`.
 
 Dùng `ollama serve` chạy riêng. Không mở app Ollama desktop và không gọi `ollama ps` khi server chưa chạy, vì lệnh đó tự mở app và app tự tải bản cập nhật (xem T1 trong `docs/CHALLENGES_TECHNICAL.md`).
 
-## 14. Giới hạn chung
+## 14. Nội dung bắt buộc trong REPORT (thêm vào PROTOCOL §7)
+- Mọi attempt, kể cả bị abort, kèm **lý do của từng lần abort**.
+- Số ca có **trạng thái chữ ký khác nhau giữa các arm**.
+- NOGROUND **không có bước sửa lỗi ở final** và có **ít lượt final hơn AGENT**: NOGROUND chỉ một lượt final trong tối đa 8 lượt; AGENT có F1 và F2, mỗi bước được sửa một lần, với tối đa 3 lượt thêm. Chênh lệch tỷ lệ final hợp lệ giữa hai arm chịu ảnh hưởng của khác biệt này.
+- Kết quả `end_check` của từng run.
+
+## 15. Giới hạn chung
 Một máy, một model 4B, chỉ có file lành tính và chủ yếu là DLL. File trong cùng tầng có thể đến từ cùng một ứng dụng nên không hoàn toàn độc lập. Với N = 100, 0 BLOCK sai vẫn có cận trên Wilson khoảng 3,7%. AGENT không tất định hoàn toàn.
