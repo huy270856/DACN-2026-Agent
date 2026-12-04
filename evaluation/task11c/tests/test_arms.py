@@ -464,3 +464,82 @@ def test_folder_refuses_other_inputs(tmp_path):
 def test_call_arguments():
     assert call_arguments('x = ReadFile(h,(LPVOID)(p + 1),f(a,b),"a,)",0);', 'ReadFile') == [['h', '(LPVOID)(p + 1)', 'f(a,b)', '"a,)"', '0']]
     assert call_arguments('p = ReadFile;', 'ReadFile') == []
+
+
+# ---- functions that Ghidra could not decompile ----
+
+DEV = Path(__file__).parents[2] / 'handout'
+QUESTIONS = load_items(DEV / 'dev_view/questions.json', ('id', 'program', 'question'))
+
+
+def nulled(tmp_path, program, address, **more):
+    data = read_json(DEV / 'export' / (program + '.json'))
+    f = next(f for f in data['functions'] if f['address'] == address)
+    f.update(pseudocode=None, decompiled=False, decompile_error='timeout', **more)
+    write_json(tmp_path / 'null' / (program + '.json'), data)
+    return tmp_path / 'null' / (program + '.json')
+
+
+@pytest.mark.parametrize('more', [{}, {'callers': []}, {'callers': [], 'callees': []}, {'apis': [], 'strings': [], 'size': 0}, {'apis': [], 'strings': [], 'callers': [], 'callees': [], 'size': 0}])
+@pytest.mark.parametrize('question', QUESTIONS, ids=lambda q: q['id'])
+def test_null_pseudocode_in_every_arm(tmp_path, question, more):
+    plain = nav.Map(Program(DEV / 'export' / (question['program'] + '.json')), question['question'])
+    for address in {plain.mandatory()[0], plain.order[2], plain.order[-1]}:
+        path = nulled(tmp_path, question['program'], address, **more)
+        p = Program(path)
+        assert address not in p.runtime and len(p.functions) == len(plain.program.functions)
+        v = p.view(address)
+        assert v['code'] == '' and v['decompiled'] is False and set(run.a0_rules.classify(v)['labels']) <= set(LABELS)
+        for f in p.functions:                                                            # the other functions look the same as before
+            # (a nulled runtime wrapper may lose its C name, so callers of the function itself are left out)
+            if address not in f['callees'] and f['address'] != address:
+                assert p.view(f['address']) == plain.program.view(f['address'])
+        for with_code in (False, True):
+            r = slm.run(v, with_code, MD, SLM, 42, opener=lambda path, body, timeout: reply(
+                {'body': '', 'delivers': '', 'imports': [{'name': a, 'label': 'NONE', 'lines': []} for a in v['apis']], 'own_work': NOTHING, 'own_work_2': NOTHING}))
+            assert r['status'] == 'OK' and slm.to_result(r, v['code'])['labels'] == []
+        m = nav.Map(p, question['question'])
+        n0 = nav.run_n0(m)
+        assert len(set(n0)) == 6 and all(2 <= len(o) <= 6 for o in nav.draws_n1(m, NAV, 20, 7, 'q'))
+        handle, seen = m.handle[address], []
+
+        def choose(_path, body, _timeout):
+            valid = body['format']['properties']['action']['enum']
+            seen.append(body['messages'][1]['content'])
+            return step(next((x for x in valid if x.endswith('(%s)' % handle)), valid[0]))
+        r = nav.run_n2(m, NAV, 42, opener=choose)
+        assert r['status'] == 'OK' and len(seen) == 4 and 2 <= len(r['opened']) <= 6
+        assert nav.messages_n2(m, [], [address], [], 0, NAV) and m.line(address).startswith(handle)
+
+
+def test_null_function_with_one_crt_api_is_not_taken_for_printf(tmp_path):
+    crt = ['__acrt_iob_func', '__stdio_common_vfprintf']
+    wrapper = {**fn('0x401100', 'x = __acrt_iob_func(1);', crt, callers=['0x401000'], size=80)}
+    caller = fn('0x401000', 'FUN_00401100("a");', callees=['0x401100'])
+    for apis, name in ((crt, 'printf'), (crt[1:], 'fprintf')):
+        for code, expected in ((wrapper['pseudocode'], name), (None, None)):
+            write_json(tmp_path / 'p.json', {'binary_sha256': 'x', 'functions': [caller, {**wrapper, 'apis': apis, 'pseudocode': code, 'decompiled': code is not None}]})
+            p = Program(tmp_path / 'p.json')
+            assert p.runtime.get('0x401100') == expected
+            assert p.view('0x401000')['apis'] == ([expected] if expected else []) and ('FUN_00401100' in p.view('0x401000')['code']) == (expected is None)
+    v = p.view('0x401100')
+    assert (v['code'], v['decompiled'], v['apis']) == ('', False, crt[1:])
+
+
+def test_null_pseudocode_through_the_runner(tmp_path, monkeypatch):
+    import types
+    monkeypatch.setattr(run, 'server', lambda *a: None)
+    Server(monkeypatch)
+    monkeypatch.setattr(run.slm, 'run', lambda view, *a: {'status': 'OK', 'labels': [], 'seconds': 0.0})
+    monkeypatch.setattr(run.nav, 'run_n2', lambda m, *a: {'status': 'OK', 'opened': m.mandatory()})
+    monkeypatch.setattr(run.a1_capa, 'run_capa', lambda *a: {'status': 'OK', 'seconds': 0, 'capa': CAPA_JSON})
+    nulled(tmp_path, 'p003', '0x4026b0')
+    write_json(tmp_path / 'i.json', [{'id': 'f', 'program': 'p003', 'address': '0x4026b0'}, {'id': 'g', 'program': 'p003', 'address': '0x403220'}])
+    write_json(tmp_path / 'q.json', [{'id': 'q', 'program': 'p003', 'question': Q}])
+    for what, arms in (('1a', ('A0', 'A1', 'A2', 'A3')), ('1b', ('N0', 'N1', 'N2'))):
+        for arm in arms:
+            a = types.SimpleNamespace(arm=arm, items=tmp_path / ('i.json' if what == '1a' else 'q.json'), export=tmp_path / 'null', stripped=DEV / 'stripped',
+                                      labels_md=DEV / 'LABELS.md', out=tmp_path / arm)
+            (run.run_1a if what == '1a' else run.run_1b)(a, {**CONFIG, 'n1_draws': 5})
+            assert (a.out / ('results_%s.json' % arm)).exists() and 'FAILED' not in (a.out / ('results_%s.json' % arm)).read_text()
+            assert not (a.out / 'aborts.jsonl').exists()

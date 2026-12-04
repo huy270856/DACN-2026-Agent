@@ -67,7 +67,7 @@ REA 6.7.0 with Ghidra 12.1.4 was already installed. Pseudocode of the 10 first D
 With thinking on, A2 and A3 would need roughly 8-9 hours (65 s each, measured on A3 only).
 
 ## Tests
-101 unit tests passed, 0 failed, 0 skipped (`python -m pytest -q tests`). The model is mocked there (MOCK_LLM), so they are no evidence of model behaviour. Resume was checked on the real server: 2 deleted A2 runs in a copy of the folder were run again, the labels were the same as before (`resume_check/`).
+143 unit tests passed, 0 failed, 0 skipped (`python -m pytest -q tests`). The model is mocked there (MOCK_LLM), so they are no evidence of model behaviour. Resume was checked on the real server: 2 deleted A2 runs in a copy of the folder were run again, the labels were the same as before (`resume_check/`).
 
 ## Robustness fix after the final DEV run (2026-12-04)
 Changed: `run.py`, `a1_capa.py`, `a0_rules.py` (one cache, no rule), tests. Not changed: prompts, config, mapping, slm.py, llm.py, nav.py, common.py. `final_dev/` was made with the code in `logs/before_fix/` (its manifests hold those hashes); `final_dev_fix/` is A0, A1, N0, N1 with the new code, and all four results files are byte-identical. A2, A3 and N2 were NOT run again; 2,560 request bodies built by old and new code have the same SHA-256 (`dev_tools/requests_dump.py`).
@@ -77,3 +77,6 @@ Changed: `run.py`, `a1_capa.py`, `a0_rules.py` (one cache, no rule), tests. Not 
 
 ## Server outage fix (2026-12-04, second)
 Only `run.py` and the tests changed. Starts during which the Ollama server was gone no longer count toward the limit of 3; the runner waits up to 10 minutes and the same command continues later. Tested with a fake clock and a mocked server only, NOT with a real Ollama outage. Request bodies unchanged (same SHA-256 as before).
+
+## Fix for functions without pseudocode (2026-12-04, third)
+A function with `"pseudocode": null` never gets a C runtime name, and `view()` gives it the code `''` with `decompiled` as exported (`common.py`). Nothing else in `arms/` changed. DEV results of A0, A1, N0, N1 and all 2,560 request bodies are unchanged. The new tests use DEV exports with one function nulled and a mocked model.

@@ -38,9 +38,9 @@ class Setup:
     """The defaults are the confirmatory run. Tests use other folders, the DEV split and a mock server."""
     split: str = 'TEST'
     data: Path = make_freeze.DATA
-    out: Path = Path('D:/dacn_task11c/confirmatory')
+    out: Path = Path('D:/dacn_task11c/confirmatory_2')      # run 2; confirmatory/ is the evidence of run 1 (ADDENDUM_1.md)
     results: Path = HERE / 'results'
-    freeze: Path = HERE / 'FREEZE.json'
+    freeze: Path = make_freeze.FREEZE
     counts: dict = field(default_factory=lambda: {'1a': 120, '1b': 48})
     mock_host: str = ''          # only for rehearsals; recorded in every seal
 
@@ -75,19 +75,19 @@ def git(*args):
 def preflight_errors(s, offline=False):
     if not s.freeze.exists():
         return ['%s is missing' % s.freeze]
-    frozen, config, out = read(s.freeze), read(HERE / 'arms' / 'config.json'), []
+    frozen, config, out = read(s.freeze), read(HERE / 'arms' / 'config.json'), make_freeze.first_freeze_errors()
     if frozen['status'] != 'FROZEN':
         out.append('the protocol is %s, not FROZEN' % frozen['status'])
     now = make_freeze.build(s.data, frozen['status'])
     for part in ('repo', 'data'):
         out += ['%s differs: %s' % (part, k) for k in sorted(set(now[part]) | set(frozen[part])) if now[part].get(k) != frozen[part].get(k)]
-    out += ['%s differs' % k for k in ('numpy', 'capa_environment', 'pins', 'slm') if now[k] != frozen.get(k)]
+    out += ['%s differs' % k for k in ('first_freeze_sha256', 'addendum_1_sha256', 'numpy', 'capa_environment', 'pins', 'slm') if now[k] != frozen.get(k)]
     if not s.mock_host:
-        if git('status', '--porcelain', '--ignored=no', '--', *[str(HERE / f) for f in frozen['repo']], str(s.freeze)):
+        if git('status', '--porcelain', '--ignored=no', '--', *[str(HERE / f) for f in frozen['repo']], str(s.freeze), str(make_freeze.FIRST_FREEZE)):
             out.append('frozen files have uncommitted changes')
-        missing = {*frozen['repo'], 'FREEZE.json'} - set(git('ls-files', '--', '.').splitlines())
+        missing = {*frozen['repo'], 'FREEZE.json', s.freeze.name} - set(git('ls-files', '--', '.').splitlines())
         out += ['not in Git: ' + m for m in sorted(missing)]
-    arms = read(HERE / 'arms_freeze.json')
+    arms = read(HERE / 'arms_freeze_2.json')
     out += ['arms file differs from the author\'s freeze: ' + k for k, v in arms.items() if sha256(HERE / 'arms' / k) != v]
     capa, pins = now['capa_environment'], config['pins']
     wanted = sorted(make_freeze.normal(l) for l in (HERE / 'arms' / 'capa_requirements.txt').read_text().split())
@@ -245,7 +245,7 @@ def seal(s, stage):
             raise SystemExit('%s: the run files are not exactly the expected ones' % arm)
         if set(read(a / ('results_%s.json' % arm))) != {i['id'] for i in items(s, stage)}:
             raise SystemExit('%s: the result file does not cover the items' % arm)
-        if read(a / 'manifest.json')['code'] != read(HERE / 'arms_freeze.json'):
+        if read(a / 'manifest.json')['code'] != read(HERE / 'arms_freeze_2.json'):
             raise SystemExit('%s was run with other code than the frozen arms' % arm)
         arms[arm] = {'runs': len(runs), **start_summary(a)}
     write_new(d / 'SEAL.json', {'schema': 'task11c.seal/1', 'stage': stage, 'split': s.split, 'time': time.strftime('%Y-%m-%dT%H:%M:%S'),

@@ -195,16 +195,37 @@ def test_changed_input_stops_the_preflight(rehearsal):
 
 
 def test_arms_are_the_authors_files():
-    frozen = confirm.read(DIR / 'arms_freeze.json')
+    frozen = confirm.read(DIR / 'arms_freeze_2.json')
     assert {p.relative_to(DIR / 'arms').as_posix() for p in (DIR / 'arms').rglob('*') if p.is_file() and '__pycache__' not in p.parts} == set(frozen)
     assert all(make_freeze.sha256(DIR / 'arms' / k) == v for k, v in frozen.items())
 
 
 def test_frozen_status_means_matching_files():
-    path = DIR / 'FREEZE.json'
+    path = make_freeze.FREEZE
     if not path.exists() or confirm.read(path)['status'] != 'FROZEN':
-        pytest.skip('protocol is not frozen yet')
+        pytest.skip('run 2 is not frozen yet')
     assert confirm.read(path)['repo'] == make_freeze.repo_files()
+
+
+def test_first_freeze_still_holds_except_for_the_addendum(monkeypatch):
+    assert confirm.read(DIR / 'FREEZE.json')['status'] == 'FROZEN' and make_freeze.first_freeze_errors() == []
+    old, new = confirm.read(DIR / 'arms_freeze.json'), confirm.read(DIR / 'arms_freeze_2.json')
+    assert set(old) == set(new) and [k for k in old if old[k] != new[k]] == ['common.py']
+    now = make_freeze.repo_files()
+    monkeypatch.setattr(make_freeze, 'repo_files', lambda: {**now, 'PROTOCOL.md': '0', 'arms/nav.py': '0', 'arms/common.py': '0'})
+    assert sorted(make_freeze.first_freeze_errors()) == ['changed since the first freeze: PROTOCOL.md', 'changed since the first freeze: arms/nav.py']
+    monkeypatch.setattr(make_freeze, 'FIRST_FREEZE_SHA256', '0')
+    assert make_freeze.first_freeze_errors() == ['FREEZE.json was changed']
+
+
+def test_run_2_does_not_use_the_folder_of_run_1():
+    assert confirm.Setup().out.name == 'confirmatory_2' and confirm.Setup().freeze.name == 'FREEZE_2.json'
+
+
+def test_load_rehearsal_was_clean_and_made_with_these_arms():
+    r = confirm.read(DIR / 'load_rehearsal.json')
+    assert r['errors'] == [] and r['arms'] == confirm.read(DIR / 'arms_freeze_2.json')
+    assert (r['counts']['exports'], r['counts']['views'], r['counts']['requests_A2'], r['counts']['requests_A3'], r['counts']['maps']) == (16, 120, 240, 240, 48)
 
 
 def test_simulation_is_synthetic_and_strict():

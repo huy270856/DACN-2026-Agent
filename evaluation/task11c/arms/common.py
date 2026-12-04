@@ -55,6 +55,8 @@ def runtime_name(f):
     These wrappers are the C runtime, not another function of the program, so a call to one counts as a direct call of
     the C function. The decision uses only the wrapper's own imports / shape, never what the caller does.
     """
+    if f['pseudocode'] is None:         # Ghidra could not decompile it: its shape is unknown
+        return None
     known = _RUNTIME_SHAPES.get(_shape(f['pseudocode'])[:8])
     if known:
         return known
@@ -85,7 +87,7 @@ class Program:
         """What an arm may know about one function: its own code, strings, imported calls, linked C functions."""
         f = self.by_address[address]
         names = {a: self.runtime[a] for a in f['callees'] if a in self.runtime}
-        code = f['pseudocode'].strip()
+        code = (f['pseudocode'] or '').strip()
         for a, n in names.items():
             code = re.sub(r'\bFUN_0*%s\b' % a[2:], n, code)
         return {'address': address, 'code': code, 'apis': sorted(set(f['apis']) | set(names.values())),
