@@ -114,3 +114,10 @@ Mỗi mục: Task · Vấn đề · Bằng chứng · Quyết định/hướng x
 - **Quyết định:** theo protocol, dừng hướng Ghidra với SLM. Không chạy 1B (SLM tự chọn hàm), không tích hợp vào D1–D9. Không tinh chỉnh trên TEST.
 - **Giới hạn:** tập nhãn đóng, mã lành tính không bị làm rối, một model 4B. Chưa đo việc giải thích tự do hay giá trị với người dùng.
 - **Trạng thái:** OPEN (negative result, confirmatory). Vai trò của SLM chờ Owner và Planner quyết, cùng A13.
+
+## A15. Thiếu báo nhầm để đo bằng chứng bổ sung có giúp lọc cảnh báo hay không
+- **Task:** 11, 11C-R
+- **Vấn đề:** giá trị của bằng chứng thêm nằm ở việc tách báo nhầm khỏi cảnh báo đúng, nhưng detector ít báo nhầm trên các nguồn hiện có: 0/100 file ở TASK 11 và 18/7.940 file test Quo Vadis. Mức tối thiểu đã chốt là 30.
+- **Bằng chứng:** `evaluation/task11c_r/REPORT.md`, `evaluation/task11/REPORT.md`.
+- **Quyết định:** dừng 11C-R ở `INSUFFICIENT_DATA`, không đổi ngưỡng hay cách chia tập. Cổng 2 cũng cần nguồn báo nhầm này.
+- **Trạng thái:** OPEN.
