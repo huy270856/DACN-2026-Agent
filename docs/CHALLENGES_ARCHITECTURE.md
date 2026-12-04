@@ -121,3 +121,11 @@ Mỗi mục: Task · Vấn đề · Bằng chứng · Quyết định/hướng x
 - **Bằng chứng:** `evaluation/task11c_r/REPORT.md`, `evaluation/task11/REPORT.md`.
 - **Quyết định:** dừng 11C-R ở `INSUFFICIENT_DATA`, không đổi ngưỡng hay cách chia tập. Cổng 2 cũng cần nguồn báo nhầm này.
 - **Trạng thái:** OPEN.
+
+## A16. Không đo được giá trị của hồ sơ SLM với người vì người chấm không đọc được hồ sơ
+- **Task:** 11H
+- **Vấn đề:** thử nghiệm cần người có chuyên môn PE, nhưng người chấm thực tế là sinh viên không đủ chuyên môn. Phiếu không có bước kiểm năng lực đọc hồ sơ, và protocol không có tiêu chí chất lượng cho câu trả lời quá nhanh hoặc trùng nhau. Nội dung kỹ thuật bằng tiếng Anh cũng không hợp với người dùng phổ thông của sản phẩm.
+- **Bằng chứng:** `evaluation/task11h/REPORT.md`. 8 file nhận về có nhiều nhất 2 bộ câu trả lời độc lập (cần 3); 7 file có trung vị 1,6–2,5 giây mỗi ca.
+- **Quyết định:** đóng ở `NOT_RUN`, không mở nhãn, không phân tích. TASK 12 đi theo nhánh "Không rõ" vì thiếu dữ liệu: màn hình chính dùng bằng chứng và tóm tắt của code, hồ sơ SLM ở mục thu gọn.
+- **Bài học:** kiểm người chấm có đọc được hồ sơ hay không trước khi dựng thử nghiệm; khóa tiêu chí chất lượng dữ liệu trong protocol; viết cho người dùng phổ thông trước, chi tiết kỹ thuật để sau.
+- **Trạng thái:** OPEN (chưa có bằng chứng theo chiều nào).
