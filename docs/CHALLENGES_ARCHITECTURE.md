@@ -106,3 +106,11 @@ Mỗi mục: Task · Vấn đề · Bằng chứng · Quyết định/hướng x
 - **Bằng chứng:** `evaluation/task11/REPORT.md` mục 5 và 7. So với RULES thì số ca phải xem giảm (96 xuống 31–32), nhưng RULES rất ồn trên file lành tính.
 - **Hướng xử lý:** chưa quyết; không tinh chỉnh trên cohort đánh giá. Chờ Owner và Planner quyết vai trò của SLM, cùng dữ liệu W2 và E3.
 - **Trạng thái:** OPEN (negative result, confirmatory trên file lành tính).
+
+## A14. SLM 4B đọc mã dịch ngược kém hơn luật tất định
+- **Task:** 11C, Cổng 1A
+- **Vấn đề:** hướng dự kiến là để SLM đọc từng hàm do Ghidra dịch ngược và nêu hành vi. Trên 120 hàm TEST, SLM có mã đúng 92, luật đúng 105 (chênh −10,8 điểm, CI −18,8 đến −2,5). SLM gán nhãn thừa ở 15,8% số hàm (seed xấu hơn; seed kia 15,0%), vượt mức 10% đã chốt trước.
+- **Bằng chứng:** `evaluation/task11c/REPORT.md`. SLM hơn capa (+32,5 điểm) và hơn chính nó khi không có mã (+45,0 điểm), nhưng không hơn luật.
+- **Quyết định:** theo protocol, dừng hướng Ghidra với SLM. Không chạy 1B (SLM tự chọn hàm), không tích hợp vào D1–D9. Không tinh chỉnh trên TEST.
+- **Giới hạn:** tập nhãn đóng, mã lành tính không bị làm rối, một model 4B. Chưa đo việc giải thích tự do hay giá trị với người dùng.
+- **Trạng thái:** OPEN (negative result, confirmatory). Vai trò của SLM chờ Owner và Planner quyết, cùng A13.

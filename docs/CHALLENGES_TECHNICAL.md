@@ -45,3 +45,11 @@ Mỗi mục: Task · Vấn đề · Nguyên nhân · Cách xử lý · Bài họ
 - **Nguyên nhân:** lỗi ở module, không phải ở test. Timer đã pop event khỏi `_pending_debounce` nhưng chưa enqueue; trong khoảng đó `flush()` thấy pending = 0 và unfinished = 0 nên trả về sớm, còn `stop()` bỏ luôn event đó.
 - **Cách xử lý:** đếm callback in-flight; `stop()` flush (không hủy) debounce, xử lý hết hàng đợi hoặc đếm phần còn lại vào `pending_at_stop`, không cắt item đang chạy, trả metric. Sau sửa: flaky 0/30; stress 20 file System32 → 20/20 (drain) hoặc 6 + 14 `pending_at_stop` (drain-timeout 2 s), luôn đủ 20.
 - **Trạng thái:** RESOLVED.
+
+## T7. Run confirmatory hỏng ngay khi nạp dữ liệu vì DEV không có ca biên
+- **Task:** 11C
+- **Vấn đề:** run 1 dừng sau 0,2 giây, 0 output. Phải sửa code arm sau freeze, viết addendum, freeze và review lại.
+- **Nguyên nhân:** một hàm TEST không decompile được nên `pseudocode` là null, còn code arm đọc nó như chuỗi. Dev đã biết hàm này từ lúc dựng corpus nhưng không báo tác giả arm. DEV không có ca nào như vậy, và preflight chỉ kiểm hash, schema và địa chỉ.
+- **Cách xử lý:** giữ nguyên bằng chứng run 1 (HARNESS_ABORT), sửa hai chỗ, so lại trên DEV (kết quả arm tất định và 2.560 request không đổi), diễn tập nạp toàn bộ đầu vào TEST mà không gọi arm nào. Run 2 xong cả 4 arm, 0 lỗi.
+- **Bài học:** trước freeze phải diễn tập bước nạp trên đúng dữ liệu confirmatory, không sinh output; mọi ca biên biết từ lúc dựng corpus phải có bản tương ứng trong test của arm.
+- **Trạng thái:** RESOLVED.
