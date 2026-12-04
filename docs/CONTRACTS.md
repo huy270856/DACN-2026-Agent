@@ -17,3 +17,5 @@ Mặc định `investigate`: xem `dacn/cli.py` (`--agent-mode`). Thay đổi con
 Cache kết quả `scan` (TASK 10) có khóa gồm SHA-256 target, model, rules/policy và contract; đổi một thành phần là cache cũ không còn khớp.
 
 Rules `pe-structure-rules-v1.3` (RAW_PE): thời điểm phân tích không nằm trong fact; chỉ khôi phục được từ timestamp lần chạy tool ở D-layer (D1–D9).
+
+Dashboard (TASK 12): API `dashboard-api-v1`, xem [`DASHBOARD_API_V1.md`](DASHBOARD_API_V1.md). Lớp này chỉ hiển thị, không phải contract điều tra.

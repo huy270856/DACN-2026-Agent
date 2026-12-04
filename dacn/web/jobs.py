@@ -1,0 +1,164 @@
+"""TASK 12 K3: run the EXISTING CLI `python -m dacn --home <home> investigate --case-id <id>` for a checked case.
+
+The browser can only choose a case id. Command, home, model, policy and timeout are fixed here. One job at a time;
+the process tree is killed on timeout or shutdown. Job state lives in memory only and never touches scan records."""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional
+
+REPO = Path(__file__).resolve().parents[2]
+JOB_TIMEOUT_S = 900.0     # v5.2 Agent wall clock is 480 s; the rest covers T0
+KEEP_JOBS = 50
+_FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+
+
+class JobBusy(Exception):
+    def __init__(self, job):
+        super().__init__("another investigation is running")
+        self.job = job
+
+
+def cli_command(home: Path, case_id: str) -> List[str]:
+    return [sys.executable, "-m", "dacn", "--home", str(home), "investigate", "--case-id", case_id]
+
+
+def _kill_tree(proc: subprocess.Popen) -> None:
+    if proc.poll() is not None:
+        return
+    if os.name == "nt":   # a venv python.exe is only a launcher, so the whole tree must go
+        exe = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "taskkill.exe"
+        subprocess.run([str(exe), "/PID", str(proc.pid), "/T", "/F"], capture_output=True, timeout=20,
+                       creationflags=_FLAGS)
+    if proc.poll() is None:
+        try:
+            proc.kill()
+        except OSError:
+            pass
+    proc.wait(timeout=20)
+
+
+class JobManager:
+    def __init__(self, home: Path, *, command: Callable[[Path, str], List[str]] = cli_command,
+                 timeout_s: float = JOB_TIMEOUT_S):
+        self.home, self._command, self.timeout_s = Path(home), command, timeout_s
+        self._lock = threading.Lock()
+        self._jobs: Dict[str, Dict[str, Any]] = {}
+        self._active: Optional[str] = None
+        self._stop = threading.Event()
+        self._thread: Optional[threading.Thread] = None
+
+    # ---- read
+    def active_case(self) -> Optional[str]:
+        with self._lock:
+            return self._jobs[self._active]["case_id"] if self._active else None
+
+    def _public(self, j: Dict[str, Any]) -> Dict[str, Any]:
+        end = j["ended_mono"] if j["ended_mono"] is not None else time.monotonic()
+        return {k: j[k] for k in ("job_id", "case_id", "state", "started_at", "ended_at", "message", "detail",
+                                  "report_id")} | {"elapsed_s": round(end - j["started_mono"], 1),
+                                                   "timeout_s": self.timeout_s}
+
+    def get(self, job_id: str) -> Optional[Dict[str, Any]]:
+        with self._lock:
+            j = self._jobs.get(job_id)
+            return self._public(j) if j else None
+
+    def all(self) -> List[Dict[str, Any]]:
+        with self._lock:
+            return [self._public(j) for j in self._jobs.values()]
+
+    def latest_for(self, case_id: str) -> Optional[Dict[str, Any]]:
+        return next((j for j in reversed(self.all()) if j["case_id"] == case_id), None)
+
+    # ---- run
+    def _reports(self, case_id: str) -> set:
+        return {p.stem for p in (self.home / "reports").glob(f"{case_id}-v5-*.json")}
+
+    def start(self, case_id: str) -> Dict[str, Any]:
+        """`case_id` was validated by the API against Node C before this call."""
+        with self._lock:
+            if self._stop.is_set():
+                raise RuntimeError("job manager is stopped")
+            if self._active:
+                raise JobBusy(self._public(self._jobs[self._active]))
+            j = {"job_id": "JOB-" + uuid.uuid4().hex[:16], "case_id": case_id, "state": "RUNNING",
+                 "started_at": datetime.now(timezone.utc).isoformat(), "started_mono": time.monotonic(),
+                 "ended_at": None, "ended_mono": None, "message": "AI đang điều tra.", "detail": None, "report_id": None}
+            self._jobs[j["job_id"]] = j
+            while len(self._jobs) > KEEP_JOBS:
+                self._jobs.pop(next(iter(self._jobs)))
+            self._active = j["job_id"]
+            self._thread = threading.Thread(target=self._run, args=(j,), name="dacn-investigate", daemon=True)
+            self._thread.start()
+            return self._public(j)
+
+    def _finish(self, j, state, message, detail=None, report_id=None) -> None:
+        with self._lock:
+            j.update(state=state, message=message, detail=detail, report_id=report_id, ended_mono=time.monotonic(),
+                     ended_at=datetime.now(timezone.utc).isoformat())
+            self._active = None
+
+    def _run(self, j) -> None:
+        proc, case_id = None, j["case_id"]
+        try:
+            before = self._reports(case_id)
+            with tempfile.TemporaryFile() as err:
+                proc = subprocess.Popen(self._command(self.home, case_id), cwd=str(REPO), stdin=subprocess.DEVNULL,
+                                        stdout=subprocess.DEVNULL, stderr=err, creationflags=_FLAGS,
+                                        env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+                why = None
+                deadline = j["started_mono"] + self.timeout_s
+                while proc.poll() is None:
+                    if self._stop.is_set() or time.monotonic() >= deadline:
+                        why = "STOPPED" if self._stop.is_set() else "TIMEOUT"
+                        self._wait_unlocked(case_id)   # do not kill in the middle of a Node C commit
+                        _kill_tree(proc)
+                        break
+                    self._stop.wait(0.2)
+                size = err.seek(0, os.SEEK_END)
+                err.seek(max(0, size - 2000))
+                detail = err.read().decode("utf-8", "replace").strip()[-500:] or None
+            if why:
+                text = ("Điều tra quá thời gian cho phép nên đã bị dừng." if why == "TIMEOUT"
+                        else "Đã dừng điều tra vì dashboard tắt.") + " Kết quả quét không bị ảnh hưởng."
+                if self._lock_file(case_id).exists():
+                    text += " Hồ sơ của file đang bị khóa, cần kiểm tra thủ công."
+                return self._finish(j, why, text, detail)
+            new = sorted(self._reports(case_id) - before, key=lambda s: (self.home / "reports" / f"{s}.json").stat().st_mtime)
+            code = proc.returncode
+            if new and code == 0:
+                return self._finish(j, "DONE", "AI đã điều tra xong.", None, new[-1])
+            if new:
+                return self._finish(j, "INCOMPLETE", "AI chạy xong nhưng không đưa ra được kết luận hợp lệ. "
+                                    "Cần người xem lại.", detail, new[-1])
+            self._finish(j, "FAILED", "Không điều tra được file này. Kết quả quét không bị ảnh hưởng.",
+                         f"exit code {code}" + (f": {detail}" if detail else ""))
+        except Exception as exc:   # a broken job must not affect anything else
+            try:
+                if proc is not None:
+                    _kill_tree(proc)
+            except Exception:
+                pass
+            self._finish(j, "FAILED", "Không chạy được tiến trình điều tra.", type(exc).__name__)
+
+    def _lock_file(self, case_id: str) -> Path:
+        return self.home / "cases" / case_id / "case_state.json.lock"
+
+    def _wait_unlocked(self, case_id: str, seconds: float = 5.0) -> None:
+        end = time.monotonic() + seconds
+        while self._lock_file(case_id).exists() and time.monotonic() < end:
+            time.sleep(0.02)
+
+    def shutdown(self) -> None:
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=60)
