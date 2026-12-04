@@ -5,7 +5,10 @@ Kể từ TASK 10, mỗi luồng sản phẩm chỉ có **một** contract mặc
 | Luồng | Contract sản phẩm | Lệnh |
 |---|---|---|
 | Quét / giám sát / điều tra tự động | `investigation-v5.2` (`V52_CONFIG = investigation-v5.2-config-4`, action-policy-v2.1) | `scan`, `watch`, `investigate --agent-mode v5` |
+| Quét nhanh, opt-in (TASK 12, Owner duyệt 2026-12-05) | `triage-policy-v1` sau T0, chưa gọi Agent; không dùng scan cache, không tự tạo yêu cầu chặn | `scan --fast`, `watch --fast` |
 | Hỏi đáp về một case | `investigation-v4.3` (query có chỉ mục + final hai bước) | `investigate --agent-mode v4.3` |
+
+`triage-policy-v1` không thay `action-policy-v2.1`; mặc định của `scan` và `watch` vẫn là v5.2. Scan record có thêm `scan_mode` và `policy`; record không có `scan_mode` là của luồng v5.2.
 
 Mode **legacy** (chỉ opt-in, in cảnh báo `dacn warning: ... LEGACY` ra stderr khi chạy Agent): `v1`, `multistep`, `multistep-repair`. `--no-agent` không chạy SLM nên không cảnh báo.
 

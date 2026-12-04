@@ -79,9 +79,15 @@ def build_parser() -> argparse.ArgumentParser:
     sc.add_argument("--use-cache", action="store_true",
                     help="Reuse a prior COMPLETED result keyed by SHA-256 + path + MOTW + models + rules + contract "
                          "(scan-cache-v1; hits are labelled cache_hit). Keep off for evaluation runs")
+    sc.add_argument("--fast", action="store_true",
+                    help="Stop after Node B + LightGBM + T0 tools (triage-policy-v1); the Agent is NOT called and can be "
+                         "run later with investigate --case-id. No block request is created. Not with --use-cache")
     w = sub.add_parser("watch", help="Watch a folder; new PE files go to Node B + Agent v5.2")
     w.add_argument("--dir", required=True)
     w.add_argument("--lab-root", default=None)
+    w.add_argument("--fast", action="store_true",
+                   help="Stop after Node B + LightGBM + T0 tools (triage-policy-v1); the Agent is NOT called and can be "
+                         "run later with investigate --case-id. No block request is created")
     w.add_argument("--duration", type=float, default=120.0, help="Seconds to watch (bounded)")
     w.add_argument("--drain-timeout", type=float, default=None,
                    help="On stop, seconds to keep processing queued files (default: until the queue is empty); "
@@ -108,6 +114,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv=None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.command == "scan" and args.fast and args.use_cache:
+        parser.error("--fast cannot be combined with --use-cache (the scan cache holds v5.2 results only)")
     config = AppConfig.from_home(args.home)
 
     try:
@@ -188,11 +196,15 @@ def _mvp(args, config) -> int:
     from dacn import mvp
     try:
         if args.command == "scan":
+            if args.file and args.fast:
+                rec = mvp.scan_file_fast(config, args.file, lab_root=args.lab_root)
+                _print(rec)
+                return 0 if rec["overall_status"] == "COMPLETED" else 4
             if args.file:
                 _print(mvp.scan_file(config, args.file, lab_root=args.lab_root, use_cache=args.use_cache))
                 return 0
             res = mvp.scan_dir(config, args.dir, lab_root=args.lab_root, max_files=args.max_files,
-                               use_cache=args.use_cache)
+                               use_cache=args.use_cache, fast=args.fast)
             print(f"Ranked triage of {res['n_files']} file(s) in {res['folder']} (trusted action, then model risk):")
             print(f"{'#':>2}  {'effective':<26} {'risk':<6} {'detector':<9} {'agent proposed':<26} file")
             for i, r in enumerate(res["ranked"], 1):
@@ -204,9 +216,9 @@ def _mvp(args, config) -> int:
             import time as _t
             from monitoring.pipeline import MonitoringPipeline
             from monitoring.schemas import MonitorConfig
-            sink = mvp.InvestigateSink(config, lab_root=args.lab_root,
+            sink = mvp.InvestigateSink(config, lab_root=args.lab_root, fast=args.fast,
                                        on_result=lambda r: _print({k: r.get(k) for k in (
-                                           "path", "case_id", "detector_verdict", "agent_proposed_action",
+                                           "path", "case_id", "scan_mode", "overall_status", "detector_verdict", "agent_proposed_action",
                                            "effective_action", "prevention_request", "latency_s", "watch_latency_ms")}))
             pipe = MonitoringPipeline(MonitorConfig(watch_dirs=[str(Path(args.dir).resolve())],
                                                     enable_process_monitor=False), sink=sink)

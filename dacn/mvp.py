@@ -28,6 +28,7 @@ from d0.validate import digest
 from orchestrator.trust import ApprovalService, InMemoryKeyProvider, LocalOsAuthenticator, TrustError
 
 MODES = ("mock", "dry-run")
+SCAN_FULL, SCAN_FAST = "FULL_V5", "FAST_T0"   # scan record "scan_mode" (TASK 12); records without it are FULL_V5
 ACTION_RANK = {"BLOCK_EXECUTION_PROPOSED": 0, "MANUAL_REVIEW": 1, "MONITOR": 2, "ALLOW": 3}
 RISK_RANK = {"HIGH": 0, "MEDIUM": 1, "LOW": 2}
 APPROVAL_TTL_S = 600
@@ -128,6 +129,32 @@ _CACHED_FIELDS = ("case_id", "overall_status", "detector_verdict", "agent_propos
 
 
 # ----------------------------------------------------------------------------------------------- scan
+def scan_file_fast(config, path: str, *, triage: Optional[Callable] = None, lab_root: Optional[str] = None,
+                   source: str = "CLI") -> Dict[str, Any]:
+    """TASK 12 K1 (opt-in): Node B + detector + T0 (same code as v5), triage-policy-v1, Agent deferred.
+
+    No scan cache (its key describes the v5.2 contract) and no prevention request. Every failure is persisted as
+    a scan record with an error status, so a file that could not be scanned never disappears or looks clean."""
+    t0 = time.monotonic()
+    if triage is None:
+        from investigation_v4 import application_v5 as v5
+        triage = v5.fast_triage
+    try:
+        res = triage(config, file=str(path))
+    except Exception as exc:
+        res = {"overall_status": "SCAN_ERROR", "error": f"{type(exc).__name__}: {exc}"}
+    rec = {"scan_id": "SCAN-" + uuid.uuid4().hex[:16], "source": source, "path": str(path), "scanned_at": _now(),
+           "scan_mode": SCAN_FAST, "policy": res.get("policy"), "case_id": res.get("case_id"),
+           "overall_status": res.get("overall_status"), "error": res.get("error"),
+           "detector_verdict": res.get("detector_verdict"), "triage_status": res.get("triage_status") or "ERROR",
+           "effective_action": res.get("recommendation_action"), "agent_status": "DEFERRED",
+           "agent_proposed_action": None, "risk_assessment": None, "t0_missing": res.get("t0_missing") or [],
+           "report_paths": res.get("report_paths") or {}, "lab_root": str(lab_root) if lab_root else None,
+           "latency_s": round(time.monotonic() - t0, 2)}
+    _write_new(_dir(config, "scans") / f"{rec['scan_id']}.json", rec)
+    return rec
+
+
 def scan_file(config, path: str, *, investigate: Optional[Callable] = None, lab_root: Optional[str] = None,
               source: str = "CLI", use_cache: bool = False) -> Dict[str, Any]:
     """Node B intake + Agent v5.2 on one PE; persists a scan record; AGENT request only from TRUSTED policy output.
@@ -156,6 +183,12 @@ def scan_file(config, path: str, *, investigate: Optional[Callable] = None, lab_
             # bytes must not have changed while the Agent ran; only COMPLETED results are cached
             if comps and rec["overall_status"] == "COMPLETED" and cache_components(path) == comps:
                 _cache_store(config, comps, rec)
+    rec["scan_mode"], rec["lab_root"] = SCAN_FULL, str(lab_root) if lab_root else None
+    if rec["effective_action"]:
+        from investigation_v4 import action_policy
+        rec["policy"] = action_policy.POLICY_V21
+    else:
+        rec["policy"] = None
     _write_new(_dir(config, "scans") / f"{rec['scan_id']}.json", rec)
     if rec["effective_action"] == "BLOCK_EXECUTION_PROPOSED" and rec["case_id"]:
         try:
@@ -172,11 +205,16 @@ def rank(records: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 
 def scan_dir(config, folder: str, *, investigate=None, lab_root=None, max_files: int = 50,
-             use_cache: bool = False) -> Dict[str, Any]:
+             use_cache: bool = False, fast: bool = False) -> Dict[str, Any]:
+    if fast and use_cache:
+        raise MvpError("FAST_NO_CACHE: --fast cannot be combined with --use-cache")
     files = sorted(p for p in Path(folder).iterdir() if p.is_file() and p.suffix.lower() in (".exe", ".dll"))[:max_files]
     out = []
     for p in files:
         try:
+            if fast:
+                out.append(scan_file_fast(config, str(p), lab_root=lab_root, source="SCAN_DIR"))
+                continue
             out.append(scan_file(config, str(p), investigate=investigate, lab_root=lab_root, source="SCAN_DIR",
                                  use_cache=use_cache))
         except Exception as exc:   # recorded, never hidden
@@ -187,15 +225,19 @@ def scan_dir(config, folder: str, *, investigate=None, lab_root=None, max_files:
 class InvestigateSink:
     """monitoring NodeBSink adapter: a ScanCandidate path goes to the REAL Node B intake + Agent v5.2."""
 
-    def __init__(self, config, *, investigate=None, lab_root=None, on_result=None):
+    def __init__(self, config, *, investigate=None, lab_root=None, on_result=None, fast=False):
         self.config, self.investigate, self.lab_root, self.on_result = config, investigate, lab_root, on_result
+        self.fast = fast
         self.results: List[Dict[str, Any]] = []
 
     def submit_candidate(self, candidate) -> None:
         path = (candidate.target_ref or {}).get("observed", {}).get("path")
         if candidate.target_kind != "FILE" or not path:
             return
-        r = scan_file(self.config, path, investigate=self.investigate, lab_root=self.lab_root, source="WATCH")
+        if self.fast:
+            r = scan_file_fast(self.config, path, lab_root=self.lab_root, source="WATCH")
+        else:
+            r = scan_file(self.config, path, investigate=self.investigate, lab_root=self.lab_root, source="WATCH")
         r["candidate_id"], r["watch_latency_ms"] = candidate.candidate_id, candidate.latency_ms
         self.results.append(r)
         if self.on_result:
