@@ -8,7 +8,8 @@ from dacn import mvp
 from dacn.config import AppConfig
 
 BASE = {"slm_model": "qwen3.5:4b", "detector_model_sha256": "d" * 64, "rules": "pe-structure-rules-v1.2",
-        "policy": "action-policy-v2.1/v5-flag-classes-1", "contract": "investigation-v5.2/investigation-v5.2-config-4"}
+        "policy": "action-policy-v2.1/v5-flag-classes-1", "contract": "investigation-v5.2/investigation-v5.2-config-4",
+        "absence_rules": "absence-rules-v1.1"}
 
 
 @pytest.fixture
@@ -89,3 +90,15 @@ def test_real_components_include_all_parts(tmp_path):
         pytest.skip("detector manifest unavailable on this host")
     assert {"target_sha256", "path", "motw_sha256", "slm_model", "detector_model_sha256", "rules", "policy",
             "contract", "cache_version"} <= set(c)
+
+
+def test_real_key_changes_with_the_absence_rules_version(tmp_path, monkeypatch):
+    """TASK 11H: a result stored under older absence rules must not be served."""
+    from investigation_v4 import verifier
+    pe = tmp_path / "a.exe"
+    pe.write_bytes(make_minimal_pe_bytes())
+    now = mvp.cache_components(str(pe))
+    monkeypatch.setattr(verifier, "ABSENCE_RULES_VERSION", "absence-rules-v1.0")
+    old = mvp.cache_components(str(pe))
+    without = {k: v for k, v in now.items() if k != "absence_rules"}        # the key before TASK 11H
+    assert len({mvp._cache_key(x) for x in (now, old, without)}) == 3

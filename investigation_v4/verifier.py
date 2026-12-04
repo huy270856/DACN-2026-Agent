@@ -133,9 +133,24 @@ def verify(obj: Dict[str, Any], *, shown_handles: Iterable[str], handles, table_
 
 
 # ----------------------------------------------------------------------------- TASK 07C (investigation-v4.1)
+# absence-rules-v1.0 (TASK 07C) compared a claim only with symbol names in a DLL or SYMBOL_PREFIX scope, so
+#   "kernel32.dll not seen" was accepted although the table declares that DLL (6/22 accepted claims in TASK 08 s42).
+# absence-rules-v1.1 (TASK 11H, 2026-12-04): a claim that is a DLL name is compared with the DLL names of the table.
+#   Claims that are API names or prefixes are judged exactly as in v1.0. Frozen traces are not re-judged.
+ABSENCE_RULES_VERSION = "absence-rules-v1.1"
+
+
 def _in_scope(claim: str, entry: Dict[str, Any], table_value: Dict[str, Any]) -> Optional[str]:
     """None if `claim` lies inside the scope of ledger `entry` and is consistent with the full table; else reason."""
-    c = claim.lower()
+    c = claim.strip().lower()
+    if entry["kind"] in ("DLL", "SYMBOL_PREFIX"):
+        declared = {d["dll"].lower() for d in query.dll_summary(table_value)}
+        if c in declared:
+            return "CONTRADICTED: the DLL is in the import table"
+        if c.endswith(".dll"):
+            if entry["kind"] == "DLL" and c == entry["value"].lower():
+                return None   # exactly this DLL was queried and the table does not declare it
+            return "OUT_OF_SCOPE: this query does not cover the claimed DLL name"
     if entry["kind"] == "SYMBOL_PREFIX":
         if not c.startswith(entry["value"].lower()):
             return "OUT_OF_SCOPE: api_or_prefix does not start with the query prefix"
@@ -194,7 +209,8 @@ def check_absence_claims(obj: Dict[str, Any], ledger_entries: List[Dict[str, Any
                 scoped_ok = bool(SCOPE_RE.search(sent)) and not BROAD_RE.search(sent) and bool(API_TOKEN_RE.search(sent))
                 if not scoped_ok and (table_value is None or not _covered(sent, table_value, viewed, qlog)):
                     free.append(sent.strip())
-    return {"accepted": accepted, "rejected": rejected, "free_text_absence_rejected": free,
+    return {"rules_version": ABSENCE_RULES_VERSION, "accepted": accepted, "rejected": rejected,
+            "free_text_absence_rejected": free,
             "has_rejections": bool(rejected or free)}
 
 

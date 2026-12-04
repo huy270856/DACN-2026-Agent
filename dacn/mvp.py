@@ -83,7 +83,7 @@ def cache_components(path: str) -> Optional[Dict[str, Any]]:
     """Everything that can change a v5.2 scan result for the same bytes. None = not cacheable (fail-closed)."""
     from agent.config import AgentConfig
     from dacn import investigation as inv
-    from investigation_v4 import action_policy, contract, structure_rules, v5_judge
+    from investigation_v4 import action_policy, contract, structure_rules, v5_judge, verifier
     try:
         manifest = json.loads(inv.MANIFEST_PATH.read_text(encoding="utf-8"))
         detector = manifest["model_sha256"]
@@ -92,7 +92,7 @@ def cache_components(path: str) -> Optional[Dict[str, Any]]:
     return {"cache_version": SCAN_CACHE_VERSION, "target_sha256": _sha256_file(path),
             "path": os.path.normcase(str(Path(path).resolve())), "motw_sha256": _motw_digest(path),
             "slm_model": AgentConfig.from_env().model, "detector_model_sha256": detector,
-            "rules": structure_rules.RULES_VERSION_13,
+            "rules": structure_rules.RULES_VERSION_13, "absence_rules": verifier.ABSENCE_RULES_VERSION,
             "policy": f"{action_policy.POLICY_V21}/{action_policy.FLAG_CLASSES_VERSION}",
             "contract": f"{contract.VERSION_52}/{v5_judge.V52_CONFIG.version}"}
 

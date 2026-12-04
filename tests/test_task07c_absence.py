@@ -60,6 +60,35 @@ def test_absence_claim_rules(claim, ok, reason):
         assert ab["rejected"] and ab["rejected"][0]["reason"].startswith(reason)
 
 
+DLL_SCOPE = {"id": "Q1", "kind": "DLL", "value": "WS2_32.dll", "total_matches": 3, "returned": 3, "exhausted": True, "indices": [21, 22, 23]}
+EMPTY_DLL = {"id": "Q1", "kind": "DLL", "value": "wininet.dll", "total_matches": 0, "returned": 0, "exhausted": True, "indices": []}
+PREFIX = {"id": "Q1", "kind": "SYMBOL_PREFIX", "value": "msv", "total_matches": 0, "returned": 0, "exhausted": True, "indices": []}
+
+
+@pytest.mark.parametrize("claim, entry, reason", [
+    ("WS2_32.dll", DLL_SCOPE, "CONTRADICTED"),      # the queried DLL itself is declared (TASK 08 sample_0005)
+    ("ws2_32.DLL", DLL_SCOPE, "CONTRADICTED"),
+    ("msvcrt.dll", DLL_SCOPE, "CONTRADICTED"),      # another declared DLL
+    ("wininet.dll", DLL_SCOPE, "OUT_OF_SCOPE"),     # not declared, but this query did not ask for it
+    ("wininet.dll", EMPTY_DLL, None),               # exactly this DLL was queried, zero matches
+    ("msvcrt.dll", EMPTY_DLL, "CONTRADICTED"),
+    ("msvcrt.dll", PREFIX, "CONTRADICTED"),         # a symbol query says nothing about DLL names
+    ("msvfw32.dll", PREFIX, "OUT_OF_SCOPE"),
+    ("msvcrt_fn", PREFIX, None),                    # API names: unchanged
+    ("send", DLL_SCOPE, None),
+    ("WSAStartup", DLL_SCOPE, "CONTRADICTED"),
+])
+def test_dll_name_claims_are_compared_with_dll_names(claim, entry, reason):
+    """absence-rules-v1.1 (TASK 11H)."""
+    obj = dict(_final(["I21"], text="Declared imports are listed."), absence_claims=[{"api_or_prefix": claim, "scope_ref": "Q1"}])
+    ab = V.check_absence_claims(obj, [entry], _payload())
+    assert ab["rules_version"] == "absence-rules-v1.1"
+    if reason is None:
+        assert ab["accepted"] and not ab["rejected"]
+    else:
+        assert not ab["accepted"] and ab["rejected"][0]["reason"].startswith(reason)
+
+
 def test_free_text_absence_rejected_without_editing_text():
     v = _payload()
     obj = dict(_final(["I21"], text="The file has no network APIs."), absence_claims=[])

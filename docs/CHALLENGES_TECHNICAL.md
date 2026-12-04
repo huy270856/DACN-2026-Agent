@@ -53,3 +53,11 @@ Mỗi mục: Task · Vấn đề · Nguyên nhân · Cách xử lý · Bài họ
 - **Cách xử lý:** giữ nguyên bằng chứng run 1 (HARNESS_ABORT), sửa hai chỗ, so lại trên DEV (kết quả arm tất định và 2.560 request không đổi), diễn tập nạp toàn bộ đầu vào TEST mà không gọi arm nào. Run 2 xong cả 4 arm, 0 lỗi.
 - **Bài học:** trước freeze phải diễn tập bước nạp trên đúng dữ liệu confirmatory, không sinh output; mọi ca biên biết từ lúc dựng corpus phải có bản tương ứng trong test của arm.
 - **Trạng thái:** RESOLVED.
+
+## T8. Bộ kiểm chứng xác nhận "không thấy kernel32.dll" khi file có import DLL đó
+- **Task:** 11H (lỗi có từ 07C)
+- **Vấn đề:** 6/22 câu "không thấy" được chấp nhận ở TASK 08 seed 42 và 11/13 ở seed 7 là sai, nhưng hồ sơ ghi là đã kiểm. v5.2 dùng chung code này.
+- **Nguyên nhân:** với truy vấn theo DLL hoặc theo tiền tố, `_in_scope` chỉ so câu của SLM với tên hàm, không so với tên DLL. Test cũ không có ca nào mà câu "không thấy" là tên DLL.
+- **Cách xử lý:** `absence-rules-v1.1`: tên DLL có trong bảng là `CONTRADICTED`, tên DLL ngoài truy vấn là `OUT_OF_SCOPE`; tên API giữ quy tắc cũ. Phiên bản quy tắc vào khóa scan cache để kết quả cũ không được dùng lại. Trace đóng băng giữ nguyên.
+- **Bài học:** nhãn "đã kiểm" phải có test cho mọi loại tên mà schema cho phép SLM điền, không chỉ loại mà truy vấn trả về.
+- **Trạng thái:** RESOLVED.
