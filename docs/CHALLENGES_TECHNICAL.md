@@ -59,5 +59,6 @@ Mỗi mục: Task · Vấn đề · Nguyên nhân · Cách xử lý · Bài họ
 - **Vấn đề:** 6/22 câu "không thấy" được chấp nhận ở TASK 08 seed 42 và 11/13 ở seed 7 là sai, nhưng hồ sơ ghi là đã kiểm. v5.2 dùng chung code này.
 - **Nguyên nhân:** với truy vấn theo DLL hoặc theo tiền tố, `_in_scope` chỉ so câu của SLM với tên hàm, không so với tên DLL. Test cũ không có ca nào mà câu "không thấy" là tên DLL.
 - **Cách xử lý:** `absence-rules-v1.1`: tên DLL có trong bảng là `CONTRADICTED`, tên DLL ngoài truy vấn là `OUT_OF_SCOPE`; tên API giữ quy tắc cũ. Phiên bản quy tắc vào khóa scan cache để kết quả cũ không được dùng lại. Trace đóng băng giữ nguyên.
+- **Còn lại (nhỏ):** tên DLL viết thiếu đuôi `.dll`, ví dụ "msvcrt", vẫn được xử lý như tên hàm. Chưa thấy ca nào trong các trace đã quét.
 - **Bài học:** nhãn "đã kiểm" phải có test cho mọi loại tên mà schema cho phép SLM điền, không chỉ loại mà truy vấn trả về.
 - **Trạng thái:** RESOLVED.
