@@ -12,7 +12,7 @@ Plan đã duyệt: K1–K3 (Owner, 2026-12-05). Commit local trên nhánh `feat/
 | 12C sửa trang Chi tiết | A1 bước 5–6 lấy từ `flag_classes`, `agent_proposed_action`, `action`, `grounded_suspicious_groups`; A2 "File chỉ được đọc, không bao giờ được chạy" (trang và báo cáo tải về); A3 nhận xét tiếng Anh của AI nằm trong mục đóng, vẫn có nhãn bản nháp | test `test_step_texts_follow_real_recommendation_fields` |
 | 12C ca minh họa | `dashboard --demo-replay`: một ca phát lại từ trace TASK 08 đóng băng (`sample_0017`, seed 42), kiểm SHA-256 cố định, không nút điều tra hay chặn, không đi qua Node C hay D1–D9 | `dacn/web/replay.py`, 2 test |
 | 12C demo thật | Một lượt liền: `watch --fast` → dashboard → "Nhờ AI điều tra" (Qwen thật, loopback, 70 s) → request → approve mock (D8) → rollback | `demo_12c_log.md` |
-| Full regression | 12C: 1367 passed; sau H1: 1369 passed; **sau 12D: 1400 passed, 0 failed, 4 skipped** (101 subtests passed) | chạy trên cây code cuối của từng bước |
+| Full regression | 12C: 1367 passed; sau H1: 1369 passed; sau 12D: 1400 passed; **sau sửa flake: 5/5 lượt 1407 passed, 0 failed, 4 skipped** (101 subtests passed) | chạy trên cây code cuối của từng bước |
 
 ### Test Node B chập chờn (mục B)
 - **Nguyên nhân:** lỗi đúng/sai thật của Node B trên Windows, không phải lỗi viết test. Node B chỉ so `(dev, inode, size, mtime)` trước và sau khi băm. NTFS chỉ nhích mtime theo nhịp đồng hồ hệ thống, nên ghi đè cùng kích thước trong cùng nhịp không bị phát hiện. Tái hiện: 1.902/2.000 lần ghi đè 4 byte có stat giống hệt.
@@ -61,6 +61,12 @@ Owner quyết ngày 2026-12-05: giữ Node B 1.2.1; sửa mọi lỗi sửa đư
 | — | Nhận xét AI bằng tiếng Anh | Cố ý giữ nguyên văn (không sửa lời model) | Khó đọc | Dịch là sửa lời model | **GIỮ** |
 | — | PE > 8 MiB không phân tích | Ngân sách analyzer v5 | File lớn chỉ có record lỗi | Đổi ngân sách là đổi contract v5 | **GIỮ LÀ HẠN CHẾ** (ngoài TASK 12) |
 | — | Verifier chấp nhận tên DLL thiếu đuôi `.dll` | `absence-rules-v1.1` | Câu "không thấy" sai có thể được nhận | Đổi contract, ảnh hưởng khóa cache | **NGOÀI TASK 12**, Planner trình Owner |
+
+### Test chập chờn sau 12D (đã tìm ra và sửa)
+- **Hiện tượng:** 1 test fail trong full suite, không giữ được tên. Chạy lại 5 lượt có ghi tên (`-rfE`, junit ở `D:\dacn_task12egress`): lượt 1 fail `test_task12_web.py::test_post_needs_token_origin_and_takes_no_parameters`, lượt 2 fail `test_task12d_web.py::test_get_with_body_is_rejected`, lượt 3–5 xanh. Cả hai lỗi đều là `ConnectionAbortedError [WinError 10053]` phía client.
+- **Nguyên nhân gốc:** lỗi của server dashboard, không phải lỗi viết test, và không liên quan luồng retry hay Job Object. Khi trả 4xx, server đóng socket mà chưa đọc hết body. Trên Windows, đóng socket còn dữ liệu chưa đọc sẽ gửi RST, và client có thể mất phản hồi lỗi. Lỗi này có từ 12B (POST body sai) và lộ thêm khi 12D từ chối GET có body.
+- **Sửa (`da6342b`):** sau phản hồi lỗi, server flush, đóng chiều ghi, đọc bỏ phần body còn lại (tối đa 1 MiB, 1 s), rồi mới đóng. Test mới lặp 100 lần với body 200 KB: trước sửa 2/10 lượt pass, sau sửa 10/10.
+- **Xác nhận:** 5 lượt full suite sau sửa (lượt 6–10): đều 1407 passed, 0 failed, 4 skipped.
 
 ### Chạy thật `watch` với file lớn (12D, DEV)
 `watch --fast` 45–60 s trên thư mục lab, chép bằng script ghi từng khúc và giữ handle mở:
