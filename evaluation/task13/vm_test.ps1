@@ -20,7 +20,18 @@ $ErrorActionPreference = 'Continue'
 $In = $PSScriptRoot
 $Work = Join-Path $env:LOCALAPPDATA 'dacn_vm_test'
 $Label = 'VM, CPU only, not comparable with the host'
-New-Item -ItemType Directory -Force -Path $Out, $Work | Out-Null
+# Share ONE folder (e.g. D:\dacn_task13m_share, writable) so the VM sees <drive>:\in and <drive>:\out.
+$probe = $null
+try {
+    New-Item -ItemType Directory -Force -Path $Out -ErrorAction Stop | Out-Null
+    $probe = Join-Path $Out ('.write_probe_' + [guid]::NewGuid().ToString('N'))
+    Set-Content -Path $probe -Value 'x' -ErrorAction Stop
+    Remove-Item -Path $probe -ErrorAction Stop
+} catch {
+    Write-Host "STOP: cannot write logs to '$Out'. Share the parent folder of 'in' as writable, or pass -Out <a writable folder>."
+    exit 2
+}
+New-Item -ItemType Directory -Force -Path $Work | Out-Null
 $Tmp = Join-Path $Work 'tmp'
 New-Item -ItemType Directory -Force -Path $Tmp | Out-Null
 $env:TEMP = $Tmp   # child processes keep their temp files inside the work folder
@@ -70,7 +81,13 @@ Save-Step 'environment' ([ordered]@{
         ram_gib = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB, 1)
         gpu = @(Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name })
     })
-Save-Step 'sha256sums_mismatch' (Test-Sums)
+$mismatch = @(Test-Sums)
+Save-Step 'sha256sums_mismatch' $mismatch
+if ($mismatch.Count -gt 0 -or -not (Test-Path (Join-Path $In 'SHA256SUMS.txt'))) {
+    Write-Host "STOP: files in '$In' do not match SHA256SUMS.txt: $($mismatch -join ', '). Copy the package again."
+    $Summary | ConvertTo-Json -Depth 8 | Set-Content -Encoding UTF8 (Join-Path $Out ("summary_{0}.json" -f $Phase))
+    exit 3
+}
 
 if ($Phase -eq 'precheck') {
     # setup.cmd must fail clearly when Python 3.12 is missing, also when "python" is the Microsoft Store alias
@@ -157,8 +174,15 @@ else {
         $args_ = @('-m', 'dacn', '--home', $home_, 'dashboard', '--port', '8799') + $mode.a
         $p = Start-Process -FilePath $venvpy -ArgumentList $args_ -WorkingDirectory $repo -PassThru -WindowStyle Hidden `
             -RedirectStandardOutput (Join-Path $Out "full_$($mode.n).out.log") -RedirectStandardError (Join-Path $Out "full_$($mode.n).err.log")
-        Start-Sleep -Seconds 6
         $res = [ordered]@{}
+        $sw = [Diagnostics.Stopwatch]::StartNew()
+        while ($sw.Elapsed.TotalSeconds -lt 60) {   # a slow VM may need longer to start; ask once per second
+            try { Invoke-WebRequest -UseBasicParsing 'http://127.0.0.1:8799/' -TimeoutSec 5 | Out-Null; break } catch { Start-Sleep -Seconds 1 }
+        }
+        $res.ready_after_s = [math]::Round($sw.Elapsed.TotalSeconds, 1)
+        $addr = @(Get-NetTCPConnection -LocalPort 8799 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $_.LocalAddress } | Sort-Object -Unique)
+        $res.listen_addresses = $addr
+        $res.loopback_only = ($addr.Count -gt 0 -and -not ($addr | Where-Object { $_ -notin '127.0.0.1', '::1' }))
         foreach ($u in @('/', '/api/v1/files')) {
             try { $res[$u] = (Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:8799$u" -TimeoutSec 10).StatusCode } catch { $res[$u] = $_.Exception.Message }
         }
@@ -199,7 +223,14 @@ else {
     try {
         $o = Get-Content (Join-Path $Out $r.log) -Raw | ConvertFrom-Json
         $r.overall_status = $o.overall_status; $r.error = $o.error
-    } catch { $r.note = 'output is not one JSON object; see the log' }
+    } catch {
+        $r.note = 'output is not one JSON object; see the log'
+        $t = Get-Content (Join-Path $Out $r.log) -Raw
+        if ($t) {
+            foreach ($p in @(@($env:USERPROFILE, '<home>'), @($env:USERNAME, '<user>'), @($env:COMPUTERNAME, '<host>'))) { if ($p[0]) { $t = $t -replace [regex]::Escape($p[0]), $p[1] } }
+            $r.log_tail = $t.Substring([math]::Max(0, $t.Length - 200))
+        }
+    }
     Save-Step 'investigate_agent' $r
 }
 
