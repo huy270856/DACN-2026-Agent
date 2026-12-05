@@ -62,12 +62,21 @@ function Test-Sums {
     return $bad
 }
 
+function Hide-Names([string]$t) {
+    # Only path forms of the user name (\Users\<name>\, also JSON-escaped) and the machine name on word
+    # boundaries: a short name such as "test" must not turn "unittest" into "unit<user>".
+    if (-not $t) { return $t }
+    $u = [regex]::Escape($env:USERNAME)
+    $t = [regex]::Replace($t, '(?i)(\\+Users\\+)' + $u + '(?=\\|/|"|$)', '$1<user>')
+    $t = [regex]::Replace($t, '(?i)(/Users/)' + $u + '(?=/|"|$)', '$1<user>')
+    if ($env:COMPUTERNAME) { $t = [regex]::Replace($t, '(?i)\b' + [regex]::Escape($env:COMPUTERNAME) + '\b', '<host>') }
+    return $t
+}
+
 function Remove-PersonalNames {
-    $pairs = @(@($env:USERPROFILE, '<home>'), @($env:USERNAME, '<user>'), @($env:COMPUTERNAME, '<host>'))
     foreach ($f in Get-ChildItem -Path $Out -File) {
         try {
-            $t = [IO.File]::ReadAllText($f.FullName)
-            foreach ($p in $pairs) { if ($p[0]) { $t = $t -replace [regex]::Escape($p[0]), $p[1] } }
+            $t = Hide-Names ([IO.File]::ReadAllText($f.FullName))
             [IO.File]::WriteAllText($f.FullName, $t, (New-Object Text.UTF8Encoding $false))
         } catch { Write-Host "WARNING: could not clean $($f.Name): $($_.Exception.Message). Check it by hand before sending." }
     }
@@ -94,7 +103,7 @@ if ($Phase -eq 'precheck') {
     $py = Get-Command python -ErrorAction SilentlyContinue
     $pyl = Get-Command py -ErrorAction SilentlyContinue
     Save-Step 'python_on_path' ([ordered]@{
-            python = if ($py) { $py.Source -replace [regex]::Escape($env:USERPROFILE), '<home>' } else { $null }
+            python = if ($py) { Hide-Names $py.Source } else { $null }
             python_is_store_alias = [bool]($py -and $py.Source -like '*\WindowsApps\*')
             py_launcher = [bool]$pyl
         })
@@ -227,7 +236,7 @@ else {
         $r.note = 'output is not one JSON object; see the log'
         $t = Get-Content (Join-Path $Out $r.log) -Raw
         if ($t) {
-            foreach ($p in @(@($env:USERPROFILE, '<home>'), @($env:USERNAME, '<user>'), @($env:COMPUTERNAME, '<host>'))) { if ($p[0]) { $t = $t -replace [regex]::Escape($p[0]), $p[1] } }
+            $t = Hide-Names $t
             $r.log_tail = $t.Substring([math]::Max(0, $t.Length - 200))
         }
     }

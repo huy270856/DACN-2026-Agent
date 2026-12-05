@@ -86,4 +86,8 @@ Mỗi mục: Task · Vấn đề · Nguyên nhân · Cách xử lý · Bài họ
   - `setup.cmd` tạm thời kiểm cả Python gốc và báo lỗi rõ nếu Python gốc thiếu thư viện.
   - D6 (Owner duyệt 2026-12-05): adapter chạy bằng python của venv, vẫn giữ `-I`, vẫn nằm trong Job; worker vẫn là Python gốc. Có test cho venv: thư viện chỉ có trong venv được thấy, launcher và tiến trình con đều trong Job, kill cả cây, giới hạn RAM, và `-I` chặn `PYTHON*`. Score giống hệt từng bit giữa Python gốc và venv.
 - **Bài học:** phải thử cài trên môi trường không có sẵn dependency. Máy dev có thư viện cài toàn cục che được lỗi đóng gói.
-- **Trạng thái:** RESOLVED trên host (clone sạch, venv). Thử trên máy sạch thật (VM) ở 13B còn chờ.
+- **Máy ảo sạch (2026-12-05, VirtualBox, chỉ CPU, `evaluation/task13/VM_INSTALL.md`):**
+  - Analyzer trong venv chạy được; đỉnh RAM bằng host.
+  - Self-test fail vì một test phụ thuộc thời gian (`test_08_process_exits_while_collecting`); đã sửa.
+  - Agent hết giờ trên CPU và fail-closed; không nới timeout.
+- **Trạng thái:** RESOLVED trên host. Trên VM, PARTIAL: chờ Owner chạy lại `-Phase full` để xác nhận setup PASS.

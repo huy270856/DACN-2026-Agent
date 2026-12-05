@@ -151,14 +151,20 @@ class AdvancedWindowsTests(unittest.TestCase):
         self.assertEqual(saved.name, 'context.json')
 
     def test_08_process_exits_while_collecting(self):
-        proc = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(0.4)'], creationflags=subprocess.CREATE_NO_WINDOW)
-        try:
-            time.sleep(0.7)
-            result = cc.collect_process_context(proc.pid)
-            self.assertEqual(result['status'], 'FAILED')
-            self.assertTrue(any(e['code'] == 'process_not_found' for e in result['errors']))
-        finally:
-            proc.wait(timeout=5)
+        # TASK 13B (VM): no timing assumption. Wait until the child has really exited and drop our handle, so the
+        # PID names no live process on a slow machine either. Skip in the rare case Windows already reused the PID.
+        import gc
+        import psutil
+        proc = subprocess.Popen([sys.executable, '-c', 'pass'], creationflags=subprocess.CREATE_NO_WINDOW)
+        pid = proc.pid
+        proc.wait(timeout=60)
+        del proc
+        gc.collect()
+        if psutil.pid_exists(pid):
+            self.skipTest('PID reused by another process')
+        result = cc.collect_process_context(pid)
+        self.assertEqual(result['status'], 'FAILED')
+        self.assertTrue(any(e['code'] == 'process_not_found' for e in result['errors']))
 
     @unittest.skipUnless('--large' in sys.argv, 'Use --large for 512 MiB streaming test')
     def test_09_large_file_streaming(self):

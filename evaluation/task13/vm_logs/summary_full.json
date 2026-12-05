@@ -1,0 +1,112 @@
+{
+    "phase":  "full",
+    "label":  "VM, CPU only, not comparable with the host",
+    "started_utc":  "2026-12-05T16:02:12.7504000Z",
+    "steps":  {
+                  "environment":  {
+                                      "windows":  "Microsoft Windows 11 Home",
+                                      "version":  "10.0.26300",
+                                      "build":  "26300",
+                                      "logical_cpus":  6,
+                                      "ram_gib":  12,
+                                      "gpu":  [
+                                                  "VirtualBox Graphics Adapter (WDDM)"
+                                              ]
+                                  },
+                  "sha256sums_mismatch":  [
+
+                                          ],
+                  "tools":  {
+                                "python":  0,
+                                "git":  0,
+                                "ollama":  0,
+                                "git_autocrlf":  "true"
+                            },
+                  "clone":  {
+                                "exit":  0,
+                                "seconds":  5.38,
+                                "log":  "full_git_clone.log",
+                                "head":  "7740bef32b5d0fefaa08c8b4e36f2dd86feb6b0c",
+                                "head_matches":  true
+                            },
+                  "setup_with_model":  {
+                                           "exit":  1,
+                                           "seconds":  456.04,
+                                           "log":  "full_setup_with_model.log",
+                                           "installed_sha256":  "5db192ec1bda850d0e1873af705b57d05aad414aa35e8520c8315ece1c509609"
+                                       },
+                  "setup_with_changed_model":  {
+                                                   "exit":  1,
+                                                   "seconds":  15.02,
+                                                   "log":  "full_setup_with_changed_model.log",
+                                                   "expected":  "exit 1, model refused",
+                                                   "installed_sha256_after":  "5db192ec1bda850d0e1873af705b57d05aad414aa35e8520c8315ece1c509609",
+                                                   "installed_model_unchanged":  true
+                                               },
+                  "replay_pin":  {
+                                     "exit":  0,
+                                     "seconds":  0.58,
+                                     "log":  "full_replay_pin.log"
+                                 },
+                  "unit<user>":  {
+                                   "exit":  0,
+                                   "seconds":  23.73,
+                                   "log":  "full_unit<user>.log"
+                               },
+                  "scan_fast":  {
+                                    "exit":  0,
+                                    "seconds":  418.59,
+                                    "log":  "full_scan_fast.log",
+                                    "files":  20,
+                                    "rows":  20,
+                                    "by_effective":  [
+                                                         "MONITOR=20"
+                                                     ],
+                                    "by_detector":  [
+                                                        "benign=20"
+                                                    ],
+                                    "seconds_per_file":  20.93
+                                },
+                  "dashboard":  {
+                                    "ready_after_s":  1.1,
+                                    "listen_addresses":  [
+                                                             "127.0.0.1"
+                                                         ],
+                                    "loopback_only":  true,
+                                    "/":  200,
+                                    "/api/v1/files":  200
+                                },
+                  "dashboard_demo_replay":  {
+                                                "ready_after_s":  0.6,
+                                                "listen_addresses":  [
+                                                                         "127.0.0.1"
+                                                                     ],
+                                                "loopback_only":  true,
+                                                "/":  200,
+                                                "/api/v1/files":  200
+                                            },
+                  "ram_measure":  {
+                                      "exit":  0,
+                                      "seconds":  721.64,
+                                      "log":  "full_ram_measure.log"
+                                  },
+                  "ollama":  {
+                                 "listen_addresses":  [
+                                                          "127.0.0.1"
+                                                      ],
+                                 "loopback_only":  true,
+                                 "model_present":  true,
+                                 "model_id":  "d8b0f5e9760c",
+                                 "model_digest":  "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+                                 "started_by_script":  false
+                             },
+                  "investigate_agent":  {
+                                            "exit":  4,
+                                            "seconds":  105.16,
+                                            "log":  "full_investigate_agent.log",
+                                            "overall_status":  "INVESTIGATION_INCOMPLETE",
+                                            "error":  null
+                                        }
+              },
+    "finished_utc":  "2026-12-05T16:31:28.7930714Z"
+}
