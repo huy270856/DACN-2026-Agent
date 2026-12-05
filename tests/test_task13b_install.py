@@ -1,0 +1,57 @@
+"""TASK 13B: model install checks SHA-256 against the manifest; runtime requirements are pinned."""
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+
+from dacn import install_model as IM
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+def _setup(tmp_path, content=b"locked model bytes"):
+    src = tmp_path / "shared" / "model_lightgbm.txt"
+    src.parent.mkdir()
+    src.write_bytes(content)
+    manifest = tmp_path / "model_manifest.json"
+    manifest.write_text(json.dumps({"model_sha256": hashlib.sha256(b"locked model bytes").hexdigest()}), encoding="utf-8")
+    return src, tmp_path / "artifacts" / "model_lightgbm.txt", manifest
+
+
+def test_matching_model_is_installed(tmp_path):
+    src, target, manifest = _setup(tmp_path)
+    target.parent.mkdir()
+    assert IM.install(src, target, manifest) == hashlib.sha256(b"locked model bytes").hexdigest()
+    assert target.read_bytes() == b"locked model bytes"
+
+
+def test_mismatching_model_is_refused_and_nothing_is_left(tmp_path):
+    src, target, manifest = _setup(tmp_path, b"retrained model")
+    target.parent.mkdir()
+    with pytest.raises(ValueError, match="không khớp"):
+        IM.install(src, target, manifest)
+    assert list(target.parent.iterdir()) == []
+
+
+def test_missing_source_and_cli_exit_codes(tmp_path, capsys):
+    _, target, manifest = _setup(tmp_path)
+    with pytest.raises(ValueError):
+        IM.install(tmp_path / "nope.txt", target, manifest)
+    assert IM.main([]) == 2
+    assert IM.main([str(tmp_path / "nope.txt")]) == 1 and "Lỗi cài model" in capsys.readouterr().err
+
+
+def test_runtime_requirements_are_pinned_and_complete():
+    lines = [l.strip() for l in (REPO / "requirements.txt").read_text(encoding="utf-8").splitlines()
+             if l.strip() and not l.startswith("#")]
+    pins = dict(l.split("==") for l in lines)
+    assert all("==" in l for l in lines)
+    for pkg in ("psutil", "jsonschema", "numpy", "lightgbm", "lief"):
+        assert pkg in pins, pkg
+    assert pins["lightgbm"] == "4.5.0" and pins["lief"] == "0.15.1" and pins["numpy"] == "2.5.4"
+
+
+def test_setup_cmd_installs_requirements_and_verifies_the_model():
+    s = (REPO / "setup.cmd").read_text(encoding="ascii")
+    assert "pip install -r requirements.txt" in s and "dacn.install_model" in s and "THIEU MODEL" in s
