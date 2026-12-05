@@ -19,3 +19,56 @@ Phát hiện quan trọng cho venv, chưa kiểm được trên máy này:
 - Vì vậy adapter KHÔNG thấy thư viện cài trong venv.
 - Trên máy này, Python gốc đã có `lightgbm`, `lief`, `numpy` và `jsonschema`, nên lỗi bị che.
 - Trên một máy thật sự sạch, nơi thư viện chỉ có trong venv, detector và các analyzer sẽ ra FAILED. Kết quả vẫn fail-closed nhưng sản phẩm không dùng được.
+
+## Lần 2 và 3 (sau khi sửa (a) và (b), commit d4c9653 và 6f8de88)
+
+Version thư viện, đo bằng `importlib.metadata` với `-I`: Python gốc và venv giống hệt nhau. Đây là các version đã tạo ra kết quả TASK 11 và 12, nay được ghim trong `requirements.txt`:
+
+| Gói | Version |
+|---|---|
+| Python | 3.12.10 |
+| psutil | 7.2.2 |
+| jsonschema | 4.26.0 |
+| jsonschema-specifications | 2025.9.1 |
+| referencing | 0.37.0 |
+| rpds-py | 2026.9.1 |
+| attrs | 26.1.0 |
+| numpy | 2.5.4 |
+| scipy | 1.18.1 |
+| scikit-learn | 1.5.2 |
+| joblib | 1.6.0 |
+| threadpoolctl | 3.8.0 |
+| lightgbm | 4.5.0 |
+| lief | 0.15.1 |
+
+Thay đổi:
+- `requirements.txt` có đủ dependency runtime. Lần 2 còn thiếu `scikit-learn`, nên `scan --fast` báo `ModuleNotFoundError: sklearn` (vì `ember_v2` import nó); lần 3 đã thêm.
+- `setup.cmd [đường dẫn model]` báo lỗi rõ cho từng thành phần thiếu: không có Python 3.12, cài thư viện lỗi, thiếu model, model sai SHA, Python gốc thiếu thư viện (xem mục 6 ở trên), test không đạt. Thông báo viết tiếng Việt không dấu, vì `cmd` không hiển thị UTF-8 ổn định.
+- `python -m dacn.install_model <file>`: chép file sang tên tạm, kiểm SHA-256 của bản chép với manifest, khớp thì mới đổi tên vào chỗ. Lệch thì xóa bản tạm và từ chối.
+  - Lần 2 phát hiện lỗi: nếu model đúng đã có sẵn, lệnh trả "đã cài" mà không kiểm file được đưa vào. Đã sửa, kèm test.
+  - Không có bước train lại trong hướng dẫn chính. Nếu train lại, SHA sẽ không khớp manifest và kết quả sẽ khác báo cáo, nên model đó bị từ chối.
+
+Kết quả lần 3 (clone mới, `.venv` mới, DACN_HOME trống). Model lấy từ bản đã khóa trên máy này, đóng vai file nhóm chia sẻ:
+- `setup.cmd <model>`: PASS. Model được cài và SHA-256 khớp manifest. unittest: 130 test, OK, 2 bỏ qua.
+- Thiếu model: `setup.cmd` dừng với thông báo "THIEU MODEL". File không tồn tại hoặc sai SHA: bị từ chối, exit 1.
+- `scan --fast` trên bản chép notepad.exe: `COMPLETED`, benign, `NO_ALERT`, 8,7 s (lần chạy đầu, có thời gian khởi động).
+- `dashboard --demo-replay`: `/api/v1/files` trả 200, gồm notepad.exe "Chưa thấy cảnh báo" và ca minh họa TASK 08 "Cần chú ý".
+- Đo RAM theo 1a bằng python của venv (`ram_measure_clone_venv.json`, bộ `--worst`, mức 640 MiB):
+
+  | Công cụ | Đỉnh lớn nhất |
+  |---|---|
+  | detector | 301 MiB |
+  | structure | 302 MiB |
+  | imports | 208 MiB |
+  | evidence | 189 MiB |
+
+  - Trùng với máy dev. Không có cờ breakaway, không lần nào ra `MEMORY_LIMIT`.
+  - Hai ca FAILED đã biết từ trước: resource sâu 20 000 tầng, và bảng 100 000 import.
+  - LƯU Ý: adapter vẫn chạy bằng Python gốc (mục 6), nên đây chưa phải số đo của "analyzer trong venv". Phải đo lại sau khi sửa D6.
+- pytest không có trong `requirements.txt`. `setup.cmd` chạy `unittest` như trước; full suite pytest vẫn chạy trên repo dev.
+
+Cần sửa trong README top-level ở 13C (CHƯA sửa, chờ Owner xem):
+- Thay `pip install -r requirements.txt` bằng `setup.cmd <đường dẫn model nhóm chia sẻ>`.
+- Nói rõ model không có trong Git: lấy file từ nhóm, cài bằng `python -m dacn.install_model`, và lệnh này kiểm SHA-256.
+- Ghi rằng cần Python 3.12. Nếu sửa D6 theo (c) chưa được duyệt, Python gốc cũng phải có thư viện.
+- Train lại chỉ là tùy chọn, kèm cảnh báo SHA sẽ không khớp và kết quả sẽ khác báo cáo.

@@ -70,3 +70,20 @@ Mỗi mục: Task · Vấn đề · Nguyên nhân · Cách xử lý · Bài họ
 - **Cách xử lý:** Node B 1.2.1 mở file trên Windows bằng `CreateFileW` không có `FILE_SHARE_WRITE` (vẫn cho xóa/đổi tên, đã có kiểm identity). Tiến trình khác không mở được handle ghi mới trong lúc Node B đọc. Một vùng ánh xạ bộ nhớ có quyền ghi đã tạo từ trước vẫn có thể đổi nội dung; trường hợp này cần chương trình cố ý làm vậy và không xảy ra khi chép file thông thường. File đang bị ghi (ví dụ đang chép dở) trả `readable=UNAVAILABLE`, lý do `file_open_for_writing`, không có SHA-256. POSIX giữ nguyên `os.open` và kiểm stat. Test `test_04` trên Windows nay kiểm lần ghi bị từ chối và SHA-256 đúng với nội dung trên đĩa; thêm `test_04b`.
 - **Bài học:** dấu thời gian file không phải bằng chứng nội dung không đổi; cần khóa ở mức hệ điều hành nếu muốn gắn hash với nội dung đã đọc.
 - **Trạng thái:** RESOLVED trên Windows. POSIX vẫn chỉ dựa vào stat (không có khóa bắt buộc).
+
+## T10. Analyzer chạy bằng Python gốc nên không thấy thư viện trong venv; lỗi bị che trên máy dev
+- **Task:** 13B (lỗi có từ D6 ban đầu)
+- **Vấn đề:**
+  - Thử cài như người mới, bằng cách clone repo rồi chạy `setup.cmd`. Phát hiện D6 chạy mọi adapter bằng `sys._base_executable -I`, tức Python gốc chứ không phải python của venv.
+  - Với `-I`, adapter không thấy thư viện cài trong venv. Trên một máy thật sự sạch, nơi `lightgbm`, `lief`, `numpy`, `jsonschema` chỉ có trong venv, mọi analyzer sẽ ra FAILED. Kết quả vẫn fail-closed, file hiện "Lỗi quét", nhưng sản phẩm không dùng được.
+  - Lỗi bị che vì Python gốc trên máy dev đã cài sẵn các thư viện này. Version trùng với venv, nên kết quả TASK 11 và 12 không bị ảnh hưởng.
+  - Cùng đợt cài này còn phát hiện: `requirements.txt` cũ chỉ có `psutil`, `setup.cmd` fail vì thiếu `jsonschema`, và không có bước cấp model.
+- **Nguyên nhân:**
+  - D6 cố ý tránh launcher venv, để không có tiến trình nào kịp sinh con trước khi vào Job.
+  - Chưa từng có ai cài trên máy chỉ có venv.
+- **Cách xử lý:**
+  - Phần cài đặt đã sửa: `requirements.txt` đủ dependency runtime, ghim đúng version của Python gốc; `setup.cmd` báo lỗi rõ; `python -m dacn.install_model` chép model rồi kiểm SHA-256 với manifest, lệch thì từ chối.
+  - `setup.cmd` tạm thời kiểm cả Python gốc và báo lỗi rõ nếu Python gốc thiếu thư viện.
+  - Sửa D6 (cho adapter dùng python của venv, vẫn giữ `-I`, vẫn nằm trong Job) đang chờ Owner duyệt.
+- **Bài học:** phải thử cài trên môi trường không có sẵn dependency. Máy dev có thư viện cài toàn cục che được lỗi đóng gói.
+- **Trạng thái:** PARTIAL. Phần cài đặt đã xử lý; phần D6 chờ duyệt.
