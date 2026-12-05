@@ -1,6 +1,6 @@
 # Báo cáo tổng kết DACN-2026-Agent (BẢN NHÁP 13C, 2026-12-05)
 
-Bản nháp này chờ Owner xem. Mục 13B còn `PENDING`. Mọi số liệu dưới đây được chép từ artifact và báo cáo đã có, kèm đường dẫn nguồn; báo cáo này không tính thêm số mới.
+Bản nháp này chờ Owner xem. Mọi số liệu dưới đây được chép từ artifact và báo cáo đã có, kèm đường dẫn nguồn; báo cáo này không tính thêm số mới.
 
 ## 1. Tóm tắt cho người đọc không chuyên
 
@@ -27,7 +27,7 @@ Vì vậy, trong sản phẩm, mô hình chỉ giữ vai trò đọc lại và v
 
 ## 2. ENGINEERING
 
-**Trạng thái: phần lớn xong; 13B `PENDING`** (xem 2.4).
+**Trạng thái: PASS** (xem 2.4). Agent trên máy chỉ có CPU hết giờ và fail-closed.
 
 ### 2.1 Những gì đã có
 - **Luồng quét.**
@@ -39,16 +39,18 @@ Vì vậy, trong sản phẩm, mô hình chỉ giữ vai trò đọc lại và v
   - `absence-rules-v1.2` sửa lỗi chấp nhận sai câu "không thấy module".
   - Detector đọc file có giới hạn.
   - File trên 8 MiB có trạng thái riêng "Chưa phân tích: file lớn hơn 8 MiB", thay vì báo lỗi.
-  - Giới hạn RAM cho cả nhóm tiến trình (`execution-control-v1.1`, 640 MiB, mức TẠM).
+  - Giới hạn RAM cho cả nhóm tiến trình (`execution-control-v1.1`, 640 MiB; trạng thái của mức này ghi ở `docs/CONTRACTS.md`).
   - Nguồn: `evaluation/task13/REPORT.md`, `docs/CONTRACTS.md`.
-- **TASK 13B (một phần):**
+- **TASK 13B:**
   - `requirements.txt` ghim đủ thư viện.
   - `setup.cmd` báo lỗi rõ.
   - `python -m dacn.install_model` kiểm SHA-256 của model với manifest.
-  - Nguồn: `evaluation/task13/CLEAN_CLONE.md`.
+  - Analyzer chạy bằng python của venv, vẫn trong Job và vẫn có `-I`. D5 pin SHA của launcher venv, của Python gốc và của `pyvenv.cfg`.
+  - Đã cài được trên một máy ảo sạch.
+  - Nguồn: `evaluation/task13/CLEAN_CLONE.md`, `evaluation/task13/VM_INSTALL.md`.
 
 ### 2.2 Bằng chứng (unit test và đo DEV)
-- Full suite gần nhất: 1500 passed, 0 failed, 4 skipped (TASK 13B, commit 422cf1e). Đây là unit và integration test, không phải bằng chứng nghiên cứu.
+- Full suite gần nhất: 1509 passed, 0 failed, 4 skipped (TASK 13B, commit 8b6f0bc). Đây là unit và integration test, không phải bằng chứng nghiên cứu.
 - `scan --fast`: trung vị khoảng 6,3 s mỗi file, 6,6 s nếu tính cả khởi động CLI. Loại: DEV, 20 file lành tính System32, đo 1 lần. Nguồn: `evaluation/task12/fast_timing.json`.
 - `scan` đầy đủ với Agent v5.2: p50/p95 = 41,1/56,8 s (seed 42) và 43,4/61,6 s (seed 7), trên 100 file lành tính, Qwen thật. Nguồn: `evaluation/task11/REPORT.md`.
 - RAM đỉnh của cả Job (DEV):
@@ -60,22 +62,22 @@ Vì vậy, trong sản phẩm, mô hình chỉ giữ vai trò đọc lại và v
 - **8 MiB.** Agent và các analyzer chỉ xử lý file tối đa 8 MiB. File lớn hơn chỉ được định danh (SHA-256). Không nâng giới hạn này, xem 3.3.
 - **Không có sandbox.** Job Object, timeout và giới hạn output chỉ là kiểm soát tiến trình, không phải cô lập mức hệ điều hành. Không có phân tích động.
 - **Prevention là MOCK.** Chặn thực thi trong sản phẩm là mô phỏng hoặc dry-run. NTFS thật chỉ chạy trong lab VM.
-- **Mức RAM 640 MiB là TẠM.** Mới đo trên một máy. Còn hạn chế: Windows không bảo đảm thông báo chạm giới hạn sẽ tới (xem `docs/CONTRACTS.md`).
-- **Lỗi D6 với venv: OPEN, chờ Owner.**
-  - Adapter chạy bằng Python gốc nên không thấy thư viện trong venv. Trên máy thật sự sạch, mọi analyzer sẽ ra FAILED; kết quả vẫn fail-closed nhưng sản phẩm không dùng được.
-  - `setup.cmd` tạm kiểm cả Python gốc và báo lỗi rõ.
-  - Nguồn: `docs/CHALLENGES_TECHNICAL.md` T10.
+- **Mức RAM 640 MiB:** trạng thái (TẠM hay chính thức) ghi ở một chỗ duy nhất là `docs/CONTRACTS.md`. Đỉnh đo được là 303 MiB trên host và 304 MiB trên máy ảo. Còn hạn chế: Windows không bảo đảm thông báo chạm giới hạn sẽ tới (xem `docs/CONTRACTS.md`).
+- **Pin interpreter:** DLL của Python, thư viện chuẩn và site-packages không được pin SHA (file `.pth` vẫn chạy dưới `-I`). Nguồn: `docs/CONTRACTS.md`.
+- **Agent trên máy không có GPU:** trên máy ảo 6 lõi chỉ có CPU, Agent hết giờ ở cả hai lần (97–105 s) và ra INVESTIGATION_INCOMPLETE, MANUAL_REVIEW. Không nới timeout. Chưa thử máy ảo có GPU. Nguồn: `evaluation/task13/VM_INSTALL.md`.
 - **D8:** key nằm trong bộ nhớ; approval chưa ghi vào Node C; request và journal chưa ký; trên máy một người thì người yêu cầu và người duyệt là cùng một tài khoản. Nguồn: README.md (mục Giới hạn), `docs/ARCHITECTURE_TASK12.md`.
 - **Agent:**
   - SLM 4B bám ràng buộc kém, và quyết định có thể khác nhau giữa các lần chạy. Độ lặp lại 3/5 file (DEV, n = 5), nguồn `evaluation/task10/PROTOCOL.md`.
   - Một trích dẫn hợp lệ không chứng minh câu viết là đúng.
 
-### 2.4 TASK 13B: `PENDING`
-- Đã xong: clone repo vào thư mục mới, venv mới, DACN_HOME trống. `setup.cmd` PASS, `scan --fast` ra COMPLETED, dashboard chạy. Nguồn: `evaluation/task13/CLEAN_CLONE.md`.
-- Đây KHÔNG phải máy sạch: Python và Ollama đã cài sẵn.
-- Chờ Owner hai việc:
-  - sửa D6 cho venv;
-  - thử trên máy sạch thật, ví dụ bằng Windows Sandbox (cần bật tính năng và khởi động lại máy).
+### 2.4 TASK 13B: PASS trên máy ảo sạch chỉ có CPU
+- Clone sạch trên host: `setup.cmd` PASS, `scan --fast` COMPLETED, mọi analyzer SUCCESS khi chạy trong venv. Score giống hệt từng bit giữa Python gốc và venv. Nguồn: `evaluation/task13/CLEAN_CLONE.md`, `venv_equivalence.json`.
+- Máy ảo VirtualBox sạch (Windows 11, 6 CPU, 12 GiB, không GPU):
+  - Lần 1: `setup.cmd` FAIL vì một self-test phụ thuộc thời gian; đã sửa test.
+  - Lần 2: `setup.cmd` PASS, 130 test OK. Model sửa 1 byte bị từ chối. `scan --fast` cho 20/20 file lành tính ra benign. Dashboard chỉ nghe loopback.
+  - RAM đỉnh 304 MiB, không chạm giới hạn.
+  - Agent hết giờ, fail-closed.
+- Nguồn: `evaluation/task13/VM_INSTALL.md`.
 
 ## 3. RESEARCH
 

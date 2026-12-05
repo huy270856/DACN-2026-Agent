@@ -72,3 +72,26 @@ Log đã che tên. Trong Git chỉ có 3 file JSON ở `vm_logs/`: `summary_prec
 
 - Engineering: PARTIAL. Lần chạy này setup fail vì test phụ thuộc thời gian; đã sửa. Còn chờ Owner chạy lại `-Phase full` để xác nhận setup PASS.
 - Research: không áp dụng. Đây là kiểm cài đặt, không phải đánh giá.
+
+## Lần chạy 2 (gói `f91faf8`, sau khi sửa test_08 và cách che tên)
+
+Cùng máy ảo, cùng nhãn: **VM, CPU only, not comparable with the host**. Python, Git và Ollama đã cài từ lần 1. Lần này `.venv` được tạo lại trong một clone mới. Trong Git chỉ có `vm_logs/run2/summary_full.json` và `vm_logs/run2/ram_measure_vm.json`; các file `*.log` chỉ ở local. Lần 1 ở trên giữ nguyên, gồm cả FAIL và TIMEOUT.
+
+| Bước | Kết quả |
+|---|---|
+| clone | PASS. HEAD khớp `f91faf8` |
+| `setup.cmd <model>` | **PASS** (exit 0, 74 s). "Cai dat xong va test deu dat"; 130 test OK, 3 skipped |
+| `setup.cmd <model sửa 1 byte>` | PASS. Bị từ chối; model đã cài giữ nguyên |
+| unittest, chạy riêng | exit 0 |
+| `scan --fast`, 20 file System32 | PASS. 20/20 benign, MONITOR; 6,01 s/file. Lần 1 là 20,9 s/file: dao động lớn, không kết luận về tốc độ. Lần 1 có thể chậm vì là lần chạy đầu (cache, Defender), nhưng chưa kiểm |
+| dashboard / `--demo-replay` | PASS. 200; chỉ nghe 127.0.0.1 |
+| RAM theo 1a, bộ `--worst` | Đỉnh: detector 303,9, structure 303,5, imports 208,1, evidence 189,7 MiB. Breakaway 0; không có MEMORY_LIMIT; lần này không có TIMEOUT. Hai ca FAILED đã biết vẫn như cũ |
+| Ollama | PASS. Chỉ nghe loopback; digest khớp host |
+| `investigate` có Agent | INVESTIGATION_INCOMPLETE: `Ollama inference failed: TimeoutError` sau 97 s; MANUAL_REVIEW; fail-closed |
+| Log | Không còn tên user |
+
+## Trạng thái 13B
+
+- **Engineering: PASS trên máy ảo sạch chỉ có CPU.** Cài đặt, self-test, kiểm SHA của model, quét nhanh, dashboard và giới hạn RAM đều đạt.
+- **Agent trên máy ảo:** hết giờ ở cả hai lần, và fail-closed đúng thiết kế. Không nới timeout. Chưa thử trên máy ảo có GPU.
+- **Research:** không áp dụng.
