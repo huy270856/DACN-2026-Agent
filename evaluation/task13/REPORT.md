@@ -89,6 +89,8 @@ Bước 4, test (`tests/test_task13a_memory.py`, 6 test). 5 test fail trên c7c1
 - End-to-end với detector thật và giới hạn 100 MiB: kết quả `DETECTOR_FAILED`, dashboard "Lỗi quét", không có evidence detector trong case.
 - Analyzer thật trên 19 file DEV và 6 file bất thường, giới hạn đang bật: mọi lần chạy SUCCESS (`ram_measure_v11.json`).
 
+Thời gian: sau khi cố định số luồng, detector và structure nhanh hơn, không chậm đi (bảng ở mục "Thời gian detector và structure" bên dưới).
+
 **Mức 384 MiB là TẠM.** Mới đo trên một máy (16 CPU logic, Python gốc, không có venv). Ở 13B phải đo lại trên máy sạch và trong venv thật trước khi coi là cố định.
 
 ## Thời gian detector và structure trước và sau khi cố định số luồng = 1 (19 file DEV, DEV)
@@ -113,5 +115,10 @@ Sau khi cố định số luồng, cả hai công cụ nhanh hơn. Thời gian t
 | 8–32 MiB | 200 | 73 | 36,5 % | 43,4 % |
 
 - Tổng có 200 000 bản ghi có nhãn (100 000 độc hại). Không bỏ bản ghi nào vì thiếu kích thước hay bị từ chối. Có 6 mẫu độc hại > 32 MiB, không thuộc nhóm nào.
-- **Kết quả: `INSUFFICIENT_DATA`.** Nhóm 8–32 MiB chỉ có 200 mẫu độc hại, dưới mức tối thiểu 300 nên tiêu chí không được xét.
-- Ghi nhận mô tả, không phải kết luận theo tiêu chí: trên 200 mẫu này, FNR ở nhóm 8–32 MiB cao hơn nhóm ≤ 8 MiB khoảng 4 lần. Dữ liệu hiện có không ủng hộ việc nâng giới hạn 8 MiB.
+- **Kết luận chính thức theo protocol: `INSUFFICIENT_DATA`.** Nhóm 8–32 MiB chỉ có 200 mẫu độc hại, dưới mức tối thiểu 300 nên tiêu chí không được xét.
+- Mô tả, không phải kết luận theo protocol: trên 200 mẫu này, FNR ở nhóm 8–32 MiB cao hơn nhóm ≤ 8 MiB khoảng 4 lần. Dữ liệu hiện có không ủng hộ việc nâng giới hạn 8 MiB.
+
+**Bậc 2: NOT_PURSUED** (Planner, 2026-12-05, theo plan đã duyệt).
+- Lý do: điều kiện 4 ra INSUFFICIENT_DATA (200 < 300 mẫu độc hại), mà thiếu một điều kiện thì dừng ở Bậc 1.
+- Điều kiện 2 và 3 không đo nữa. Không có kiểm định nào thêm.
+- Giới hạn 8 MiB giữ nguyên.
