@@ -90,3 +90,28 @@ Bước 4, test (`tests/test_task13a_memory.py`, 6 test). 5 test fail trên c7c1
 - Analyzer thật trên 19 file DEV và 6 file bất thường, giới hạn đang bật: mọi lần chạy SUCCESS (`ram_measure_v11.json`).
 
 **Mức 384 MiB là TẠM.** Mới đo trên một máy (16 CPU logic, Python gốc, không có venv). Ở 13B phải đo lại trên máy sạch và trong venv thật trước khi coi là cố định.
+
+## Thời gian detector và structure trước và sau khi cố định số luồng = 1 (19 file DEV, DEV)
+
+Số liệu lấy từ `ram_measure.json` (trước) và `ram_measure_v11.json` (sau, giới hạn RAM đang bật). Mỗi file chạy 1 lần, thời gian tính cả lần khởi động D6.
+
+| Công cụ | Trước: trung vị / max | Sau: trung vị / max |
+|---|---|---|
+| detector | 1,88 / 2,20 s | 1,33 / 1,69 s |
+| structure | 1,62 / 1,98 s | 1,19 / 1,52 s |
+
+Sau khi cố định số luồng, cả hai công cụ nhanh hơn. Thời gian tối đa còn rất xa timeout (detector 120 s, structure 30 s).
+
+## Bậc 2, điều kiện 4: FNR theo kích thước (đăng ký trước, chạy một lần)
+
+- Protocol và script được commit ở 3e76725 TRƯỚC khi chạy. Kết quả ở `tier2_fnr_result.json`.
+- Đây là chẩn đoán DEV, track FEATURE_RECORD_REPLAY, chạy trên EMBER2018 test, tức chính dữ liệu đã dùng để báo cáo detector.
+
+| Nhóm | Mẫu độc hại | Bỏ sót (FN) | FNR | Cận trên 95 % Wilson |
+|---|---|---|---|---|
+| ≤ 8 MiB | 99 794 | 8 214 | 8,23 % | 8,40 % |
+| 8–32 MiB | 200 | 73 | 36,5 % | 43,4 % |
+
+- Tổng có 200 000 bản ghi có nhãn (100 000 độc hại). Không bỏ bản ghi nào vì thiếu kích thước hay bị từ chối. Có 6 mẫu độc hại > 32 MiB, không thuộc nhóm nào.
+- **Kết quả: `INSUFFICIENT_DATA`.** Nhóm 8–32 MiB chỉ có 200 mẫu độc hại, dưới mức tối thiểu 300 nên tiêu chí không được xét.
+- Ghi nhận mô tả, không phải kết luận theo tiêu chí: trên 200 mẫu này, FNR ở nhóm 8–32 MiB cao hơn nhóm ≤ 8 MiB khoảng 4 lần. Dữ liệu hiện có không ủng hộ việc nâng giới hạn 8 MiB.
