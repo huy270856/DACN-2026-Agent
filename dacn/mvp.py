@@ -247,7 +247,7 @@ class InvestigateSink:
         self.busy_probe = busy_probe or _busy
         self._waiting: Dict[str, Dict[str, Any]] = {}   # path -> {since, last_size, stable, checks, candidate}
         self._cv = threading.Condition()
-        self._scan_lock = threading.Lock()              # one scan at a time, as before
+        self._scan_lock = threading.RLock()             # one scan at a time, as before
         self._closed = False
         self._thread: Optional[threading.Thread] = None
         self.busy_at_stop = 0
@@ -301,62 +301,65 @@ class InvestigateSink:
 
     def _retry_once(self) -> bool:
         """One pass over the waiting list. Returns True when the sink is closed."""
-        if True:
+        with self._cv:
+            while not self._waiting and not self._closed:
+                self._cv.wait()
+            if self._closed:
+                return True
+            self._cv.wait(self.POLL_S)
+            if self._closed:
+                return True
+            items = list(self._waiting.items())
+        ready, expired = [], []
+        for path, w in items:
+            w["checks"] += 1
+            waited = time.monotonic() - w["since"]
+            if self.busy_probe(path):
+                w["stable"], w["last_size"] = 0, None
+            else:
+                try:
+                    size = os.stat(path).st_size
+                except OSError:
+                    size = None   # gone or renamed: let the normal scan record what happened
+                w["stable"] = w["stable"] + 1 if size is not None and size == w["last_size"] else 0
+                w["last_size"] = size
+                if size is None or w["stable"] >= self.STABLE_CHECKS - 1:
+                    ready.append((path, w, None))
+                    continue
+            if waited >= self.BUSY_WAIT_S:
+                expired.append((path, w, {"reason": "still_open_for_writing", "checks": w["checks"],
+                                          "waited_s": round(waited, 1)}))
+        for path, w, note in ready + expired:
             with self._cv:
-                while not self._waiting and not self._closed:
-                    self._cv.wait()
-                if self._closed:
-                    return True
-                self._cv.wait(self.POLL_S)
-                if self._closed:
-                    return True
-                items = list(self._waiting.items())
-            ready, expired = [], []
-            for path, w in items:
-                w["checks"] += 1
-                waited = time.monotonic() - w["since"]
-                if self.busy_probe(path):
-                    w["stable"], w["last_size"] = 0, None
-                else:
-                    try:
-                        size = os.stat(path).st_size
-                    except OSError:
-                        size = None   # gone or renamed: let the normal scan record what happened
-                    w["stable"] = w["stable"] + 1 if size is not None and size == w["last_size"] else 0
-                    w["last_size"] = size
-                    if size is None or w["stable"] >= self.STABLE_CHECKS - 1:
-                        ready.append((path, w, None))
-                        continue
-                if waited >= self.BUSY_WAIT_S:
-                    expired.append((path, w, {"reason": "still_open_for_writing", "checks": w["checks"],
-                                              "waited_s": round(waited, 1)}))
-            for path, w, note in ready + expired:
-                with self._cv:
-                    if self._waiting.pop(path, None) is None:
-                        continue
-                self._safe_scan(path, w["candidate"], note if note else
-                                {"reason": "waited_for_writer", "checks": w["checks"],
-                                 "waited_s": round(time.monotonic() - w["since"], 1)})
+                if self._waiting.pop(path, None) is None:
+                    continue
+            self._safe_scan(path, w["candidate"], note if note else
+                            {"reason": "waited_for_writer", "checks": w["checks"],
+                             "waited_s": round(time.monotonic() - w["since"], 1)})
         return False
 
     def _safe_scan(self, path, candidate, note) -> None:
         """One failing file (record write, on_result, ...) must not stop the others from being scanned."""
-        before = len(self.results)
-        try:
-            self._scan(path, candidate, note)
-        except Exception as exc:
-            self.errors += 1
-            import sys
-            print(f"dacn watch error: {type(exc).__name__}: {exc}", file=sys.stderr)
-            if len(self.results) == before:   # no record yet: write an error record for this file only
+        with self._scan_lock:   # held across the check so the consumer thread cannot interleave
+            scans = _dir(self.config, "scans")
+            before = {p.name for p in scans.glob("SCAN-*.json")}
+            try:
+                self._scan(path, candidate, note)
+                return
+            except Exception as exc:
+                self.errors += 1
+                err = f"{type(exc).__name__}: {exc}"
+                import sys
+                print(f"dacn watch error: {err}", file=sys.stderr)
+            if not any(_record_path_is(p, path) for p in scans.glob("SCAN-*.json") if p.name not in before):
                 rec = {"scan_id": "SCAN-" + uuid.uuid4().hex[:16], "source": "WATCH", "path": str(path),
                        "scanned_at": _now(), "scan_mode": SCAN_FAST if self.fast else SCAN_FULL, "case_id": None,
-                       "overall_status": "SCAN_ERROR", "error": f"{type(exc).__name__}: {exc}",
+                       "overall_status": "SCAN_ERROR", "error": err,
                        "detector_verdict": None, "triage_status": "ERROR", "effective_action": None,
                        "t0_missing": [], "lab_root": str(self.lab_root) if self.lab_root else None,
                        "intake_wait": note, "policy": None}
                 try:
-                    _write_new(_dir(self.config, "scans") / f"{rec['scan_id']}.json", rec)
+                    _write_new(scans / f"{rec['scan_id']}.json", rec)
                     self.results.append(rec)
                 except Exception:
                     pass   # still counted in errors / sink_errors
@@ -372,12 +375,23 @@ class InvestigateSink:
             self._thread.join(timeout=600)
         for path, w in left:
             waited = {"checks": w["checks"], "waited_s": round(time.monotonic() - w["since"], 1)}
-            if self.busy_probe(path):
+            try:
+                still_busy = self.busy_probe(path)
+            except Exception:
+                still_busy = True   # unknown: treat as not finished, so it is counted and gets a record
+            if still_busy:
                 self.busy_at_stop += 1
                 self._safe_scan(path, w["candidate"], {"reason": "watch_stopped", **waited})
             else:   # the writer finished just before the stop: a normal scan, not a pending file
                 self._safe_scan(path, w["candidate"], {"reason": "waited_for_writer", **waited})
         return self.busy_at_stop
+
+
+def _record_path_is(p: Path, path: str) -> bool:
+    try:
+        return json.loads(p.read_text(encoding="utf-8")).get("path") == str(path)
+    except (OSError, ValueError, AttributeError):
+        return False
 
 
 def _busy(path: str) -> bool:

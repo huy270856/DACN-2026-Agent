@@ -217,3 +217,31 @@ def test_retry_thread_error_midway_loses_no_file(cfg, tmp_path):
     time.sleep(1.0)
     stuck = sink.close()
     assert len(_records(cfg)) == 3 and stuck == 3 and sink.errors >= 1
+
+
+def test_error_after_record_written_gives_no_second_record(cfg, tmp_path, monkeypatch):
+    busy = {str(tmp_path / "a.exe")}
+    sink = _sink(cfg, investigate=Spy(), busy_probe=lambda p: p in busy,
+                 on_result=lambda r: (_ for _ in ()).throw(RuntimeError("after write")))
+    sink.submit_candidate(_cand(tmp_path / "a.exe"))
+    busy.clear()
+    end = time.monotonic() + 10
+    while not _records(cfg) and time.monotonic() < end:
+        time.sleep(0.05)
+    time.sleep(0.5)
+    sink.close()
+    assert len(_records(cfg)) == 1 and sink.errors == 1
+
+
+def test_probe_error_at_close_still_gives_a_record(cfg, tmp_path):
+    state = {"n": 0, "fail": False}
+
+    def probe(p):
+        if state["fail"]:
+            raise RuntimeError("probe broke")
+        return True
+    sink = _sink(cfg, busy_probe=probe)   # real intake: the file does not exist, so the scan records an error
+    sink.BUSY_WAIT_S = 60
+    sink.submit_candidate(_cand(tmp_path / "gone.exe"))
+    state["fail"] = True
+    assert sink.close() == 1 and len(_records(cfg)) == 1
