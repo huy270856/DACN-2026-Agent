@@ -91,6 +91,10 @@ Bước 4, test (`tests/test_task13a_memory.py`, 6 test). 5 test fail trên c7c1
 
 Thời gian: sau khi cố định số luồng, detector và structure nhanh hơn, không chậm đi (bảng ở mục "Thời gian detector và structure" bên dưới).
 
+Ghi nhận từ review 1a (PASS, không chặn):
+- M1: đỉnh 182 MiB đo trên file System32 thường. Review đo thêm 6 bản notepad đệm đến 8 MiB, chứa nhiều chuỗi, đặt giới hạn tạm 4 GiB: detector và structure đạt đỉnh tới **303 MiB**, tức 79 % mức 384 MiB. Biên thực vì vậy hẹp hơn "2 lần". Không file nào vượt giới hạn; nếu vượt thì kết quả là fail-closed ("Lỗi quét"). Lần đo lại ở 13B phải có nhóm file nhiều chuỗi này, nhất là khi chạy trong venv.
+- L1 (giới hạn đã biết): theo tài liệu Windows, thông báo qua completion port không được bảo đảm sẽ tới. Nếu thông báo bị mất, và tool nuốt lỗi cấp phát rồi thoát mã 0, D6 sẽ ghi SUCCESS thay vì MEMORY_LIMIT.
+
 **Mức 384 MiB là TẠM.** Mới đo trên một máy (16 CPU logic, Python gốc, không có venv). Ở 13B phải đo lại trên máy sạch và trong venv thật trước khi coi là cố định.
 
 ## Thời gian detector và structure trước và sau khi cố định số luồng = 1 (19 file DEV, DEV)

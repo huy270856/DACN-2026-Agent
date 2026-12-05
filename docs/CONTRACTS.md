@@ -40,3 +40,4 @@ Giới hạn 8 MiB (TASK 13A-1, Bậc 1b/1c, 2026-12-05):
   - Raw score giống hệt từng bit trên 19 file DEV và 1000 bản ghi EMBER (`evaluation/task13/threads_equivalence.json`).
 - Mức 384 MiB bằng 2 lần đỉnh đo được (182 MiB), làm tròn lên bội số của 128 MiB. Đây là mức TẠM, mới đo trên một máy DEV và chưa đo trong venv; phải đo lại ở 13B.
 - Schema tool, D4 và D7 không đổi.
+- Review: đỉnh tới 303 MiB trên file 8 MiB nhiều chuỗi (79 % giới hạn), nên phải đo lại nhóm file này ở 13B. Giới hạn đã biết: thông báo qua completion port không bảo đảm sẽ tới; nếu mất, và tool nuốt lỗi cấp phát rồi thoát mã 0, kết quả có thể là SUCCESS.
