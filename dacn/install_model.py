@@ -30,8 +30,6 @@ def install(source, target: Path = None, manifest: Path = None) -> str:
     source = Path(source)
     if not source.is_file():
         raise ValueError(f"Không tìm thấy file model: {source}")
-    if target.exists() and _sha256(target) == want:
-        return want   # already installed and verified
     tmp = target.with_name(target.name + ".installing")
     shutil.copyfile(source, tmp)
     got = _sha256(tmp)   # check the copy, not the source: what is installed is what was checked

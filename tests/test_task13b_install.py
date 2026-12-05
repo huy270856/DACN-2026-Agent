@@ -47,7 +47,7 @@ def test_runtime_requirements_are_pinned_and_complete():
              if l.strip() and not l.startswith("#")]
     pins = dict(l.split("==") for l in lines)
     assert all("==" in l for l in lines)
-    for pkg in ("psutil", "jsonschema", "numpy", "lightgbm", "lief"):
+    for pkg in ("psutil", "jsonschema", "numpy", "scipy", "scikit-learn", "lightgbm", "lief"):
         assert pkg in pins, pkg
     assert pins["lightgbm"] == "4.5.0" and pins["lief"] == "0.15.1" and pins["numpy"] == "2.5.4"
 
@@ -55,3 +55,13 @@ def test_runtime_requirements_are_pinned_and_complete():
 def test_setup_cmd_installs_requirements_and_verifies_the_model():
     s = (REPO / "setup.cmd").read_text(encoding="ascii")
     assert "pip install -r requirements.txt" in s and "dacn.install_model" in s and "THIEU MODEL" in s
+
+
+def test_wrong_source_is_refused_even_when_a_good_model_is_already_installed(tmp_path):
+    src, target, manifest = _setup(tmp_path)
+    target.parent.mkdir()
+    IM.install(src, target, manifest)
+    src.write_bytes(b"other model")
+    with pytest.raises(ValueError):
+        IM.install(src, target, manifest)
+    assert target.read_bytes() == b"locked model bytes"   # the good model stays
