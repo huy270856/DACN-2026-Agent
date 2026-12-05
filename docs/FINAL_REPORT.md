@@ -1,6 +1,6 @@
-# Báo cáo tổng kết DACN-2026-Agent (BẢN NHÁP 13C, 2026-12-05)
+# Báo cáo tổng kết DACN-2026-Agent (13C, Owner duyệt 2026-12-06)
 
-Bản nháp này chờ Owner xem. Mọi số liệu dưới đây được chép từ artifact và báo cáo đã có, kèm đường dẫn nguồn; báo cáo này không tính thêm số mới.
+Owner duyệt báo cáo này ngày 2026-12-06. Mọi số liệu dưới đây được chép từ artifact và báo cáo đã có, kèm đường dẫn nguồn; báo cáo này không tính thêm số mới.
 
 ## 1. Tóm tắt cho người đọc không chuyên
 
@@ -62,7 +62,7 @@ Vì vậy, trong sản phẩm, mô hình chỉ giữ vai trò đọc lại và v
 - **8 MiB.** Agent và các analyzer chỉ xử lý file tối đa 8 MiB. File lớn hơn chỉ được định danh (SHA-256). Không nâng giới hạn này, xem 3.3.
 - **Không có sandbox.** Job Object, timeout và giới hạn output chỉ là kiểm soát tiến trình, không phải cô lập mức hệ điều hành. Không có phân tích động.
 - **Prevention là MOCK.** Chặn thực thi trong sản phẩm là mô phỏng hoặc dry-run. NTFS thật chỉ chạy trong lab VM.
-- **Mức RAM 640 MiB:** trạng thái (TẠM hay chính thức) ghi ở một chỗ duy nhất là `docs/CONTRACTS.md`. Đỉnh đo được là 303 MiB trên host và 304 MiB trên máy ảo. Còn hạn chế: Windows không bảo đảm thông báo chạm giới hạn sẽ tới (xem `docs/CONTRACTS.md`).
+- **Mức RAM 640 MiB:** mức chính thức (Owner duyệt 2026-12-06; `docs/CONTRACTS.md`). Đỉnh đo được là 303 MiB trên host và 304 MiB trên máy ảo. Còn hạn chế: Windows không bảo đảm thông báo chạm giới hạn sẽ tới (xem `docs/CONTRACTS.md`).
 - **Pin interpreter:** DLL của Python, thư viện chuẩn và site-packages không được pin SHA (file `.pth` vẫn chạy dưới `-I`). Nguồn: `docs/CONTRACTS.md`.
 - **Agent trên máy không có GPU:** trên máy ảo 6 lõi chỉ có CPU, Agent hết giờ ở cả hai lần (97–105 s) và ra INVESTIGATION_INCOMPLETE, MANUAL_REVIEW. Không nới timeout. Chưa thử máy ảo có GPU. Nguồn: `evaluation/task13/VM_INSTALL.md`.
 - **D8:** key nằm trong bộ nhớ; approval chưa ghi vào Node C; request và journal chưa ký; trên máy một người thì người yêu cầu và người duyệt là cùng một tài khoản. Nguồn: README.md (mục Giới hạn), `docs/ARCHITECTURE_TASK12.md`.

@@ -38,7 +38,7 @@ Giới hạn 8 MiB (TASK 13A-1, Bậc 1b/1c, 2026-12-05):
 - Môi trường analyzer (`clean_environment`) thêm `OPENBLAS_NUM_THREADS`, `OMP_NUM_THREADS`, `MKL_NUM_THREADS` = 1.
   - Đỉnh RAM của detector giảm từ 1147 xuống 182 MiB.
   - Raw score giống hệt từng bit trên 19 file DEV và 1000 bản ghi EMBER (`evaluation/task13/threads_equivalence.json`).
-- Mức 640 MiB bằng 2 lần đỉnh lớn nhất đo được (303 MiB, trên bộ ca xấu nhất ≤ 8 MiB), làm tròn lên bội số của 128 MiB. Trước review là 384 MiB, khi đó chỉ dựa trên file System32 thường (182 MiB). Đây là mức TẠM, mới đo trên một máy DEV và chưa đo trong venv; phải đo lại ở 13B. Ở 13B đã đo lại trong venv, trên host và trên một máy ảo sạch chỉ có CPU: đỉnh đều là 303 MiB (`evaluation/task13/VM_INSTALL.md`). Đề xuất bỏ nhãn TẠM; chờ Owner quyết.
+- Mức 640 MiB bằng 2 lần đỉnh lớn nhất đo được (303 MiB, trên bộ ca xấu nhất ≤ 8 MiB), làm tròn lên bội số của 128 MiB. Trước review là 384 MiB, khi đó chỉ dựa trên file System32 thường (182 MiB). Lịch sử: 384 MiB (bản đầu của 1a), rồi 640 MiB, ban đầu là mức TẠM vì mới đo trên một máy DEV và chưa đo trong venv. Ở 13B đã đo lại trong venv: đỉnh 303 MiB trên host, 303,9 MiB trên máy ảo sạch chỉ có CPU (`evaluation/task13/VM_INSTALL.md`). **640 MiB nay là mức chính thức (Owner duyệt 2026-12-06).**
 - Schema tool, D4 và D7 không đổi.
 - Không chỉ dựa vào thông báo của completion port, vì Windows không bảo đảm thông báo sẽ tới. Khi tool thoát mã khác 0 mà `PeakJobMemoryUsed` đã nằm trong khoảng 8 MiB dưới giới hạn, D6 vẫn ghi `MEMORY_LIMIT`.
 - Còn lại một hạn chế: nếu mất thông báo, tool nuốt lỗi cấp phát rồi thoát mã 0, và đỉnh bộ nhớ còn xa giới hạn (một lần cấp phát lớn bị từ chối), D6 có thể ghi SUCCESS.

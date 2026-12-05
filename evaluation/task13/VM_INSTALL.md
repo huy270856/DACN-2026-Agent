@@ -59,7 +59,7 @@ Log đã che tên. Trong Git chỉ có 3 file JSON ở `vm_logs/`: `summary_prec
 ## 4. Mức RAM 640 MiB
 
 - Đỉnh đo trên máy ảo (303 MiB) trùng với host (303 MiB).
-- Đề xuất: bỏ nhãn TẠM cho mức 640 MiB. Chờ Owner quyết.
+- Đề xuất: bỏ nhãn TẠM cho mức 640 MiB. Owner duyệt 2026-12-06: 640 MiB là mức chính thức.
 
 ## 5. Cần sửa trong README top-level (chưa sửa, chờ Owner)
 

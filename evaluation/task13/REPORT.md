@@ -112,7 +112,7 @@ Ghi nhận từ review 1a (PASS, không chặn):
   | evidence | 189 |
 - L1: Windows không bảo đảm thông báo qua completion port sẽ tới. **Đã sửa một phần:** khi tool thoát mã khác 0, D6 đọc `PeakJobMemoryUsed`; nếu đỉnh nằm trong khoảng 8 MiB dưới giới hạn thì vẫn ghi `MEMORY_LIMIT`. Có test giả lập mất thông báo, và test đối chứng cho lỗi thường vẫn ra `PROVIDER_FAILED`. Hạn chế còn lại: nếu mất thông báo, tool nuốt lỗi rồi thoát mã 0, và đỉnh còn xa giới hạn, D6 có thể ghi SUCCESS.
 
-**Mức 640 MiB là TẠM.** Mới đo trên một máy (16 CPU logic, Python gốc, không có venv). Ở 13B phải đo lại trên máy sạch và trong venv thật trước khi coi là cố định.
+**Mức 640 MiB là TẠM.** Mới đo trên một máy (16 CPU logic, Python gốc, không có venv). Ở 13B phải đo lại trên máy sạch và trong venv thật trước khi coi là cố định. *(Cập nhật 2026-12-06: đã đo lại ở 13B; Owner duyệt 640 MiB là mức chính thức, xem `docs/CONTRACTS.md`.)*
 
 ## Thời gian detector và structure trước và sau khi cố định số luồng = 1 (19 file DEV, DEV)
 
