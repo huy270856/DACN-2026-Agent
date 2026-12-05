@@ -31,19 +31,64 @@ def cli_command(home: Path, case_id: str) -> List[str]:
     return [sys.executable, "-m", "dacn", "--home", str(home), "investigate", "--case-id", case_id]
 
 
-def _kill_tree(proc: subprocess.Popen) -> None:
-    if proc.poll() is not None:
-        return
-    if os.name == "nt":   # a venv python.exe is only a launcher, so the whole tree must go
-        exe = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "taskkill.exe"
-        subprocess.run([str(exe), "/PID", str(proc.pid), "/T", "/F"], capture_output=True, timeout=20,
-                       creationflags=_FLAGS)
+def _start(argv, err):
+    """Start the CLI child inside a Windows Job Object with KILL_ON_JOB_CLOSE (TASK 12D).
+
+    The child is created suspended and only resumed after it joined the job, so no descendant can escape. When the
+    dashboard process ends in any way (even the console X), Windows closes the job handle and kills the whole tree.
+    Reuses the repository's D6 job helper; returns (process, job or None off Windows)."""
+    job = None
+    flags = _FLAGS
+    if os.name == "nt":
+        from orchestrator.execution_control import WindowsJob
+        job = WindowsJob()
+        flags |= 0x00000004   # CREATE_SUSPENDED
+    try:
+        proc = subprocess.Popen(argv, cwd=str(REPO), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=err,
+                                creationflags=flags, env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+    except Exception:
+        if job:
+            job.close()
+        raise
+    if job:
+        try:
+            job.assign(proc)
+            _resume(proc)
+        except Exception:
+            proc.kill()
+            job.close()
+            raise
+    return proc, job
+
+
+def _resume(proc) -> None:
+    import ctypes
+    ntdll = ctypes.WinDLL("ntdll")
+    ntdll.NtResumeProcess.argtypes = (ctypes.c_void_p,)
+    if ntdll.NtResumeProcess(int(proc._handle)) != 0:
+        raise OSError("NtResumeProcess failed")
+
+
+def _kill_tree(proc: subprocess.Popen, job=None, wait_s: float = 20.0) -> bool:
+    """Kill the child tree. Returns True only when the child is confirmed gone (TASK 12D: never assume)."""
     if proc.poll() is None:
         try:
-            proc.kill()
+            if job is not None:
+                job.api.TerminateJobObject(job.handle, 1)   # the whole tree, including a venv launcher's child
+            else:
+                proc.kill()
         except OSError:
             pass
-    proc.wait(timeout=20)
+    try:
+        proc.wait(timeout=wait_s)
+    except subprocess.TimeoutExpired:
+        return False
+    if job is not None:
+        end = time.monotonic() + wait_s
+        while job.active_count() and time.monotonic() < end:
+            time.sleep(0.05)
+        return job.active_count() == 0
+    return True
 
 
 class JobManager:
@@ -108,20 +153,18 @@ class JobManager:
             self._active = None
 
     def _run(self, j) -> None:
-        proc, case_id = None, j["case_id"]
+        proc, job, case_id = None, None, j["case_id"]
         try:
             before = self._reports(case_id)
             with tempfile.TemporaryFile() as err:
-                proc = subprocess.Popen(self._command(self.home, case_id), cwd=str(REPO), stdin=subprocess.DEVNULL,
-                                        stdout=subprocess.DEVNULL, stderr=err, creationflags=_FLAGS,
-                                        env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+                proc, job = _start(self._command(self.home, case_id), err)
                 why = None
                 deadline = j["started_mono"] + self.timeout_s
                 while proc.poll() is None:
                     if self._stop.is_set() or time.monotonic() >= deadline:
                         why = "STOPPED" if self._stop.is_set() else "TIMEOUT"
                         self._wait_unlocked(case_id)   # do not kill in the middle of a Node C commit
-                        _kill_tree(proc)
+                        self._kill_confirmed(j, proc, job)
                         break
                     self._stop.wait(0.2)
                 size = err.seek(0, os.SEEK_END)
@@ -145,10 +188,23 @@ class JobManager:
         except Exception as exc:   # a broken job must not affect anything else
             try:
                 if proc is not None:
-                    _kill_tree(proc)
+                    self._kill_confirmed(j, proc, job)
             except Exception:
                 pass
             self._finish(j, "FAILED", "Không chạy được tiến trình điều tra.", type(exc).__name__)
+        finally:
+            if job is not None:
+                job.close()
+
+    def _kill_confirmed(self, j, proc, job) -> None:
+        """TASK 12D: the slot is not released until the child tree is confirmed dead; the user sees why."""
+        while not self.kill(proc, job):
+            with self._lock:
+                j.update(state="STOPPING", message="Đang dừng tiến trình điều tra nhưng nó chưa tắt. Chưa thể bắt "
+                         "đầu điều tra khác. Nếu kéo dài, hãy tắt dashboard.")
+            time.sleep(5)
+
+    kill = staticmethod(_kill_tree)
 
     def _lock_file(self, case_id: str) -> Path:
         return self.home / "cases" / case_id / "case_state.json.lock"

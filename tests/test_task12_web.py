@@ -139,7 +139,7 @@ def _imports(path):
 
 
 def test_web_layer_imports_no_core_write_or_analyzer_code():
-    allowed = {"case_manager", "agent.config", "AgentConfig"}
+    allowed = {"case_manager", "agent.config", "AgentConfig", "orchestrator.execution_control", "WindowsJob"}
     local = {p.stem for p in WEB.glob("*.py")}
     for p in WEB.glob("*.py"):
         for name in _imports(p):

@@ -311,7 +311,7 @@ class Api:
                 raise self._busy(exc.job, case_id) from exc
 
     def _running(self):
-        return next((j for j in reversed(self.jobs.all()) if j["state"] == "RUNNING"), None)
+        return next((j for j in reversed(self.jobs.all()) if j["state"] in ("RUNNING", "STOPPING")), None)
 
     def _busy(self, job, case_id) -> ApiError:
         return ApiError(409, "JOB_RUNNING", "AI đang điều tra file này rồi." if job["case_id"] == case_id else

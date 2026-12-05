@@ -26,6 +26,8 @@ function prevention(f) {
   if (p.request_command) {
     body.push(h("p", null, "Muốn chặn file, hãy chép lệnh này và chạy trong PowerShell tại thư mục dự án. Sau đó cần một bước duyệt riêng."),
       command(p.request_command));
+  } else if (p.no_command_reason) {
+    body.push(h("p", { class: "muted" }, p.no_command_reason));
   } else if (p.outside_lab) {
     body.push(h("p", { class: "muted" }, "File nằm ngoài thư mục thử nghiệm, nên không tạo được yêu cầu chặn cho file này."));
   }
@@ -101,7 +103,7 @@ export function detailPage(root, id) {
       const tick = () => { clock.textContent = `Đã chạy ${Math.round((performance.now() - started) / 1000)} giây.`; };
       tick();
       box.replaceChildren(
-        h("div", { class: "row" }, h("span", { class: "spinner", "aria-hidden": "true" }), h("strong", null, "AI đang điều tra"), clock),
+        h("div", { class: "row" }, h("span", { class: "spinner", "aria-hidden": "true" }), h("strong", null, job.state === "STOPPING" ? job.message : "AI đang điều tra"), clock),
         h("p", { class: "muted" }, "Thường mất khoảng một phút. Hệ thống không đo được còn bao lâu. Bạn có thể rời trang này, việc điều tra vẫn tiếp tục."));
       let beat = 0;
       const poll = async () => {
@@ -111,7 +113,7 @@ export function detailPage(root, id) {
           try {
             const now = (await getJob(job.job_id)).job;
             if (gone) return;
-            if (now.state !== "RUNNING") return load(true);
+            if (now.state !== "RUNNING" && now.state !== "STOPPING") return load(true);
           } catch (e) {
             if (gone) return;
             if (e.status === 404) return load(true);
@@ -134,7 +136,7 @@ export function detailPage(root, id) {
     });
 
     const job = inv.job;
-    if (job && job.state === "RUNNING") running(job);
+    if (job && (job.state === "RUNNING" || job.state === "STOPPING")) running(job);
     else if (job) {
       idle(notice(job.message, job.state === "DONE" ? "" : job.state === "INCOMPLETE" ? "warn" : "error"),
         job.state !== "DONE" && job.detail && h("p", { class: "small" }, raw(job.detail)));
