@@ -12,7 +12,7 @@ Plan đã duyệt: K1–K3 (Owner, 2026-12-05). Commit local trên nhánh `feat/
 | 12C sửa trang Chi tiết | A1 bước 5–6 lấy từ `flag_classes`, `agent_proposed_action`, `action`, `grounded_suspicious_groups`; A2 "File chỉ được đọc, không bao giờ được chạy" (trang và báo cáo tải về); A3 nhận xét tiếng Anh của AI nằm trong mục đóng, vẫn có nhãn bản nháp | test `test_step_texts_follow_real_recommendation_fields` |
 | 12C ca minh họa | `dashboard --demo-replay`: một ca phát lại từ trace TASK 08 đóng băng (`sample_0017`, seed 42), kiểm SHA-256 cố định, không nút điều tra hay chặn, không đi qua Node C hay D1–D9 | `dacn/web/replay.py`, 2 test |
 | 12C demo thật | Một lượt liền: `watch --fast` → dashboard → "Nhờ AI điều tra" (Qwen thật, loopback, 70 s) → request → approve mock (D8) → rollback | `demo_12c_log.md` |
-| Full regression | **1367 passed, 0 failed, 4 skipped** (101 subtests passed) | chạy trên cây code cuối của 12C |
+| Full regression | 12C: 1367 passed; sau H1: 1369 passed; **sau 12D: 1400 passed, 0 failed, 4 skipped** (101 subtests passed) | chạy trên cây code cuối của từng bước |
 
 ### Test Node B chập chờn (mục B)
 - **Nguyên nhân:** lỗi đúng/sai thật của Node B trên Windows, không phải lỗi viết test. Node B chỉ so `(dev, inode, size, mtime)` trước và sau khi băm. NTFS chỉ nhích mtime theo nhịp đồng hồ hệ thống, nên ghi đè cùng kích thước trong cùng nhịp không bị phát hiện. Tái hiện: 1.902/2.000 lần ghi đè 4 byte có stat giống hệt.
@@ -27,24 +27,45 @@ TASK 12 là việc kỹ thuật và demo. Không có đánh giá nghiên cứu m
 - **Mock:** việc chặn. Windows không bị thay đổi; SHA-256 file trước và sau như nhau.
 - **Phát lại:** ca "Cần chú ý". Track `FEATURE_RECORD_REPLAY`: record EMBER2018, không có file PE trên máy. Nhãn tham chiếu của evaluator không được đọc.
 
-## Hạn chế đã biết
-- Không có malware dạng raw PE (vẫn BLOCKED). Ca cảnh báo chỉ là phát lại.
-- Chặn là mock. D8 còn các hạn chế đã ghi (khóa ký và danh tính, không có sandbox OS).
-- `--fast` chậm hơn dự kiến (6,3 s so với khoảng 5 s).
-- Job của dashboard chỉ nằm trong bộ nhớ; khởi động lại thì mất job đã lỗi.
-- Nhận xét của AI vẫn là tiếng Anh nguyên văn (đã gói vào mục đóng).
-- Node B: trên POSIX vẫn chỉ dựa vào stat.
-- Do review 12C phát hiện, **chưa sửa**:
-  - Ca minh họa sẽ **không hiện trên bản clone sạch**. Repo có `core.autocrlf=true` và `.gitattributes` không đánh `-text` cho trace TASK 08, nên checkout mới đổi xuống dòng và SHA-256 lệch với giá trị pin. Khi đó `dashboard --demo-replay` dừng với lỗi "missing or changed" (fail-closed). TASK 13 cần thêm `-text` cho file này hoặc pin theo blob Git.
-  - Nếu writer đóng file trong vòng TTL dedup 2 s của `watch`, sự kiện đóng bị gộp và file không được quét lại. Scan record lỗi vẫn còn; người dùng phải quét lại bằng tay. Lỗi này có từ trước 12C.
-- Sửa sau review 12C (High H1, commit riêng): file còn bị ghi lúc tiếp nhận nay luôn có scan record `SCAN_ERROR` ở cả `scan`, `watch`, `--fast` và chế độ đầy đủ, với câu "File đang được chương trình khác ghi, nên hệ thống chưa quét". Trước đó chế độ đầy đủ không ghi record nào.
-- Do review 12B phát hiện, **chưa sửa** (theo chỉ thị chỉ sửa lỗi core):
-  1. JSON lồng rất sâu (RecursionError không nằm trong BROKEN) làm trang danh sách, request và journal trả 500. Chỉ xảy ra khi có người cố ý phá file.
-  2. `total_latency_s` là số nguyên quá lớn (OverflowError), hoặc `value` của evidence trong case sai kiểu, làm trang chi tiết hoặc nhật ký trả 500.
-  3. `clean()` chưa lọc U+180E và U+E0001 (vô hình, không phá được dấu nháy).
-  4. `lab_root` chứa `"` hoặc có khoảng trắng kèm `\` ở cuối: PowerShell 5.1 có thể tách sai tham số của lệnh chép (trùng L1 cũ).
-  5. Test chưa phủ trường hợp dấu nháy kiểu chữ.
-  6. Từ review 12B trước đó, cũng chưa sửa: GET có body không bị từ chối (L2); đóng cửa sổ bằng nút X có thể để lại tiến trình điều tra (L3, suy luận); kill treo quá lâu thì job nhả khóa sớm (L4).
+## Hạn chế đã biết (sau 12D)
+- Không có malware dạng raw PE (BLOCKED, chờ Owner). Ca cảnh báo chỉ là phát lại.
+- Chặn là mock; D8 còn các hạn chế đã ghi (khóa ký và danh tính, không có sandbox OS).
+- PE lớn hơn 8 MiB không được phân tích (ngân sách analyzer v5 có từ trước). Scan record ghi lỗi rõ ("PE exceeds 8 MiB analyzer budget"), không bị bỏ.
+- Job của dashboard chỉ nằm trong bộ nhớ; khởi động lại thì mất lịch sử job đã lỗi.
+- `--fast` mất 6,3 s mỗi file (dự kiến khoảng 5 s). Đây là số đo, không phải lỗi.
+- Nhận xét của AI giữ nguyên văn tiếng Anh (cố ý, đã gói vào mục đóng).
+- Node B trên POSIX chỉ dựa vào stat; sản phẩm chỉ chạy Windows. Trên Windows, vùng ánh xạ bộ nhớ có quyền ghi tạo từ trước vẫn có thể đổi nội dung (xem T9).
+- `scan --file` chạy một lần: file đang bị ghi thì báo lỗi "hãy quét lại sau", không tự chờ.
+
+## Rà soát lỗi đã biết (12D)
+Owner quyết ngày 2026-12-05: giữ Node B 1.2.1; sửa mọi lỗi sửa được mà không lệch kiến trúc, kể cả lỗi nhỏ. Mỗi mục SỬA có test fail trước khi sửa và pass sau khi sửa.
+
+| Mã | Lỗi | Nguyên nhân gốc | Ảnh hưởng | Chi phí / rủi ro khi sửa | Quyết định |
+|---|---|---|---|---|---|
+| M-a | File đang chép bị ghi lỗi ngay, không tự quét lại; writer đóng trong 2 s thì sự kiện bị dedup | Sink quét ngay khi nhận sự kiện; Node B 1.2.1 từ chối file đang có writer; watcher dedup sự kiện đóng | Người dùng chép file vào thư mục theo dõi có thể nhận "Lỗi quét" dù file bình thường | Thấp. Chỉ ở `InvestigateSink`, không sửa Node B hay pipeline | **SỬA**: thử mở trước khi quét; đang bận thì chờ (tối đa 64 file, kiểm mỗi 1 s, cần kích thước đứng yên 2 lần, tối đa 120 s), rồi quét đúng đường cũ. Hết giờ hoặc dừng watch: ghi `SCAN_ERROR` kèm `intake_wait` và đếm `busy_at_stop`/`pending_at_stop`. Không phụ thuộc sự kiện nên hết lỗi dedup 2 s |
+| M-b | Ca replay không hiện trên clone sạch | `core.autocrlf=true`, trace không có `-text`, checkout đổi LF→CRLF | `--demo-replay` dừng (fail-closed) | Rất thấp; blob Git đã đúng byte pin | **SỬA**: `.gitattributes` `-text` cho đúng file. Pin không đổi. Kiểm bằng `git clone` local: trước 1821a067…, sau d8b32217… (khớp), ca hiện ra |
+| 12C-H1 | Chế độ đầy đủ không ghi record khi tiếp nhận lỗi | `scan_file` không bắt ngoại lệ | File biến mất khỏi kết quả | Đã sửa ở `bb36885` | **ĐÃ SỬA** |
+| L1 | JSON lồng sâu làm trang trả 500 | `RecursionError` không nằm trong `BROKEN` | Một file hỏng làm sập trang | Thấp | **SỬA**: thêm `RecursionError`, `OverflowError`; kiểm cả scan, request, journal, report |
+| L2 | Số quá lớn hoặc evidence sai kiểu làm trang trả 500 | Lỗi không bắt theo từng mục | Một mục hỏng làm sập trang | Thấp | **SỬA**: báo cáo hỏng thành "không đọc được"; evidence hỏng chỉ mất phần giải thích |
+| L3 | `clean()` lọt ký tự vô hình | Danh sách liệt kê tay | Tên file có thể giấu ký tự | Thấp | **SỬA**: lọc theo Unicode category (Cc, Cf, Co, Cs, Cn, Zl, Zp, khoảng trắng lạ, chữ hiển thị trống) |
+| L4 | `lab_root` có `"` hoặc khoảng trắng kèm `\` cuối làm lệnh chép sai | PowerShell 5.1 tự đặt lại dấu nháy khi truyền cho chương trình | Lệnh chép chạy sai thư mục | Thấp | **SỬA**: bỏ `\` cuối (trừ gốc ổ đĩa); có `"` thì không tạo lệnh, giải thích lý do. Kiểm bằng PowerShell 5.1 thật |
+| L5 | Chưa có test dấu nháy kiểu chữ | Thiếu test | Không có | Rất thấp | **SỬA**: thêm test |
+| 12B-L2 | GET có body không bị từ chối | Server không đọc body của GET | Body thành request kế tiếp (không khai thác được từ trình duyệt) | Rất thấp | **SỬA**: trả 400 |
+| 12B-L3 | Đóng cửa sổ để lại tiến trình điều tra | Tiến trình con không gắn vào Job Object | Qwen tiếp tục chạy ngầm | Thấp; dùng lại `orchestrator/execution_control.WindowsJob` | **SỬA**: tạo con ở trạng thái treo, gán vào job `KILL_ON_JOB_CLOSE`, rồi mới chạy. Tái hiện trước (giết tiến trình cha đột ngột): 1 tiến trình mồ côi; sau: 0 |
+| 12B-L4 | Kill treo thì job nhả khóa sớm | Hết thời gian chờ coi như đã chết | Có thể chạy hai điều tra cùng lúc | Thấp | **SỬA**: chỉ nhả khi xác nhận cả cây tiến trình đã chết; trạng thái `STOPPING` có câu cho người dùng |
+| 12C-L | Đếm lỗi hai lần; câu bước 6 nói "đến từ lỗi" khi AI tự đề xuất; T9 chưa nói vùng ánh xạ; log có tên tài khoản | Code và tài liệu | Câu chữ sai lệch nhỏ | Rất thấp | **SỬA** |
+| — | Không có malware raw PE; chặn là mock và giới hạn D8 | Chính sách dữ liệu và kiến trúc | Demo chỉ có ca phát lại | Cần Owner/giảng viên | **GIỮ LÀ HẠN CHẾ** |
+| — | Job chỉ nằm trong bộ nhớ | Thiết kế 12B | Mất lịch sử job lỗi khi khởi động lại | Lưu job xuống đĩa là tính năng mới | **GIỮ LÀ HẠN CHẾ** |
+| — | `--fast` 6,3 s | Số đo | Không | — | **GIỮ** (không phải lỗi) |
+| — | Node B POSIX chỉ dựa vào stat | Không có khóa bắt buộc trên POSIX | Sản phẩm chỉ chạy Windows | Cao, không có lợi ích | **GIỮ LÀ HẠN CHẾ** |
+| — | Nhận xét AI bằng tiếng Anh | Cố ý giữ nguyên văn (không sửa lời model) | Khó đọc | Dịch là sửa lời model | **GIỮ** |
+| — | PE > 8 MiB không phân tích | Ngân sách analyzer v5 | File lớn chỉ có record lỗi | Đổi ngân sách là đổi contract v5 | **GIỮ LÀ HẠN CHẾ** (ngoài TASK 12) |
+| — | Verifier chấp nhận tên DLL thiếu đuôi `.dll` | `absence-rules-v1.1` | Câu "không thấy" sai có thể được nhận | Đổi contract, ảnh hưởng khóa cache | **NGOÀI TASK 12**, Planner trình Owner |
+
+### Chạy thật `watch` với file lớn (12D, DEV)
+`watch --fast` 45–60 s trên thư mục lab, chép bằng script ghi từng khúc và giữ handle mở:
+- File 86 MiB (bản sao một file cài đặt của Windows), chép 8,2 s: sink chờ 10,1 s (10 lần kiểm), rồi quét đúng 1 lần. Kết quả `SCAN_ERROR` vì "PE exceeds 8 MiB analyzer budget" (giới hạn có sẵn, xem trên). Bản sao thứ hai bằng `cp`: cũng lỗi ngân sách. 0 file bị bỏ, `sink_errors=0`.
+- File 5,7 MiB (bản sao `Taskmgr.exe`), chép 6 s: sink chờ 7,1 s (7 lần kiểm), rồi quét: `COMPLETED`, benign, `MONITOR`, 8,4 s. Trước 12D (12C) file như vậy sẽ thành `SCAN_ERROR` `file_open_for_writing`.
 
 ## Khác plan
 - Ca minh họa là tùy chọn `--demo-replay`, mặc định tắt, để người dùng thường không thấy ca không có thật.
