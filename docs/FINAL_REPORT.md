@@ -17,7 +17,7 @@ Bản nháp này chờ Owner xem. Mục 13B còn `PENDING`. Mọi số liệu d�
 **Điều đã thử và KHÔNG thành:** chưa có bằng chứng nào cho thấy mô hình ngôn ngữ 4B giúp phát hiện mã độc tốt hơn bộ phát hiện hay bộ luật viết tay.
 - Mô hình không bắt được lỗi nào của bộ phát hiện (0/50 ca).
 - Khi có thêm dữ kiện cấu trúc file, nó không hơn bộ luật.
-- Trên file lành tính, nó làm tăng số file phải xem lại.
+- Trên file lành tính, nó làm tăng số file phải xem lại so với chỉ dùng bộ phát hiện (so với bộ luật thì giảm).
 
 Vì vậy, trong sản phẩm, mô hình chỉ giữ vai trò đọc lại và viết nhận xét khi người dùng yêu cầu.
 
@@ -65,7 +65,7 @@ Vì vậy, trong sản phẩm, mô hình chỉ giữ vai trò đọc lại và v
   - Adapter chạy bằng Python gốc nên không thấy thư viện trong venv. Trên máy thật sự sạch, mọi analyzer sẽ ra FAILED; kết quả vẫn fail-closed nhưng sản phẩm không dùng được.
   - `setup.cmd` tạm kiểm cả Python gốc và báo lỗi rõ.
   - Nguồn: `docs/CHALLENGES_TECHNICAL.md` T10.
-- **D8:** key nằm trong bộ nhớ; approval chưa ghi vào Node C; người yêu cầu và người duyệt có thể là cùng một tài khoản.
+- **D8:** key nằm trong bộ nhớ; approval chưa ghi vào Node C; request và journal chưa ký; trên máy một người thì người yêu cầu và người duyệt là cùng một tài khoản. Nguồn: README.md (mục Giới hạn), `docs/ARCHITECTURE_TASK12.md`.
 - **Agent:**
   - SLM 4B bám ràng buộc kém, và quyết định có thể khác nhau giữa các lần chạy. Độ lặp lại 3/5 file (DEV, n = 5), nguồn `evaluation/task10/PROTOCOL.md`.
   - Một trích dẫn hợp lệ không chứng minh câu viết là đúng.
@@ -91,13 +91,13 @@ Vì vậy, trong sản phẩm, mô hình chỉ giữ vai trò đọc lại và v
 | Task | Câu hỏi | Kết quả | Loại bằng chứng, track | Nguồn |
 |---|---|---|---|---|
 | 05C | Agent có bắt được lỗi của detector không? | **Không.** 0/50 ca detector sai (25 FP + 25 FN) bị Agent phát hiện; 100 % ca được Agent ghi là "nhất quán" | Qwen thật, DEV, FEATURE_RECORD_REPLAY, 120 bản ghi EMBER | `evaluation/task05c/REPORT.md` |
-| 06B-J | Tool tự chủ có làm tăng giá trị điều tra không? | **INCONCLUSIVE, nghiêng về âm** | Qwen thật, confirmatory đã đăng ký trước. LLM judge còn provisional; human grading PENDING | `evaluation/task06b_j/CONFIRMATORY_REPORT.md` |
-| 07B | Query import có chỉ mục có giúp không? | M1b: V4 7/8, BASE 0/8. Nhưng câu "không thấy" không có scope tăng lên | Qwen thật, DEV | `evaluation/task07b/EVALUATION_LOG.md` |
-| 07D | v4.3 so với baseline không grounding (NOGROUND) | Hơn BASE/v4.0 rõ. So với NOGROUND cùng tool thì độ chính xác không khác biệt rõ, và v4.3 chậm hơn | Qwen thật, DEV | `evaluation/task07d/REPORT.md` |
-| 08 | Có fact cấu trúc PE thì Agent có hơn rule không? | **Âm:** AGENT ≈ RULES, chênh lệch nằm trong nhiễu | Qwen thật, DEV, FEATURE_RECORD_REPLAY | `evaluation/task08/REPORT.md` |
+| 06B-J | Tool tự chủ có làm tăng giá trị điều tra không? | **INCONCLUSIVE, nghiêng về âm** | Qwen thật, confirmatory đã đăng ký trước, 20 PE lành tính × 3 arm = 60 báo cáo, chạy 1 lần. Track: không có trong nguồn ở dạng nhãn track. LLM judge còn provisional; human grading PENDING | `evaluation/task06b_j/CONFIRMATORY_REPORT.md` |
+| 07B | Query import có chỉ mục có giúp không? | M1b: V4 7/8, BASE 0/8 (cả hai seed). **Kết quả âm theo tiêu chí đăng ký trước:** câu "không thấy" không có scope tăng lên 12/20 và 11/20 (0,60 và 0,55), so với BASE 1/19 và 4/20 (0,05 và 0,20), nên hàng 1 của bảng quyết định ("lát cắt 1 có tác dụng") **KHÔNG ĐẠT** | Qwen thật, `DEV_EVALUATION_FRESH_COHORT`, RAW_PE_E2E, 20 PE lành tính × 2 seed | `evaluation/task07b/REPORT.md` |
+| 07D | v4.3 so với baseline không grounding (NOGROUND) | Độ chính xác proxy: v4.3 15/20 và 17/20; BASE 7/20 và 9/20; V4 12/20 và 10/20; NOGROUND 13/20 và 14/20. So với NOGROUND cùng tool thì **không khác biệt rõ**, và v4.3 chậm hơn (40,7/39,2 s so với 15,5/18,6 s mỗi run). **Kết quả null:** grounding không làm giảm bịa API (v4.3 0/17, NOGROUND 0–1/17 theo S1) | Qwen thật, DEV_DIAGNOSTIC, metric tất định (proxy, không phải chấm ngữ nghĩa), cohort 07B/07C: 20 case × 2 seed (42, 7). Track: không có trong nguồn ở dạng nhãn track | `evaluation/task07d/REPORT.md` |
+| 08 | Có fact cấu trúc PE thì Agent có hơn rule không? | **Âm:** AGENT bắt lỗi detector 6/20 và 4/20 (FN∪FP), RULES 3/20; báo động giả AGENT 6/20 và 3/20 (TP∪TN), RULES 5/20. Tiêu chí catch ≥ 0,30 không đạt ở s7, false_alarm ≤ 0,20 không đạt ở s42. AGENT ≈ RULES, chênh lệch nằm trong nhiễu | Qwen thật, DEV, FEATURE_RECORD_REPLAY, 40 run mỗi seed (20 FN∪FP, 20 TP∪TN), 2 seed | `evaluation/task08/REPORT.md` |
 | 11 (E1) | Trên 100 file lành tính, cần xem lại bao nhiêu file? | Detector 0, rule 96, Agent 31/32 (hai seed); 66/100 file đổi hành động giữa hai seed. **AI làm tăng số file phải xem** | Qwen thật, DEV, RAW_PE_E2E (chỉ file lành tính) | `evaluation/task11/REPORT.md` |
 | 11 (E2) | Agent có nhạy với ngữ cảnh vị trí không? | **KHÔNG ĐẠT:** đối chứng bị nâng mức 9/10, trong khi ngưỡng là ≤ 1/10; có 1 ca đề xuất BLOCK trên file lành tính | Qwen thật, DEV | `evaluation/task11/REPORT.md` |
-| 11 (E3) | Agent có giúp phát hiện malware không? | **BLOCKED** (cần malware raw PE; SOREL chưa được phép) | — | `evaluation/task11/REPORT.md` |
+| 11 (E3) | Agent có giúp phát hiện malware không? | **BLOCKED.** Theo quy tắc dự án (CLAUDE.md §4, Owner duyệt 2026-11-28), dùng binary SOREL cần xác nhận của giảng viên ghi trong `docs/MALWARE_DATA_AUTHORIZATION.md`; hiện chưa có xác nhận | — | `evaluation/task11/REPORT.md`, `evaluation/task10/PROTOCOL.md` §3 |
 | 11 (W2) | Có giảm thời gian làm việc của người không? | **PENDING** (cần người thật) | — | `evaluation/task11/REPORT.md` |
 | 11C cổng 1A | SLM đọc mã dịch ngược có hơn rule không? | **FAIL:** số hàm đúng hoàn toàn trên 120: rule 105, SLM 92 | Qwen thật, protocol đăng ký trước | `evaluation/task11c/REPORT.md` |
 | 11C-R | Dữ liệu giả lập có tách được báo nhầm không? | **INSUFFICIENT_DATA:** test chỉ có 18 báo nhầm, dưới mức 30 đã chốt | Protocol đăng ký trước, dừng ở bước gate | `evaluation/task11c_r/REPORT.md` |
@@ -111,7 +111,7 @@ Vì vậy, trong sản phẩm, mô hình chỉ giữ vai trò đọc lại và v
 
 ### 3.4 Đánh giá của người và dữ liệu mã độc
 - Chấm của người: **NOT_RUN** (11H), và W2 **PENDING**. Các điểm của LLM judge (06B-J) vẫn là provisional.
-- Malware raw PE (E3, SOREL): **BLOCKED**, cho tới khi có xác nhận của giảng viên trong `docs/MALWARE_DATA_AUTHORIZATION.md`.
+- Malware raw PE (E3, SOREL): **BLOCKED**. Đây là quy tắc dự án trong CLAUDE.md §4 (Owner duyệt 2026-11-28): binary SOREL chỉ được dùng sau khi Owner ghi xác nhận của giảng viên vào `docs/MALWARE_DATA_AUTHORIZATION.md`. Hiện chưa có xác nhận. Nguồn: `evaluation/task10/PROTOCOL.md` §3.
 
 ### 3.5 Kết luận nghiên cứu
 - Với cấu hình và dữ liệu đã thử, SLM 4B không cộng thêm giá trị phát hiện so với detector hay rule.

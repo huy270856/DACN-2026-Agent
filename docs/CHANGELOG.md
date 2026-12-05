@@ -30,7 +30,7 @@ Mỗi mục tóm tắt trong 1–2 dòng. Chi tiết nằm trong REPORT của t�
   - Đánh giá confirmatory đã đăng ký trước, kết quả INCONCLUSIVE nghiêng về âm.
   - LLM judge còn provisional; human grading PENDING.
 - **TASK 07A (commit 926f3a5):** ablation. Phân tích trước khi hành động giúp đọc import tốt hơn; thinking mode cho kết quả PARTIAL.
-- **TASK 07B (commit ee5583b):** v4 có query import theo chỉ mục: M1b 7/8, so với BASE 0/8. Tuy vậy câu absence không có scope tăng lên.
+- **TASK 07B (commit ee5583b):** v4 có query import theo chỉ mục: M1b 7/8, so với BASE 0/8. Tuy vậy câu absence không có scope tăng lên (0,60/0,55 so với BASE 0,05/0,20), nên hàng 1 của bảng quyết định đăng ký trước KHÔNG ĐẠT.
 - **TASK 07C (commit ba1e751; f884b24):**
   - v4.1/v4.2 thêm ledger và final có cấu trúc.
   - v4.3 dùng final hai bước (F1 presence, F2 decision), và trở thành contract sản phẩm.
@@ -40,7 +40,7 @@ Mỗi mục tóm tắt trong 1–2 dòng. Chi tiết nằm trong REPORT của t�
   - Kết quả âm: AGENT ≈ RULES, chênh lệch nằm trong nhiễu.
 - **TASK 09A (commit 247334e):** CLI `--agent-mode v4.3` cho RAW_PE, kèm rules cấu trúc v1.2.
 - **TASK 09A.1 (commit mang nhãn [TASK 09B]) (commit 156ce10):** 4 tool bằng chứng trusted là strings, Authenticode embedded+catalog, version info, vị trí/MOTW/NAME_MASQUERADE.
-- **TASK 09A.2 (commit mang nhãn [TASK 09C]) (commit 1731015, 8829699):**
+- **TASK 09A.2 (commit f660e06, 8829699 mang nhãn [TASK 09A.2]; 1731015 mang nhãn [TASK 09C]):**
   - Agent v5.0 → v5.1 → v5.2: phán đoán theo nhóm với k-vote; thêm nhãn COMMON_IN_BENIGN.
   - Tầng T0/T1 với `QUERY_STRINGS`.
   - `action-policy` v1 → v2.1: cờ BLOCKING/ADVISORY, hành động `BLOCK_EXECUTION_PROPOSED`.
@@ -51,12 +51,12 @@ Mỗi mục tóm tắt trong 1–2 dòng. Chi tiết nằm trong REPORT của t�
   - Demo E2E chạy thật với prevention mock.
   - README viết lại.
 - **TASK 10 (commit d289fb8):** ổn định MVP. `investigate` mặc định chạy v5.2; `pe-structure-rules-v1.3`; protocol E1–E4 được freeze. Độ lặp lại quyết định 3/5 file (DEV, n = 5).
-- **TASK 11 (commit b1241df):** E1–E4 trên 100 file lành tính, Qwen thật, DEV. AI làm tăng số file phải xem (31/32 so với detector 0); E2 KHÔNG ĐẠT; E3 BLOCKED; W2 PENDING.
+- **TASK 11 (commit ca18431; sửa chữ b1241df):** E1–E4 trên 100 file lành tính, Qwen thật, DEV. AI làm tăng số file phải xem (31/32 so với detector 0); E2 KHÔNG ĐẠT; E3 BLOCKED; W2 PENDING.
 - **TASK 11C (commit 6e57651):** SLM đọc mã dịch ngược, cổng 1A FAIL (rule 105, SLM 92 trên 120).
 - **TASK 11C-R (commit 1c22e86):** INSUFFICIENT_DATA (18 báo nhầm, dưới mức 30).
 - **TASK 11H (commit 0a90588):** pilot chấm của người, NOT_RUN.
 - **TASK 12A–12D (commit 819dc47, 332806a, bb36885, 788b3a9; README 334a01f):** `scan --fast` với `triage-policy-v1`, dashboard local tiếng Việt, `watch` chờ file chép xong, Node B 1.2.1.
-- **TASK 13A (commit 571be34 … d39fa07):**
+- **TASK 13A (commit 88a625d … d39fa07):**
   - `absence-rules-v1.2`;
   - detector đọc có giới hạn, file > 8 MiB có trạng thái riêng (`triage-policy-v1.1`);
   - `execution-control-v1.1`: giới hạn RAM 640 MiB (TẠM), luồng native = 1;
