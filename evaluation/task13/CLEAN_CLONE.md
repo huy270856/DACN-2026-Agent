@@ -72,3 +72,17 @@ Cần sửa trong README top-level ở 13C (CHƯA sửa, chờ Owner xem):
 - Nói rõ model không có trong Git: lấy file từ nhóm, cài bằng `python -m dacn.install_model`, và lệnh này kiểm SHA-256.
 - Ghi rằng cần Python 3.12. Nếu sửa D6 theo (c) chưa được duyệt, Python gốc cũng phải có thư viện.
 - Train lại chỉ là tùy chọn, kèm cảnh báo SHA sẽ không khớp và kết quả sẽ khác báo cáo.
+
+## Lần 4 (sau review 13B, commit 0c3c96b)
+
+Sửa theo review:
+- M: `install_model` in thông báo tiếng Việt và từng báo lỗi khi output được ghi ra file với code page cũ. Nay stdout và stderr dùng `errors="replace"`, còn `setup.cmd` đặt `PYTHONIOENCODING=utf-8`, nên mã thoát chỉ phản ánh kết quả cài.
+- L: đường dẫn model tương đối được đổi thành tuyệt đối theo thư mục người gọi (`%~f1`, `Path.resolve`).
+- L: file tạm `.installing` luôn bị xóa khi lỗi, và được thêm vào `.gitignore`.
+- L: ghim thêm `typing_extensions==4.16.0`.
+- Test: 5 test mới đều fail trên 3d931f7.
+
+Kết quả, chạy từ `D:\dacn_task13\logs` với log ghi ra file và model ở đường dẫn tương đối `..\shared_model_lightgbm.txt`:
+- `setup.cmd`: PASS. Model được cài, SHA-256 khớp manifest; unittest 130 OK.
+- Không có file `.installing` nào sót lại. `git status` của clone sạch (model đã được ignore).
+- `scan --fast`: COMPLETED, benign.
