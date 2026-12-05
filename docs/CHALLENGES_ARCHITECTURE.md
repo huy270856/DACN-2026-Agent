@@ -82,3 +82,50 @@ Mỗi mục: Task · Vấn đề · Bằng chứng · Quyết định/hướng x
 - **Vấn đề:** trên mọi fixture lành tính, kể cả bản svchost.exe giả có MOTW và NAME_MASQUERADE, Agent v5.1/v5.2 chỉ đề xuất MONITOR hoặc MANUAL_REVIEW. Luồng "Agent đề xuất BLOCK → người duyệt → chặn" vì vậy không thể minh hoạ bằng mẫu thật hiện có, và không được ép model.
 - **Quyết định (Owner):** demo dùng luồng do NGƯỜI DÙNG yêu cầu (`prevention request`, requester=USER), vẫn đi qua D8. Luồng AGENT chỉ được kiểm bằng MOCK planner. Luồng AGENT trên mẫu thật chờ có mẫu SOREL đã disarm và có văn bản cho phép.
 - **Trạng thái:** PARTIAL. Ngoài ra: rollback chưa có request D8 riêng, và file request/journal chưa được ký; phải xử lý cả hai trước khi bật live NTFS.
+
+## A11. Quyết định của Agent không lặp lại giữa các lần quét
+- **Task:** 10
+- **Vấn đề:** cùng file, cùng đường dẫn, quét 3 lần cho `effective_action` khác nhau (trước sửa: chỉ 2/5 file System32 ổn định; ví dụ hostname.exe ra ALLOW / MANUAL_REVIEW / MONITOR). Không thể đánh giá E1–E4 nếu một lần chạy đã không ổn định.
+- **Nguyên nhân 1 (đã sửa):** fact `HDR_TIMESTAMP_UNUSUAL` của `pe-structure-rules-v1.2` mang `now_ts` (giờ hệ thống theo giây), làm prompt T0 khác byte mỗi lần quét. Owner duyệt `pe-structure-rules-v1.3`: bỏ `now_ts` khỏi nội dung fact, giữ nguyên điều kiện kích hoạt; v1.2 giữ làm lịch sử.
+- **Nguyên nhân 2 (giới hạn đã biết):** sau v1.3, prompt lượt đầu giống hệt ở 5/5 file nhưng chỉ 3/5 file ổn định. Theo `evaluation/task10/repeatability_after.json` (có prompt đầy đủ và diff), với prompt giống hệt thì 14/51 cặp lượt F/ACTION (temperature 0.1, seed cố định) vẫn cho output khác nhau, còn J thì 0/69. Đây là bất định của runtime Ollama, không phải của k-vote. Lưu ý: 2/5 → 3/5 **không đơn điệu** (notepad.exe từ ổn định thành không ổn định, tasklist.exe từ không ổn định thành ổn định); chênh 1 file ở n = 5 nằm trong nhiễu. whoami.exe ổn định (MANUAL_REVIEW ×3) chỉ vì policy chặn ở MANUAL_REVIEW: Agent đề xuất BLOCK_EXECUTION_PROPOSED 2/3 lần với risk HIGH (lần còn lại ALLOW, LOW). Không tinh chỉnh thêm, không đổi contract.
+- **Ghi chú về số liệu cũ:** các con số chi tiết của lần đo trước (rút từ hash, không có nội dung prompt) đã được thay bằng số từ artifact sau sửa, vì artifact cũ không cho kiểm chứng nội dung.
+- **Theo dõi tiếp (Owner, không sửa ở TASK 10):** khóa cache dùng tag model Ollama thay vì digest; `stop()` của watch có thể chặn lâu khi sink treo.
+- **TASK 11 (confirmatory, cohort mới):** 66/100 file đổi `effective_action` giữa seed 42 và 7; 12/20 file đổi qua 3 lần chạy cùng seed 42 (NOGROUND: 67/100 và 5/20).
+- **Trạng thái:** PARTIAL (nguyên nhân 1 RESOLVED; nguyên nhân 2 OPEN, được báo cáo như giới hạn ở PROTOCOL §5).
+
+## A12. Baseline NOGROUND của 07D không dùng được cho đánh giá hành động
+- **Task:** 11
+- **Vấn đề:** `investigation-nog-1` là contract hỏi đáp, không có `proposed_action`, nên không tính được metric hành động của E4. Ngoài ra, v5.2 chỉ đưa chữ ký, version info và vị trí file cho model qua bước J; bỏ J thì baseline mất luôn phần bằng chứng T0 này và so sánh bị lệch.
+- **Quyết định:** thêm `investigation-nog-2` (opt-in, v5.2 không đổi): final của nog-1 + `risk_assessment` + `proposed_action`, và các item T0 đó được đưa thẳng vào context.
+- **Giới hạn:** arm này khác AGENT ở cả grounding, J, verifier lẫn policy, nên không tách được riêng tác dụng của grounding.
+- **Trạng thái:** RESOLVED (đã chạy confirmatory ở TASK 11; giới hạn trên vẫn còn).
+
+## A13. Kiến trúc hiện tại không cho SLM bớt việc trên file lành tính mà detector đã đúng
+- **Task:** 11
+- **Vấn đề:** policy chỉ giữ ALLOW khi detector báo benign và không có nhóm SUSPICIOUS, nên với file mà detector cho là lành tính, AGENT chỉ có thể giữ nguyên hoặc nâng mức. Trên 100 file lành tính mới, detector báo nhầm 0 file, còn AGENT đưa thêm 31–32 file vào diện người phải xem. E2 cũng không đạt: đối chứng bị nâng mức 9/10, gần bằng biến thể nghi vấn (10/10).
+- **Bằng chứng:** `evaluation/task11/REPORT.md` mục 5 và 7. So với RULES thì số ca phải xem giảm (96 xuống 31–32), nhưng RULES rất ồn trên file lành tính.
+- **Hướng xử lý:** chưa quyết; không tinh chỉnh trên cohort đánh giá. Chờ Owner và Planner quyết vai trò của SLM, cùng dữ liệu W2 và E3.
+- **Trạng thái:** OPEN (negative result, confirmatory trên file lành tính).
+
+## A14. SLM 4B đọc mã dịch ngược kém hơn luật tất định
+- **Task:** 11C, Cổng 1A
+- **Vấn đề:** hướng dự kiến là để SLM đọc từng hàm do Ghidra dịch ngược và nêu hành vi. Trên 120 hàm TEST, SLM có mã đúng 92, luật đúng 105 (chênh −10,8 điểm, CI −18,8 đến −2,5). SLM gán nhãn thừa ở 15,8% số hàm (seed xấu hơn; seed kia 15,0%), vượt mức 10% đã chốt trước.
+- **Bằng chứng:** `evaluation/task11c/REPORT.md`. SLM hơn capa (+32,5 điểm) và hơn chính nó khi không có mã (+45,0 điểm), nhưng không hơn luật.
+- **Quyết định:** theo protocol, dừng hướng Ghidra với SLM. Không chạy 1B (SLM tự chọn hàm), không tích hợp vào D1–D9. Không tinh chỉnh trên TEST.
+- **Giới hạn:** tập nhãn đóng, mã lành tính không bị làm rối, một model 4B. Chưa đo việc giải thích tự do hay giá trị với người dùng.
+- **Trạng thái:** OPEN (negative result, confirmatory). Vai trò của SLM chờ Owner và Planner quyết, cùng A13.
+
+## A15. Thiếu báo nhầm để đo bằng chứng bổ sung có giúp lọc cảnh báo hay không
+- **Task:** 11, 11C-R
+- **Vấn đề:** giá trị của bằng chứng thêm nằm ở việc tách báo nhầm khỏi cảnh báo đúng, nhưng detector ít báo nhầm trên các nguồn hiện có: 0/100 file ở TASK 11 và 18/7.940 file test Quo Vadis. Mức tối thiểu đã chốt là 30.
+- **Bằng chứng:** `evaluation/task11c_r/REPORT.md`, `evaluation/task11/REPORT.md`.
+- **Quyết định:** dừng 11C-R ở `INSUFFICIENT_DATA`, không đổi ngưỡng hay cách chia tập. Cổng 2 cũng cần nguồn báo nhầm này.
+- **Trạng thái:** OPEN.
+
+## A16. Không đo được giá trị của hồ sơ SLM với người vì người chấm không đọc được hồ sơ
+- **Task:** 11H
+- **Vấn đề:** thử nghiệm cần người có chuyên môn PE, nhưng người chấm thực tế là sinh viên không đủ chuyên môn. Phiếu không có bước kiểm năng lực đọc hồ sơ, và protocol không có tiêu chí chất lượng cho câu trả lời quá nhanh hoặc trùng nhau. Nội dung kỹ thuật bằng tiếng Anh cũng không hợp với người dùng phổ thông của sản phẩm.
+- **Bằng chứng:** `evaluation/task11h/REPORT.md`. 8 file nhận về có nhiều nhất 2 bộ câu trả lời độc lập (cần 3); 7 file có trung vị 1,6–2,5 giây mỗi ca.
+- **Quyết định:** đóng ở `NOT_RUN`, không mở nhãn, không phân tích. TASK 12 đi theo nhánh "Không rõ" vì thiếu dữ liệu: màn hình chính dùng bằng chứng và tóm tắt của code, hồ sơ SLM ở mục thu gọn.
+- **Bài học:** kiểm người chấm có đọc được hồ sơ hay không trước khi dựng thử nghiệm; khóa tiêu chí chất lượng dữ liệu trong protocol; viết cho người dùng phổ thông trước, chi tiết kỹ thuật để sau.
+- **Trạng thái:** OPEN (chưa có bằng chứng theo chiều nào).

@@ -11,6 +11,7 @@ Mỗi mục: Task · Vấn đề · Nguyên nhân · Cách xử lý · Bài họ
 - **Cách xử lý:** chạy `ollama serve` headless trong cửa sổ PowerShell riêng của Owner; run live không chạy dưới dạng process con của session Claude. Script run kiểm version 0.40.16 và digest model trước khi chạy.
 - **Bài học:** không mở app Ollama desktop trong lúc đang có đợt eval.
 - **07C v4.3:** Ollama không truy cập được lúc 09:52, và guard `validate_freeze` dừng trước case đầu tiên của s7. Không mất trace; chạy lại START với cùng freeze thì resume sạch. Guard hoạt động đúng thiết kế.
+- **TASK 11 (2026-12-03):** gọi `ollama ps` khi server chưa chạy đã tự mở app desktop, và app tự tải bản 0.40.19 về `%LOCALAPPDATA%/Ollama/updates_v2` (chưa cài, server vẫn 0.40.16). Harness TASK 11 dừng run nếu version hoặc digest đổi. Owner thoát app trước khi chạy; 11/11 run xong với `ollama serve` riêng, vẫn 0.40.16, không abort.
 - **Trạng thái:** RESOLVED (có guard và resume).
 
 ## T2. Native thinking của Qwen bị runaway
@@ -37,3 +38,56 @@ Mỗi mục: Task · Vấn đề · Nguyên nhân · Cách xử lý · Bài họ
 - **Cách xử lý:** v1 giữ nguyên làm kết quả chính, đúng theo PROTOCOL; không sửa sau khi đã thấy kết quả. Thêm phân tích độ nhạy S1, ghi rõ POST-HOC (`sensitivity.py`). Theo S1, NOGROUND có FAB(i) 0–1/17 và độ chính xác 14–15/20, ngang v4.3. REPORT ghi thẳng điều này.
 - **Bài học:** mọi so khớp chuỗi tự do phải được kiểm tay trên vài ca của từng arm TRƯỚC khi freeze, nhất là với arm có schema khác.
 - **Trạng thái:** PARTIAL (cần semantic/human grading để thay proxy).
+
+## T6. `watch` bỏ file im lặng khi dừng và test debounce flaky
+- **Task:** 10
+- **Vấn đề:** khi dừng, `MonitoringPipeline.stop()` hủy timer debounce, `join(timeout=5)` cắt consumer đang chạy Agent (mỗi file khoảng 45 s), item còn trong hàng đợi biến mất mà không có metric. Cùng lỗi gốc làm `test_debounce_coalesce_and_dedup` fail 8/30 lần.
+- **Nguyên nhân:** lỗi ở module, không phải ở test. Timer đã pop event khỏi `_pending_debounce` nhưng chưa enqueue; trong khoảng đó `flush()` thấy pending = 0 và unfinished = 0 nên trả về sớm, còn `stop()` bỏ luôn event đó.
+- **Cách xử lý:** đếm callback in-flight; `stop()` flush (không hủy) debounce, xử lý hết hàng đợi hoặc đếm phần còn lại vào `pending_at_stop`, không cắt item đang chạy, trả metric. Sau sửa: flaky 0/30; stress 20 file System32 → 20/20 (drain) hoặc 6 + 14 `pending_at_stop` (drain-timeout 2 s), luôn đủ 20.
+- **Trạng thái:** RESOLVED.
+
+## T7. Run confirmatory hỏng ngay khi nạp dữ liệu vì DEV không có ca biên
+- **Task:** 11C
+- **Vấn đề:** run 1 dừng sau 0,2 giây, 0 output. Phải sửa code arm sau freeze, viết addendum, freeze và review lại.
+- **Nguyên nhân:** một hàm TEST không decompile được nên `pseudocode` là null, còn code arm đọc nó như chuỗi. Dev đã biết hàm này từ lúc dựng corpus nhưng không báo tác giả arm. DEV không có ca nào như vậy, và preflight chỉ kiểm hash, schema và địa chỉ.
+- **Cách xử lý:** giữ nguyên bằng chứng run 1 (HARNESS_ABORT), sửa hai chỗ, so lại trên DEV (kết quả arm tất định và 2.560 request không đổi), diễn tập nạp toàn bộ đầu vào TEST mà không gọi arm nào. Run 2 xong cả 4 arm, 0 lỗi.
+- **Bài học:** trước freeze phải diễn tập bước nạp trên đúng dữ liệu confirmatory, không sinh output; mọi ca biên biết từ lúc dựng corpus phải có bản tương ứng trong test của arm.
+- **Trạng thái:** RESOLVED.
+
+## T8. Bộ kiểm chứng xác nhận "không thấy kernel32.dll" khi file có import DLL đó
+- **Task:** 11H (lỗi có từ 07C)
+- **Vấn đề:** 6/22 câu "không thấy" được chấp nhận ở TASK 08 seed 42 và 11/13 ở seed 7 là sai, nhưng hồ sơ ghi là đã kiểm. v5.2 dùng chung code này.
+- **Nguyên nhân:** với truy vấn theo DLL hoặc theo tiền tố, `_in_scope` chỉ so câu của SLM với tên hàm, không so với tên DLL. Test cũ không có ca nào mà câu "không thấy" là tên DLL.
+- **Cách xử lý:** `absence-rules-v1.1`: tên DLL có trong bảng là `CONTRADICTED`, tên DLL ngoài truy vấn là `OUT_OF_SCOPE`; tên API giữ quy tắc cũ. Phiên bản quy tắc vào khóa scan cache để kết quả cũ không được dùng lại. Trace đóng băng giữ nguyên.
+- **Còn lại (nhỏ):** tên DLL viết thiếu đuôi `.dll`, ví dụ "msvcrt", vẫn được xử lý như tên hàm. Chưa thấy ca nào trong các trace đã quét.
+- **Bài học:** nhãn "đã kiểm" phải có test cho mọi loại tên mà schema cho phép SLM điền, không chỉ loại mà truy vấn trả về.
+- **Trạng thái:** RESOLVED.
+
+## T9. Node B không thấy file bị ghi đè cùng kích thước trong lúc băm (Windows)
+- **Task:** 12C (lỗi có từ Node B 1.2.0)
+- **Vấn đề:** `test_04_mutation_during_hash_deterministic` thỉnh thoảng fail ở full suite, chạy riêng thì pass. Nếu file bị ghi đè cùng kích thước ngay sau khi băm, Node B vẫn ghi SHA-256 như file chưa đổi, trong khi analyzer có thể đọc nội dung khác.
+- **Nguyên nhân:** Node B chỉ so `(dev, inode, size, mtime)` trước và sau khi băm (trên Windows không so ctime). NTFS chỉ cập nhật mtime theo nhịp đồng hồ hệ thống (đo được 0,5–1 ms trên máy DEV lúc có trình duyệt mở; mặc định Windows là 15,6 ms). Thử 2.000 lần ghi đè 4 byte liên tiếp: 1.902 lần stat giống hệt nhau. Băm 8 MB chỉ mất vài ms, nên test rơi vào cùng nhịp khi máy rảnh.
+- **Cách xử lý:** Node B 1.2.1 mở file trên Windows bằng `CreateFileW` không có `FILE_SHARE_WRITE` (vẫn cho xóa/đổi tên, đã có kiểm identity). Tiến trình khác không mở được handle ghi mới trong lúc Node B đọc. Một vùng ánh xạ bộ nhớ có quyền ghi đã tạo từ trước vẫn có thể đổi nội dung; trường hợp này cần chương trình cố ý làm vậy và không xảy ra khi chép file thông thường. File đang bị ghi (ví dụ đang chép dở) trả `readable=UNAVAILABLE`, lý do `file_open_for_writing`, không có SHA-256. POSIX giữ nguyên `os.open` và kiểm stat. Test `test_04` trên Windows nay kiểm lần ghi bị từ chối và SHA-256 đúng với nội dung trên đĩa; thêm `test_04b`.
+- **Bài học:** dấu thời gian file không phải bằng chứng nội dung không đổi; cần khóa ở mức hệ điều hành nếu muốn gắn hash với nội dung đã đọc.
+- **Trạng thái:** RESOLVED trên Windows. POSIX vẫn chỉ dựa vào stat (không có khóa bắt buộc).
+
+## T10. Analyzer chạy bằng Python gốc nên không thấy thư viện trong venv; lỗi bị che trên máy dev
+- **Task:** 13B (lỗi có từ D6 ban đầu)
+- **Vấn đề:**
+  - Thử cài như người mới, bằng cách clone repo rồi chạy `setup.cmd`. Phát hiện D6 chạy mọi adapter bằng `sys._base_executable -I`, tức Python gốc chứ không phải python của venv.
+  - Với `-I`, adapter không thấy thư viện cài trong venv. Trên một máy thật sự sạch, nơi `lightgbm`, `lief`, `numpy`, `jsonschema` chỉ có trong venv, mọi analyzer sẽ ra FAILED. Kết quả vẫn fail-closed, file hiện "Lỗi quét", nhưng sản phẩm không dùng được.
+  - Lỗi bị che vì Python gốc trên máy dev đã cài sẵn các thư viện này. Version trùng với venv, nên kết quả TASK 11 và 12 không bị ảnh hưởng.
+  - Cùng đợt cài này còn phát hiện: `requirements.txt` cũ chỉ có `psutil`, `setup.cmd` fail vì thiếu `jsonschema`, và không có bước cấp model.
+- **Nguyên nhân:**
+  - D6 cố ý tránh launcher venv, để không có tiến trình nào kịp sinh con trước khi vào Job.
+  - Chưa từng có ai cài trên máy chỉ có venv.
+- **Cách xử lý:**
+  - Phần cài đặt đã sửa: `requirements.txt` đủ dependency runtime, ghim đúng version của Python gốc; `setup.cmd` báo lỗi rõ; `python -m dacn.install_model` chép model rồi kiểm SHA-256 với manifest, lệch thì từ chối.
+  - `setup.cmd` tạm thời kiểm cả Python gốc và báo lỗi rõ nếu Python gốc thiếu thư viện.
+  - D6 (Owner duyệt 2026-12-05): adapter chạy bằng python của venv, vẫn giữ `-I`, vẫn nằm trong Job; worker vẫn là Python gốc. Có test cho venv: thư viện chỉ có trong venv được thấy, launcher và tiến trình con đều trong Job, kill cả cây, giới hạn RAM, và `-I` chặn `PYTHON*`. Score giống hệt từng bit giữa Python gốc và venv.
+- **Bài học:** phải thử cài trên môi trường không có sẵn dependency. Máy dev có thư viện cài toàn cục che được lỗi đóng gói.
+- **Máy ảo sạch (2026-12-05, VirtualBox, chỉ CPU, `evaluation/task13/VM_INSTALL.md`):**
+  - Analyzer trong venv chạy được; đỉnh RAM bằng host.
+  - Self-test fail vì một test phụ thuộc thời gian (`test_08_process_exits_while_collecting`); đã sửa.
+  - Agent hết giờ trên CPU và fail-closed; không nới timeout.
+- **Trạng thái:** RESOLVED. Clone sạch trên host PASS; máy ảo sạch chỉ có CPU PASS ở lần 2 (`VM_INSTALL.md`). Agent trên máy ảo hết giờ và fail-closed; chưa thử máy ảo có GPU.

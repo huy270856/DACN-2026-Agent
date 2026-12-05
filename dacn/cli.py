@@ -16,6 +16,11 @@ from typing import Any, Dict
 from .config import AppConfig
 from . import application as app
 
+# TASK 10 contract freeze: product contracts = v5 (investigation-v5.2: scan/watch/investigate) and v4.3 (Q&A).
+# Older modes stay runnable (no code deleted) but are opt-in and warn on stderr.
+PRODUCT_AGENT_MODES = ("v5", "v4.3")
+LEGACY_AGENT_MODES = ("v1", "multistep", "multistep-repair")
+
 
 def _print(result: Dict[str, Any]) -> None:
     text = json.dumps(result, ensure_ascii=False, indent=2)
@@ -58,8 +63,9 @@ def build_parser() -> argparse.ArgumentParser:
     pv.add_argument("--think", action="store_true", help="Enable Qwen thinking mode")
     pv.add_argument("--no-agent", action="store_true",
                     help="Run detector + report only, skip the SLM assessment")
-    pv.add_argument("--agent-mode", choices=("v1", "multistep", "multistep-repair", "v4.3", "v5"), default="v1",
-                    help="Opt in to versioned imports-driven multi-step investigation; "
+    pv.add_argument("--agent-mode", choices=("v1", "multistep", "multistep-repair", "v4.3", "v5"), default="v5",
+                    help="Default v5 (investigation-v5.2 product contract, TASK 10). "
+                         "v1/multistep/multistep-repair = LEGACY opt-in (stderr warning); "
                          "v4.3 = imports query + PE structure facts + two-step final (TASK 09A); "
                          "v5 = evidence-first: 09B tools + per-group k-vote judgments + action-policy-v1 (TASK 09C)")
 
@@ -70,10 +76,26 @@ def build_parser() -> argparse.ArgumentParser:
     sct.add_argument("--dir", help="Folder: scan every .exe/.dll (non-recursive) and print a ranked summary")
     sc.add_argument("--lab-root", default=None, help="Lab root for prevention requests (default <home>/mvp-lab)")
     sc.add_argument("--max-files", type=int, default=50)
+    sc.add_argument("--use-cache", action="store_true",
+                    help="Reuse a prior COMPLETED result keyed by SHA-256 + path + MOTW + models + rules + contract "
+                         "(scan-cache-v1; hits are labelled cache_hit). Keep off for evaluation runs")
+    sc.add_argument("--fast", action="store_true",
+                    help="Stop after Node B + LightGBM + T0 tools (triage-policy-v1.1); the Agent is NOT called and can be "
+                         "run later with investigate --case-id. No block request is created. Not with --use-cache")
     w = sub.add_parser("watch", help="Watch a folder; new PE files go to Node B + Agent v5.2")
     w.add_argument("--dir", required=True)
     w.add_argument("--lab-root", default=None)
+    w.add_argument("--fast", action="store_true",
+                   help="Stop after Node B + LightGBM + T0 tools (triage-policy-v1.1); the Agent is NOT called and can be "
+                         "run later with investigate --case-id. No block request is created")
     w.add_argument("--duration", type=float, default=120.0, help="Seconds to watch (bounded)")
+    w.add_argument("--drain-timeout", type=float, default=None,
+                   help="On stop, seconds to keep processing queued files (default: until the queue is empty); "
+                        "files left are reported as pending_at_stop")
+    db = sub.add_parser("dashboard", help="Local web dashboard on 127.0.0.1 (read-only; can only ask for an investigation)")
+    db.add_argument("--port", type=int, default=8765, help="Loopback port (default 8765; 0 = any free port)")
+    db.add_argument("--demo-replay", action="store_true",
+                    help="Also show one illustrative alert case replayed read-only from a frozen TASK 08 trace")
     pr = sub.add_parser("prevention", help="Execution-block requests: list / request / approve / rollback")
     prs = pr.add_subparsers(dest="pcmd", required=True)
     prs.add_parser("list")
@@ -96,6 +118,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv=None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.command == "scan" and args.fast and args.use_cache:
+        parser.error("--fast cannot be combined with --use-cache (the scan cache holds v5.2 results only)")
     config = AppConfig.from_home(args.home)
 
     try:
@@ -135,6 +159,10 @@ def main(argv=None) -> int:
                 acfg = replace(acfg, max_iterations=args.max_iters)
             if args.think:
                 acfg = replace(acfg, think=True)
+            if args.agent_mode in LEGACY_AGENT_MODES and not args.no_agent:
+                print(f"dacn warning: --agent-mode {args.agent_mode} is LEGACY (kept for reproducing old runs); "
+                      f"product contracts are v5 (investigation-v5.2, scan/watch) and v4.3 (Q&A). "
+                      f"See docs/CONTRACTS.md.", file=sys.stderr)
             if args.agent_mode == "v5" and not args.no_agent:
                 from investigation_v4 import application as v43, application_v5 as v5
                 result = v5.investigate(config, file=args.file, case_id=args.case_id,
@@ -158,6 +186,12 @@ def main(argv=None) -> int:
                 return 3
             return 0 if result.get("overall_status") == "COMPLETED" else 4
 
+        if args.command == "dashboard":
+            if not 0 <= args.port <= 65535:
+                parser.error("--port must be 0..65535")
+            from .web.server import serve   # optional layer: the rest of the CLI never imports it
+            return serve(config, args.port, demo_replay=args.demo_replay)
+
         if args.command in ("scan", "watch", "prevention"):
             return _mvp(args, config)
 
@@ -172,10 +206,15 @@ def _mvp(args, config) -> int:
     from dacn import mvp
     try:
         if args.command == "scan":
+            if args.file and args.fast:
+                rec = mvp.scan_file_fast(config, args.file, lab_root=args.lab_root)
+                _print(rec)
+                return 0 if rec["overall_status"] == "COMPLETED" else 4
             if args.file:
-                _print(mvp.scan_file(config, args.file, lab_root=args.lab_root))
+                _print(mvp.scan_file(config, args.file, lab_root=args.lab_root, use_cache=args.use_cache))
                 return 0
-            res = mvp.scan_dir(config, args.dir, lab_root=args.lab_root, max_files=args.max_files)
+            res = mvp.scan_dir(config, args.dir, lab_root=args.lab_root, max_files=args.max_files,
+                               use_cache=args.use_cache, fast=args.fast)
             print(f"Ranked triage of {res['n_files']} file(s) in {res['folder']} (trusted action, then model risk):")
             print(f"{'#':>2}  {'effective':<26} {'risk':<6} {'detector':<9} {'agent proposed':<26} file")
             for i, r in enumerate(res["ranked"], 1):
@@ -187,9 +226,9 @@ def _mvp(args, config) -> int:
             import time as _t
             from monitoring.pipeline import MonitoringPipeline
             from monitoring.schemas import MonitorConfig
-            sink = mvp.InvestigateSink(config, lab_root=args.lab_root,
+            sink = mvp.InvestigateSink(config, lab_root=args.lab_root, fast=args.fast,
                                        on_result=lambda r: _print({k: r.get(k) for k in (
-                                           "path", "case_id", "detector_verdict", "agent_proposed_action",
+                                           "path", "case_id", "scan_mode", "overall_status", "detector_verdict", "agent_proposed_action",
                                            "effective_action", "prevention_request", "latency_s", "watch_latency_ms")}))
             pipe = MonitoringPipeline(MonitorConfig(watch_dirs=[str(Path(args.dir).resolve())],
                                                     enable_process_monitor=False), sink=sink)
@@ -202,8 +241,12 @@ def _mvp(args, config) -> int:
             except KeyboardInterrupt:
                 pass
             finally:
-                pipe.stop()
-            _print({"scanned": len(sink.results)})
+                metrics = pipe.stop(drain=True, drain_timeout=args.drain_timeout)
+                busy = sink.close()   # files still open for writing get a SCAN_ERROR record now
+                metrics["pending_at_stop"] = metrics.get("pending_at_stop", 0) + busy
+                metrics["busy_at_stop"] = busy
+                metrics["sink_errors"] = metrics.get("sink_errors", 0) + sink.errors
+            _print({"scanned": len(sink.results), "metrics": metrics})
             return 0
         if args.pcmd == "list":
             _print({"requests": mvp.list_requests(config)})

@@ -1,0 +1,772 @@
+[
+ {
+  "id": "f005",
+  "split": "DEV",
+  "program": "p015",
+  "address": "0x401280",
+  "use": "CORE",
+  "labels": [
+   "NETWORK"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "wxpoll",
+  "function": "get_text",
+  "source": "wxpoll.c",
+  "lines": [
+   17,
+   34
+  ],
+  "justification": "InternetOpenUrlA and InternetReadFile loop",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 280,
+  "pseudocode_chars": 1191,
+  "imported_calls": [
+   "InternetCloseHandle",
+   "InternetOpenA",
+   "InternetOpenUrlA",
+   "InternetReadFile",
+   "realloc"
+  ],
+  "strings": [
+   "wxpoll"
+  ],
+  "source_copy": "D:/dacn_task11c/dev/src/p015_wxpoll.c"
+ },
+ {
+  "id": "f007",
+  "split": "DEV",
+  "program": "p015",
+  "address": "0x401740",
+  "use": "CORE",
+  "labels": [
+   "PATTERN_MATCH"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "wxpoll",
+  "function": "region_of",
+  "source": "wxpoll.c",
+  "lines": [
+   78,
+   88
+  ],
+  "justification": "returns the region of the longest listed prefix of the number",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 88,
+  "pseudocode_chars": 683,
+  "imported_calls": [],
+  "strings": [
+   "33",
+   "336"
+  ],
+  "source_copy": "D:/dacn_task11c/dev/src/p015_wxpoll.c"
+ },
+ {
+  "id": "f009",
+  "split": "DEV",
+  "program": "p016",
+  "address": "0x4010e0",
+  "use": "CORE",
+  "labels": [
+   "REGISTRY"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "notekeep",
+  "function": "show_recent",
+  "source": "notekeep.c",
+  "lines": [
+   146,
+   156
+  ],
+  "justification": "RegGetValueA in a loop, prints to the console",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 170,
+  "pseudocode_chars": 466,
+  "imported_calls": [
+   "RegGetValueA",
+   "puts",
+   "wsprintfA"
+  ],
+  "strings": [
+   "Software\\DacnLab\\NoteKeep",
+   "r%d"
+  ],
+  "source_copy": "D:/dacn_task11c/dev/src/p016_notekeep.c"
+ },
+ {
+  "id": "f010",
+  "split": "DEV",
+  "program": "p016",
+  "address": "0x401440",
+  "use": "SPARE",
+  "labels": [
+   "FILE_WRITE"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "notekeep",
+  "function": "put_note",
+  "source": "notekeep.c",
+  "lines": [
+   116,
+   130
+  ],
+  "justification": "one WriteFile of the prepared copy",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 269,
+  "pseudocode_chars": 874,
+  "imported_calls": [
+   "CloseHandle",
+   "CreateFileA",
+   "WriteFile",
+   "free",
+   "malloc"
+  ],
+  "strings": [],
+  "source_copy": "D:/dacn_task11c/dev/src/p016_notekeep.c"
+ },
+ {
+  "id": "f024",
+  "split": "DEV",
+  "program": "p015",
+  "address": "0x4018f0",
+  "use": "CORE",
+  "labels": [
+   "CHECKSUM"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "wxpoll",
+  "function": "sentence_ok",
+  "source": "wxpoll.c",
+  "lines": [
+   37,
+   46
+  ],
+  "justification": "xor of the characters between $ and *, compared with the two digits behind it",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 111,
+  "pseudocode_chars": 688,
+  "imported_calls": [],
+  "strings": [],
+  "source_copy": "D:/dacn_task11c/dev/src/p015_wxpoll.c"
+ },
+ {
+  "id": "f029",
+  "split": "DEV",
+  "program": "p003",
+  "address": "0x4026b0",
+  "use": "CORE",
+  "labels": [
+   "FILE_READ"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "jobpick",
+  "function": "subprocess_read_stdout",
+  "source": "@subprocess/subprocess.h",
+  "lines": [
+   2025,
+   2086
+  ],
+  "justification": "ReadFile on the output pipe",
+  "licence": "Unlicense",
+  "source_url": "https://github.com/sheredom/subprocess.h@dd21826d00b680e4ca0565f447ae4ef313fc4560",
+  "size_bytes": 270,
+  "pseudocode_chars": 1152,
+  "imported_calls": [
+   "GetLastError",
+   "GetOverlappedResult",
+   "PeekNamedPipe",
+   "ReadFile",
+   "_fileno",
+   "_get_osfhandle"
+  ],
+  "strings": [],
+  "source_copy": "D:/dacn_task11c/dev/src/p003_subprocess.h"
+ },
+ {
+  "id": "f030",
+  "split": "DEV",
+  "program": "p009",
+  "address": "0x401ba0",
+  "use": "CORE",
+  "labels": [
+   "NETWORK"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "relay",
+  "function": "stream_flushWriteBuffer",
+  "source": "@dyad/src/dyad.c",
+  "lines": [
+   623,
+   665
+  ],
+  "justification": "send of the pending buffer",
+  "licence": "MIT",
+  "source_url": "https://github.com/rxi/dyad@915ae4939529b9aaaf6ebfd2f65c6cff45fc0eac",
+  "size_bytes": 209,
+  "pseudocode_chars": 1126,
+  "imported_calls": [
+   "WSAGetLastError",
+   "send"
+  ],
+  "strings": [
+   "stream is ready for more data"
+  ],
+  "source_copy": "D:/dacn_task11c/dev/src/p009_dyad.c"
+ },
+ {
+  "id": "f046",
+  "split": "DEV",
+  "program": "p016",
+  "address": "0x401680",
+  "use": "CORE",
+  "labels": [
+   "PROCESS_CREATE"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "notekeep",
+  "function": "hand_over",
+  "source": "notekeep.c",
+  "lines": [
+   158,
+   168
+  ],
+  "justification": "ShellExecuteExA",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 157,
+  "pseudocode_chars": 799,
+  "imported_calls": [
+   "CloseHandle",
+   "ShellExecuteExA",
+   "WaitForInputIdle"
+  ],
+  "strings": [
+   "open"
+  ],
+  "source_copy": "D:/dacn_task11c/dev/src/p016_notekeep.c"
+ },
+ {
+  "id": "f056",
+  "split": "DEV",
+  "program": "p016",
+  "address": "0x401830",
+  "use": "CORE",
+  "labels": [
+   "CHECKSUM"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "notekeep",
+  "function": "seal_of",
+  "source": "notekeep.c",
+  "lines": [
+   16,
+   24
+  ],
+  "justification": "nibble-table byte digest over the text",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 202,
+  "pseudocode_chars": 1018,
+  "imported_calls": [],
+  "strings": [],
+  "source_copy": "D:/dacn_task11c/dev/src/p016_notekeep.c"
+ },
+ {
+  "id": "f078",
+  "split": "DEV",
+  "program": "p015",
+  "address": "0x4017b0",
+  "use": "SPARE",
+  "labels": [
+   "DATA_DECODE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "wxpoll",
+  "function": "widen",
+  "source": "wxpoll.c",
+  "lines": [
+   91,
+   108
+  ],
+  "justification": "adaptive differential 4-bit samples to 16-bit samples",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 302,
+  "pseudocode_chars": 1525,
+  "imported_calls": [],
+  "strings": [],
+  "source_copy": "D:/dacn_task11c/dev/src/p015_wxpoll.c"
+ },
+ {
+  "id": "f081",
+  "split": "DEV",
+  "program": "p016",
+  "address": "0x401290",
+  "use": "CORE",
+  "labels": [
+   "CONFIG_PARSE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "notekeep",
+  "function": "read_chord",
+  "source": "notekeep.c",
+  "lines": [
+   58,
+   77
+  ],
+  "justification": "reads \"c+s+F5\" into modifier bits and a key code",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 180,
+  "pseudocode_chars": 1181,
+  "imported_calls": [],
+  "strings": [],
+  "source_copy": "D:/dacn_task11c/dev/src/p016_notekeep.c"
+ },
+ {
+  "id": "f084",
+  "split": "DEV",
+  "program": "p016",
+  "address": "0x401720",
+  "use": "CORE",
+  "labels": [
+   "DATA_DECODE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "notekeep",
+  "function": "unscramble",
+  "source": "notekeep.c",
+  "lines": [
+   27,
+   36
+  ],
+  "justification": "xor with a generated keystream; the same operation removes the scrambling",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 258,
+  "pseudocode_chars": 983,
+  "imported_calls": [],
+  "strings": [],
+  "source_copy": "D:/dacn_task11c/dev/src/p016_notekeep.c"
+ },
+ {
+  "id": "f091",
+  "split": "DEV",
+  "program": "p016",
+  "address": "0x401900",
+  "use": "CORE",
+  "labels": [
+   "PATTERN_MATCH"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "notekeep",
+  "function": "seek_word",
+  "source": "notekeep.c",
+  "lines": [
+   80,
+   96
+  ],
+  "justification": "bit-parallel search, returns the position",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 211,
+  "pseudocode_chars": 977,
+  "imported_calls": [],
+  "strings": [],
+  "source_copy": "D:/dacn_task11c/dev/src/p016_notekeep.c"
+ },
+ {
+  "id": "f098",
+  "split": "DEV",
+  "program": "p015",
+  "address": "0x401960",
+  "use": "CORE",
+  "labels": [
+   "CONFIG_PARSE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "wxpoll",
+  "function": "degrees_field",
+  "source": "wxpoll.c",
+  "lines": [
+   49,
+   60
+  ],
+  "justification": "takes the n-th comma field and converts degrees, minutes and hemisphere to a number",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 359,
+  "pseudocode_chars": 1562,
+  "imported_calls": [],
+  "strings": [],
+  "source_copy": "D:/dacn_task11c/dev/src/p015_wxpoll.c"
+ },
+ {
+  "id": "f099",
+  "split": "DEV",
+  "program": "p003",
+  "address": "0x403220",
+  "use": "CORE",
+  "labels": [
+   "PATTERN_MATCH"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "oss",
+  "program_name": "jobpick",
+  "function": "matchcharclass",
+  "source": "@tinyregex/re.c",
+  "lines": [
+   345,
+   381
+  ],
+  "justification": "returns whether a character belongs to a class with ranges and meta characters",
+  "licence": "Unlicense",
+  "source_url": "https://github.com/kokke/tiny-regex-c@f2632c6d9ed25272987471cdb8b70395c2460bdb",
+  "size_bytes": 128,
+  "pseudocode_chars": 1005,
+  "imported_calls": [],
+  "strings": [],
+  "source_copy": "D:/dacn_task11c/dev/src/p003_re.c"
+ },
+ {
+  "id": "f103",
+  "split": "DEV",
+  "program": "p015",
+  "address": "0x401170",
+  "use": "SPARE",
+  "labels": [
+   "CONFIG_PARSE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "wxpoll",
+  "function": "read_span",
+  "source": "wxpoll.c",
+  "lines": [
+   63,
+   75
+  ],
+  "justification": "reads \"0830-1745\" into two minute values",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 266,
+  "pseudocode_chars": 1220,
+  "imported_calls": [],
+  "strings": [],
+  "source_copy": "D:/dacn_task11c/dev/src/p015_wxpoll.c"
+ },
+ {
+  "id": "f107",
+  "split": "DEV",
+  "program": "p016",
+  "address": "0x401190",
+  "use": "CORE",
+  "labels": [
+   "FILE_READ"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "notekeep",
+  "function": "take_note",
+  "source": "notekeep.c",
+  "lines": [
+   98,
+   114
+  ],
+  "justification": "fread of header and body; unscrambling and the seal are callees",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 246,
+  "pseudocode_chars": 1000,
+  "imported_calls": [
+   "calloc",
+   "fclose",
+   "fopen",
+   "fread",
+   "fseek",
+   "ftell",
+   "rewind"
+  ],
+  "strings": [
+   "rb"
+  ],
+  "source_copy": "D:/dacn_task11c/dev/src/p016_notekeep.c"
+ },
+ {
+  "id": "f117",
+  "split": "DEV",
+  "program": "p016",
+  "address": "0x401550",
+  "use": "CORE",
+  "labels": [
+   "REGISTRY"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "notekeep",
+  "function": "note_recent",
+  "source": "notekeep.c",
+  "lines": [
+   132,
+   144
+  ],
+  "justification": "RegCreateKeyExA, RegQueryValueExA, RegSetValueExA",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 296,
+  "pseudocode_chars": 765,
+  "imported_calls": [
+   "RegCloseKey",
+   "RegCreateKeyExA",
+   "RegQueryValueExA",
+   "RegSetValueExA",
+   "lstrlenA",
+   "wsprintfA"
+  ],
+  "strings": [
+   "Software\\DacnLab\\NoteKeep",
+   "next",
+   "r%u"
+  ],
+  "source_copy": "D:/dacn_task11c/dev/src/p016_notekeep.c"
+ },
+ {
+  "id": "f118",
+  "split": "DEV",
+  "program": "p009",
+  "address": "0x4023c0",
+  "use": "CORE",
+  "labels": [
+   "NETWORK"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "relay",
+  "function": "dyad_listenEx",
+  "source": "@dyad/src/dyad.c",
+  "lines": [
+   951,
+   1002
+  ],
+  "justification": "getaddrinfo, bind, listen",
+  "licence": "MIT",
+  "source_url": "https://github.com/rxi/dyad@915ae4939529b9aaaf6ebfd2f65c6cff45fc0eac",
+  "size_bytes": 410,
+  "pseudocode_chars": 2064,
+  "imported_calls": [
+   "WSAGetLastError",
+   "bind",
+   "freeaddrinfo",
+   "getaddrinfo",
+   "listen",
+   "setsockopt"
+  ],
+  "strings": [
+   "%d",
+   "could not get addrinfo",
+   "could not bind socket",
+   "socket failed on listen",
+   "socket is listening"
+  ],
+  "source_copy": "D:/dacn_task11c/dev/src/p009_dyad.c"
+ },
+ {
+  "id": "f130",
+  "split": "DEV",
+  "program": "p015",
+  "address": "0x4015c0",
+  "use": "SPARE",
+  "labels": [
+   "FILE_READ"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "wxpoll",
+  "function": "last_history",
+  "source": "wxpoll.c",
+  "lines": [
+   121,
+   131
+  ],
+  "justification": "ReadFile of the last record",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 164,
+  "pseudocode_chars": 546,
+  "imported_calls": [
+   "CloseHandle",
+   "CreateFileA",
+   "ReadFile",
+   "SetFilePointerEx"
+  ],
+  "strings": [],
+  "source_copy": "D:/dacn_task11c/dev/src/p015_wxpoll.c"
+ },
+ {
+  "id": "f132",
+  "split": "DEV",
+  "program": "p009",
+  "address": "0x401970",
+  "use": "CORE",
+  "labels": [
+   "NETWORK"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "oss",
+  "program_name": "relay",
+  "function": "stream_handleReceivedData",
+  "source": "@dyad/src/dyad.c",
+  "lines": [
+   518,
+   587
+  ],
+  "justification": "recv loop; splitting buffered text at line ends is not configuration parsing",
+  "licence": "MIT",
+  "source_url": "https://github.com/rxi/dyad@915ae4939529b9aaaf6ebfd2f65c6cff45fc0eac",
+  "size_bytes": 532,
+  "pseudocode_chars": 4248,
+  "imported_calls": [
+   "WSAGetLastError",
+   "recv"
+  ],
+  "strings": [
+   "received data",
+   "received line"
+  ],
+  "source_copy": "D:/dacn_task11c/dev/src/p009_dyad.c"
+ },
+ {
+  "id": "f134",
+  "split": "DEV",
+  "program": "p015",
+  "address": "0x401690",
+  "use": "CORE",
+  "labels": [
+   "FILE_WRITE"
+  ],
+  "stratum": "API_EXPOSED",
+  "origin": "self",
+  "program_name": "wxpoll",
+  "function": "add_history",
+  "source": "wxpoll.c",
+  "lines": [
+   110,
+   119
+  ],
+  "justification": "fwrite of a counter and the records",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 168,
+  "pseudocode_chars": 637,
+  "imported_calls": [
+   "fclose",
+   "fopen",
+   "fwrite"
+  ],
+  "strings": [
+   "ab"
+  ],
+  "source_copy": "D:/dacn_task11c/dev/src/p015_wxpoll.c"
+ },
+ {
+  "id": "f137",
+  "split": "DEV",
+  "program": "p009",
+  "address": "0x402b30",
+  "use": "CORE",
+  "labels": [
+   "CONFIG_PARSE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "oss",
+  "program_name": "relay",
+  "function": "ini_parse_stream",
+  "source": "@inih/ini.c",
+  "lines": [
+   97,
+   247
+  ],
+  "justification": "reads sections and name/value lines and hands the fields to a callback; lines come through a caller supplied reader",
+  "licence": "BSD-3-Clause",
+  "source_url": "https://github.com/benhoyt/inih@5cc5e2c24642513aaa5b19126aad42d0e4e0923e",
+  "size_bytes": 593,
+  "pseudocode_chars": 3431,
+  "imported_calls": [],
+  "strings": [
+   "=:"
+  ],
+  "source_copy": "D:/dacn_task11c/dev/src/p009_ini.c"
+ },
+ {
+  "id": "f153",
+  "split": "DEV",
+  "program": "p003",
+  "address": "0x401320",
+  "use": "SPARE",
+  "labels": [
+   "CONFIG_PARSE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "oss",
+  "program_name": "jobpick",
+  "function": "jsmn_parse_string",
+  "source": "@jsmn/jsmn.h",
+  "lines": [
+   193,
+   263
+  ],
+  "justification": "finds the end of a JSON string, checks its escapes and stores it as a token",
+  "licence": "MIT",
+  "source_url": "https://github.com/zserge/jsmn@25647e692c7906b96ffd2b05ca54c097948e879c",
+  "size_bytes": 502,
+  "pseudocode_chars": 3117,
+  "imported_calls": [],
+  "strings": [],
+  "source_copy": "D:/dacn_task11c/dev/src/p003_jsmn.h"
+ },
+ {
+  "id": "f168",
+  "split": "DEV",
+  "program": "p016",
+  "address": "0x401bc0",
+  "use": "CORE",
+  "labels": [
+   "DATA_DECODE"
+  ],
+  "stratum": "NOT_API_EXPOSED",
+  "origin": "self",
+  "program_name": "notekeep",
+  "function": "five_to_four",
+  "source": "notekeep.c",
+  "lines": [
+   39,
+   55
+  ],
+  "justification": "base-85 text to bytes",
+  "licence": "self-written for this project",
+  "source_url": null,
+  "size_bytes": 963,
+  "pseudocode_chars": 12048,
+  "imported_calls": [],
+  "strings": [],
+  "source_copy": "D:/dacn_task11c/dev/src/p016_notekeep.c"
+ }
+]

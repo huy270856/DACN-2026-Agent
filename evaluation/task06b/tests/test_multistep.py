@@ -350,7 +350,8 @@ def test_cli_opt_in_and_default_compatibility(monkeypatch):
         calls.append(("multistep", kwargs)); return {"supported": True, "overall_status": "COMPLETED"}
     monkeypatch.setattr(cli.app, "investigate_real", real)
     monkeypatch.setattr(application, "investigate", multistep)
-    assert cli.main(["investigate", "--file", "test.exe"]) == 0
+    # TASK 10: default is now v5; the old v1 path stays reachable as an explicit LEGACY opt-in
+    assert cli.main(["investigate", "--file", "test.exe", "--agent-mode", "v1"]) == 0
     assert calls[-1][0] == "legacy"
     assert cli.main(["investigate", "--file", "test.exe", "--agent-mode", "multistep"]) == 0
     assert calls[-1][0] == "multistep"

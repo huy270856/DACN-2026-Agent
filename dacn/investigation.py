@@ -25,6 +25,7 @@ from typing import Any, Dict, Mapping, Optional, Tuple
 import case_manager as cm
 
 from .config import AppConfig
+from orchestrator.execution_control import adapter_interpreter as _adapter_interpreter, interpreter_pins as _interpreter_pins
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ARTIFACT_DIR = REPO_ROOT / "research" / "independent_static_ml" / "artifacts"
@@ -115,7 +116,7 @@ def build_detector_backend(config: AppConfig, manifest: Optional[Dict[str, Any]]
     model_sha = manifest["model_sha256"]
     threshold = manifest["threshold_selection"]["primary_threshold"]
 
-    interpreter = str(Path(getattr(sys, "_base_executable", sys.executable)).resolve())
+    interpreter = str(_adapter_interpreter())
     # TASK 08 opt-in: source_format comes from Node B's format facet (trusted caller), never from the model.
     if source_format not in ("RAW_PE", "EMBER_FEATURE_RECORD"):
         raise ValueError("unknown source_format")
@@ -129,7 +130,7 @@ def build_detector_backend(config: AppConfig, manifest: Optional[Dict[str, Any]]
                "--model", model_path, "--expected-model-sha256", model_sha,
                "--model-id", model_id, "--threshold", repr(float(threshold)))
     # All code/data-bearing absolute paths are pinned so D5 verifies their digests.
-    pinned = (interpreter, script, model_path) + ((str(RECORD_FORMAT_MODULE.resolve()),) if replay else ())
+    pinned = (*map(str, _interpreter_pins()), script, model_path) + ((str(RECORD_FORMAT_MODULE.resolve()),) if replay else ())
     pins = [[p, _sha256_file(Path(p))] for p in pinned]
     provider_id = RECORD_PROVIDER_ID if replay else PROVIDER_ID
     adapter_id = RECORD_ADAPTER_ID if replay else ADAPTER_ID
@@ -477,4 +478,6 @@ def source_format_of(state: Mapping[str, Any]) -> str:
         return "RAW_PE"
     if value.get("format") == "EMBER_FEATURE_RECORD":
         return "EMBER_FEATURE_RECORD"
-    raise ValueError(f"UNSUPPORTED_TARGET_FORMAT: {value.get('format')!r}")
+    readable = next((e for e in state.get("evidence", []) if e.get("facet") == "readable"), None) or {}
+    why = f" (file not readable: {readable.get('reason')})" if readable.get("status") == "UNAVAILABLE" else ""
+    raise ValueError(f"UNSUPPORTED_TARGET_FORMAT: {value.get('format')!r}{why}")

@@ -27,7 +27,7 @@ from dacn import application as app, investigation as inv
 from investigation_v3 import audit
 
 from . import action_policy, application as v43, contract, evidence_tools as ET, imports_table_tool as IT
-from . import renderer, structure_tool as ST, v5_judge as J, workflow as v4w
+from . import renderer, structure_tool as ST, triage_policy, v5_judge as J, workflow as v4w
 from .config import V4Config
 
 MODE = "v5"
@@ -63,40 +63,87 @@ def _sig_status(state):
     return e["value"]["status"] if e else None
 
 
-def investigate(config, *, file: Optional[str] = None, case_id: Optional[str] = None, agent_config_=None,
-                planner=None, j_planner_for_seed=None, seed: int = 42, v5: Optional[J.V5Config] = None) -> Dict[str, Any]:
-    started = time.monotonic()
-    v5 = v5 or J.V52_CONFIG   # TASK 09A.2: CLI default = v5.2 (v5.1 = J.V5Config(), v5.0 = J.V50_CONFIG)
+NOT_ANALYZED_TOO_LARGE = "NOT_ANALYZED_TOO_LARGE"
+TOO_LARGE_REASON_VI = ("AI chỉ điều tra file tối đa 8 MiB, vì các bước kiểm tra mà AI dựa vào chưa được kiểm chứng "
+                       "trên file lớn hơn.")
+
+
+def target_size(state) -> Optional[int]:
+    """Size recorded by Node B at intake (None if unknown: treated as too large, fail-closed)."""
+    v = ((state.get("target_ref") or {}).get("snapshot") or {}).get("size_bytes")
+    return v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else None
+
+
+def too_large_result(case_id, size) -> Dict[str, Any]:
+    """TASK 13A-1 (1c): the file has a case and SHA-256 but no analyzer and no Agent ran. Never an error, never
+    a 'no alert' result."""
+    return {"supported": True, "overall_status": NOT_ANALYZED_TOO_LARGE, "case_id": case_id, "error": None,
+            "size_bytes": size, "limit_bytes": v43.MAX_BYTES, "reason": TOO_LARGE_REASON_VI,
+            "detector_verdict": None, "recommendation_action": None, "report_paths": {}}
+
+
+def prepare_t0(config, *, file: Optional[str] = None, case_id: Optional[str] = None) -> Dict[str, Any]:
+    """Shared trusted part (TASK 12 K1): Node B intake -> D1-D9 detector -> T0 tools. No SLM, no network.
+
+    Used by BOTH the v5 investigation and `scan/watch --fast`, so there is one pipeline only. "stop" is the
+    result to return when the detector is unavailable or failed (None = T0 ran)."""
     if file is not None:
-        try:
-            if Path(file).stat().st_size > v43.MAX_BYTES:
-                raise app.ApplicationError("v5 PE exceeds 8 MiB analyzer budget")
-        except OSError as exc:
-            raise app.ApplicationError("Target metadata unavailable") from exc
-        intake = app.intake_file(file, config)
+        intake = app.intake_file(file, config)   # TASK 13A-1 (1c): Node B runs first, so a large file still gets a case
         if intake["collection_status"] == "FAILED":
             raise app.ApplicationError("Node B intake failed")
         case_id = intake["case_id"]
     path = cm.case_path(config.cases_dir, case_id)
     state = cm.validate_case(cm.read_json(path))
-    try:
+    out = {"stop": None, "case_id": case_id, "path": path, "registry": None, "orch": None, "collection": []}
+    try:   # format first (Node B already decided it), so a large non-PE file keeps the "PE only" outcome
         sf = inv.source_format_of(state)
     except ValueError as exc:
         raise app.ApplicationError(str(exc)) from exc
     if sf != "RAW_PE":
         raise app.ApplicationError("--agent-mode v5 accepts real PE files only")
+    size = target_size(state)
+    if size is None or size > v43.MAX_BYTES:   # before any analyzer: same 8 MiB budget as before TASK 13
+        return dict(out, stop=too_large_result(case_id, size))
     try:
         registry, orch = inv.build_detector_backend(config, include_imports_table=True, include_structure=True,
                                                     source_format=sf, evidence_tools=tuple(ET.TOOLS),
                                                     original_path=ET.original_path_of(state))
     except inv.DetectorUnavailableError as exc:
-        return {"supported": True, "overall_status": "BLOCKED_DETECTOR", "error": str(exc), "report_paths": {}}
+        return dict(out, stop={"supported": True, "overall_status": "BLOCKED_DETECTOR", "error": str(exc),
+                               "report_paths": {}})
     if inv.read_prediction_evidence(state) is None:
         record = inv.run_static_prediction(config, orch, path, state, source_format=sf)
         if record.outcome != "SUCCESS":
-            return {"supported": True, "overall_status": "DETECTOR_FAILED", "case_id": case_id,
-                    "error": record.reason_code, "report_paths": {}}
-    collection = collect(orch, registry, path)
+            return dict(out, stop={"supported": True, "overall_status": "DETECTOR_FAILED", "case_id": case_id,
+                                   "error": record.reason_code or record.error, "report_paths": {}})
+    return dict(out, registry=registry, orch=orch, collection=collect(orch, registry, path))
+
+
+def fast_triage(config, *, file: str) -> Dict[str, Any]:
+    """TASK 12 K1 (opt-in `--fast`): the same T0 as v5, then triage-policy-v1.1. The Agent is deferred, not replaced:
+    it runs later on request via `investigate --case-id`. Never creates a block request."""
+    t0 = prepare_t0(config, file=file)
+    if t0["stop"] is not None and t0["stop"]["overall_status"] == NOT_ANALYZED_TOO_LARGE:
+        return dict(t0["stop"], **triage_policy.too_large(), case_id=t0["case_id"])
+    if t0["stop"] is not None:
+        return dict(t0["stop"], case_id=t0["case_id"], recommendation_action=None, policy=None)
+    pred = inv.read_prediction_evidence(cm.validate_case(cm.read_json(t0["path"])))
+    rec = triage_policy.decide(((pred or {}).get("value") or {}).get("predicted_label"), t0["collection"])
+    return {"supported": True, "case_id": t0["case_id"], "error": rec["error"],
+            "overall_status": "COMPLETED" if rec["action"] else "DETECTOR_RESULT_MISSING",
+            "detector_verdict": rec["detector_label"], "recommendation_action": rec["action"],
+            "triage_status": rec["triage_status"], "t0_missing": rec["t0_missing"], "policy": rec["policy"],
+            "trusted_collection": t0["collection"], "report_paths": {}}
+
+
+def investigate(config, *, file: Optional[str] = None, case_id: Optional[str] = None, agent_config_=None,
+                planner=None, j_planner_for_seed=None, seed: int = 42, v5: Optional[J.V5Config] = None) -> Dict[str, Any]:
+    started = time.monotonic()
+    v5 = v5 or J.V52_CONFIG   # TASK 09A.2: CLI default = v5.2 (v5.1 = J.V5Config(), v5.0 = J.V50_CONFIG)
+    t0 = prepare_t0(config, file=file, case_id=case_id)
+    if t0["stop"] is not None:
+        return t0["stop"]
+    path, registry, orch, collection = t0["path"], t0["registry"], t0["orch"], t0["collection"]
     cfg = agent_config_ or v43.agent_config()
     state = cm.validate_case(cm.read_json(path))
     if j_planner_for_seed is None:

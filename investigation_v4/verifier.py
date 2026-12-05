@@ -133,9 +133,44 @@ def verify(obj: Dict[str, Any], *, shown_handles: Iterable[str], handles, table_
 
 
 # ----------------------------------------------------------------------------- TASK 07C (investigation-v4.1)
-def _in_scope(claim: str, entry: Dict[str, Any], table_value: Dict[str, Any]) -> Optional[str]:
-    """None if `claim` lies inside the scope of ledger `entry` and is consistent with the full table; else reason."""
-    c = claim.lower()
+# absence-rules-v1.0 (TASK 07C) compared a claim only with symbol names in a DLL or SYMBOL_PREFIX scope, so
+#   "kernel32.dll not seen" was accepted although the table declares that DLL (6/22 accepted claims in TASK 08 s42).
+# absence-rules-v1.1 (TASK 11H, 2026-12-04): a claim that is a DLL name is compared with the DLL names of the table.
+#   Claims that are API names or prefixes are judged exactly as in v1.0. Frozen traces are not re-judged.
+# absence-rules-v1.2 (TASK 13A-2, 2026-12-05): module names other than "x.dll" were judged as API prefixes, so
+#   "kernel32" (no extension), "x.exe/.sys/.drv/.ocx/.cpl" and "dll\API" / "dll!API" slipped past a declared module or
+#   a scope that does not cover that module. Now:
+#   - a claim with a module extension is compared by its FULL name (foo.dll and foo.exe are never merged);
+#   - a bare token whose stem equals the stem of ANY declared module is CONTRADICTED; otherwise it must pass both
+#     readings: as a module name (needs a complete table) and as an API name/prefix (exactly as in v1.1);
+#   - "module<sep>api" needs a scope that covers that module (DLL query) or the API (prefix query);
+#   - an ALLOWLIST grammar (`_parse_claim`): API name/prefix [a-z0-9_@?$]+ with at most one trailing * (prefix
+#     mark, dropped; v1.1 compared startswith("x*") and so accepted it); module name with or without extension;
+#     module + ! \ :: + API, or module.API when the part before the last dot names a declared or the queried module.
+#     A trailing dot is dropped. Every other string is UNPARSEABLE (never accepted);
+#   - a truncated table supports no module claim and no qualified claim, and, because a bare token cannot be told
+#     apart from a module stem, no bare API name either (TABLE_TRUNCATED). So pure API names keep the v1.1
+#     behaviour only when the import table is complete;
+#   - malformed claims are UNPARSEABLE.
+#   Frozen traces are not re-judged.
+ABSENCE_RULES_VERSION = "absence-rules-v1.2"
+MODULE_EXTS = (".dll", ".exe", ".sys", ".drv", ".ocx", ".cpl")
+_API_CHARS = r"[a-z0-9_@?$]+"
+_ALNUM = re.compile(r"[a-z0-9]")
+_MOD_PART = r"[a-z0-9_-]+"
+_API = re.compile(r"(" + _API_CHARS + r")\*?")
+_STEM = re.compile(_MOD_PART)
+_MOD_FULL = re.compile(_MOD_PART + r"(?:\." + _MOD_PART + r")*\.(?:dll|exe|sys|drv|ocx|cpl)")
+_QUAL = re.compile(r"(" + _MOD_PART + r"(?:\." + _MOD_PART + r")*)(?:!|\\|::)(" + _API_CHARS + r")\*?")
+_DOTTED = re.compile(r"(" + _MOD_PART + r"(?:\." + _MOD_PART + r")*)\.(" + _API_CHARS + r")\*?")
+
+
+def _stem(name: str) -> str:
+    return name.rsplit(".", 1)[0] if "." in name else name
+
+
+def _api_in_scope(c: str, entry: Dict[str, Any], table_value: Dict[str, Any]) -> Optional[str]:
+    """v1.1 rule for an API name or prefix (unchanged)."""
     if entry["kind"] == "SYMBOL_PREFIX":
         if not c.startswith(entry["value"].lower()):
             return "OUT_OF_SCOPE: api_or_prefix does not start with the query prefix"
@@ -152,12 +187,83 @@ def _in_scope(claim: str, entry: Dict[str, Any], table_value: Dict[str, Any]) ->
             return "CONTRADICTED: an entry of this DLL starts with api_or_prefix"
         return None
     if entry["kind"] == "INDEX":
-        if not c.endswith(".dll"):
-            return "OUT_OF_SCOPE: the import index only covers DLL names"
-        if c in {d["dll"].lower() for d in query.dll_summary(table_value)}:
-            return "CONTRADICTED: the DLL is in the import index"
-        return None
+        return "OUT_OF_SCOPE: the import index only covers DLL names"
     return "OUT_OF_SCOPE: unknown ledger kind"
+
+
+def _parse_claim(c: str):
+    r"""Allowlist grammar (v1.2): ("MODULE", name) | ("BARE", token) | ("STEM", token) | ("QUAL", module, api) | None.
+
+    API name or prefix: letters, digits, _ @ ? $, optionally ONE trailing * (prefix mark, dropped).
+    Module: [a-z0-9_-] parts joined by dots; with a module extension, or a bare stem.
+    Qualified: module + one of ! \ :: + API, or module.API when module names a declared / the queried module
+    (checked by the caller). Anything else is None (UNPARSEABLE)."""
+    if not all(_ALNUM.search(x) for x in re.split(r"!|::|[.\\]", c.rstrip("*"))):
+        return None   # every name part needs a letter or digit ("---", "__", "kernel32.-" say nothing)
+    m = _MOD_FULL.fullmatch(c)
+    if m:
+        return ("MODULE", c)
+    m = _API.fullmatch(c)
+    if m:
+        return ("BARE", m.group(1))
+    if _STEM.fullmatch(c):
+        return ("STEM", c)
+    m = _QUAL.fullmatch(c)
+    if m:
+        return ("QUAL", m.group(1), m.group(2))
+    m = _DOTTED.fullmatch(c)
+    if m:
+        return ("DOTTED", m.group(1), m.group(2))
+    return None
+
+
+def _in_scope(claim: str, entry: Dict[str, Any], table_value: Dict[str, Any]) -> Optional[str]:
+    """None if `claim` lies inside the scope of ledger `entry` and is consistent with the full table; else reason."""
+    unparseable = "UNPARSEABLE: not an API name/prefix, a module name, or module and API joined by ! \\ :: ."
+    c = str(claim).strip().lower()
+    if c.endswith(".") and not c.endswith(".*"):
+        c = c[:-1]   # "kernel32." is judged as the bare name "kernel32"
+    parsed = _parse_claim(c)
+    if parsed is None:
+        return unparseable
+    if entry["kind"] not in ("DLL", "SYMBOL_PREFIX", "INDEX"):
+        return "OUT_OF_SCOPE: unknown ledger kind"
+    declared = {d["dll"].lower() for d in query.dll_summary(table_value)}
+    stems = {_stem(d) for d in declared}
+    truncated = bool(table_value.get("truncated"))
+    if parsed[0] == "DOTTED":   # module.API only if the head names a declared or the queried module
+        known = set(stems) | ({_stem(entry["value"].lower())} if entry["kind"] == "DLL" else set())
+        if _stem(parsed[1]) not in known:
+            return unparseable
+        parsed = ("QUAL", parsed[1], parsed[2])
+    if parsed[0] == "QUAL":
+        mod, api = parsed[1], parsed[2]
+        if truncated:
+            return "TABLE_TRUNCATED: the import table is incomplete"
+        same = (lambda n: n == mod) if mod.endswith(MODULE_EXTS) else (lambda n: _stem(n) == mod)
+        if entry["kind"] == "INDEX":
+            return "OUT_OF_SCOPE: the import index only covers DLL names"
+        if entry["kind"] == "DLL" and not same(entry["value"].lower()):
+            return "OUT_OF_SCOPE: this query does not cover the claimed module"
+        return _api_in_scope(api, entry, table_value)
+    if parsed[0] == "MODULE":
+        if c in declared:
+            return "CONTRADICTED: the module is in the import table"
+        if truncated:
+            return "TABLE_TRUNCATED: the module list is incomplete"
+        if entry["kind"] == "INDEX" or (entry["kind"] == "DLL" and c == entry["value"].lower()):
+            return None
+        return "OUT_OF_SCOPE: this query does not cover the claimed module name"
+    tok = parsed[1]
+    if tok in stems:
+        return "CONTRADICTED: a declared module has this name"
+    if truncated:
+        return "TABLE_TRUNCATED: the module list is incomplete"
+    if parsed[0] == "STEM":   # e.g. "api-ms-win-core-com-l1-1-0": can only be a module name
+        if entry["kind"] == "INDEX" or (entry["kind"] == "DLL" and _stem(entry["value"].lower()) == tok):
+            return None
+        return "OUT_OF_SCOPE: this query does not cover the claimed module name"
+    return _api_in_scope(tok, entry, table_value)
 
 
 def check_absence_claims(obj: Dict[str, Any], ledger_entries: List[Dict[str, Any]],
@@ -194,7 +300,8 @@ def check_absence_claims(obj: Dict[str, Any], ledger_entries: List[Dict[str, Any
                 scoped_ok = bool(SCOPE_RE.search(sent)) and not BROAD_RE.search(sent) and bool(API_TOKEN_RE.search(sent))
                 if not scoped_ok and (table_value is None or not _covered(sent, table_value, viewed, qlog)):
                     free.append(sent.strip())
-    return {"accepted": accepted, "rejected": rejected, "free_text_absence_rejected": free,
+    return {"rules_version": ABSENCE_RULES_VERSION, "accepted": accepted, "rejected": rejected,
+            "free_text_absence_rejected": free,
             "has_rejections": bool(rejected or free)}
 
 

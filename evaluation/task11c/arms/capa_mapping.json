@@ -1,0 +1,6791 @@
+{
+ "rules_total": 1054,
+ "rules_mapped": 222,
+ "usable_rules_per_label": {
+  "FILE_READ": 7,
+  "FILE_WRITE": 6,
+  "REGISTRY": 70,
+  "NETWORK": 45,
+  "PROCESS_CREATE": 7,
+  "DATA_DECODE": 54,
+  "CHECKSUM": 32,
+  "CONFIG_PARSE": 3,
+  "PATTERN_MATCH": 1
+ },
+ "file_scope_policy": "matches of file-scoped rules belong to no function and give no label",
+ "rules": {
+  "block operations on executable memory pages using Arbitrary Code Guard": {
+   "namespace": "anti-analysis/anti-av",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for sandbox and av modules": {
+   "namespace": "anti-analysis/anti-av",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "overwrite DLL .text section to remove hooks": {
+   "namespace": "anti-analysis/anti-av",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "patch Antimalware Scan Interface function": {
+   "namespace": "anti-analysis/anti-av",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "patch BitDefender Hooking DLL function": {
+   "namespace": "anti-analysis/anti-av",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "patch Event Tracing for Windows function": {
+   "namespace": "anti-analysis/anti-av",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "protect spawned processes with mitigation policies": {
+   "namespace": "anti-analysis/anti-av",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for time delay in .NET": {
+   "namespace": "anti-analysis/anti-debugging",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for debugger via API": {
+   "namespace": "anti-analysis/anti-debugging/debugger-detection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for hardware breakpoints": {
+   "namespace": "anti-analysis/anti-debugging/debugger-detection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for kernel debugger via shared user data structure": {
+   "namespace": "anti-analysis/anti-debugging/debugger-detection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for OutputDebugString error": {
+   "namespace": "anti-analysis/anti-debugging/debugger-detection",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for PEB BeingDebugged flag": {
+   "namespace": "anti-analysis/anti-debugging/debugger-detection",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for PEB NtGlobalFlag flag": {
+   "namespace": "anti-analysis/anti-debugging/debugger-detection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for protected handle exception": {
+   "namespace": "anti-analysis/anti-debugging/debugger-detection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for software breakpoints": {
+   "namespace": "anti-analysis/anti-debugging/debugger-detection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for time delay via GetTickCount": {
+   "namespace": "anti-analysis/anti-debugging/debugger-detection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for time delay via QueryPerformanceCounter": {
+   "namespace": "anti-analysis/anti-debugging/debugger-detection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for trap flag exception": {
+   "namespace": "anti-analysis/anti-debugging/debugger-detection",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for unexpected memory writes": {
+   "namespace": "anti-analysis/anti-debugging/debugger-detection",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check process job object": {
+   "namespace": "anti-analysis/anti-debugging/debugger-detection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check ProcessDebugPort": {
+   "namespace": "anti-analysis/anti-debugging/debugger-detection",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "execute anti-debugging instructions": {
+   "namespace": "anti-analysis/anti-debugging/debugger-detection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "hide thread from debugger": {
+   "namespace": "anti-analysis/anti-debugging/debugger-evasion",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "64-bit execution via heavens gate": {
+   "namespace": "anti-analysis/anti-disasm",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "contain anti-disasm techniques": {
+   "namespace": "anti-analysis/anti-disasm",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check if process is running under wine": {
+   "namespace": "anti-analysis/anti-emulation/wine",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "clear Windows event logs remotely": {
+   "namespace": "anti-analysis/anti-forensic/clear-logs",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "clear Windows event logs": {
+   "namespace": "anti-analysis/anti-forensic/clear-logs",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "crash the Windows event logging service": {
+   "namespace": "anti-analysis/anti-forensic",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "disable PowerShell transcription": {
+   "namespace": "anti-analysis/anti-forensic",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "impersonate file version information": {
+   "namespace": "anti-analysis/anti-forensic",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "patch process command line": {
+   "namespace": "anti-analysis/anti-forensic",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "self delete using alternate data streams": {
+   "namespace": "anti-analysis/anti-forensic/self-deletion",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "self delete": {
+   "namespace": "anti-analysis/anti-forensic/self-deletion",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "spoof parent PID": {
+   "namespace": "anti-analysis/anti-forensic",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "timestomp file": {
+   "namespace": "anti-analysis/anti-forensic/timestomp",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "unload sysmon": {
+   "namespace": "anti-analysis/anti-forensic",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "terminate Anthropic session via magic strings": {
+   "namespace": "anti-analysis/anti-llm",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for foreground window switch": {
+   "namespace": "anti-analysis/anti-vm/vm-detection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for microsoft office emulation": {
+   "namespace": "anti-analysis/anti-vm/vm-detection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for sandbox username or hostname": {
+   "namespace": "anti-analysis/anti-vm/vm-detection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for unmoving mouse cursor": {
+   "namespace": "anti-analysis/anti-vm/vm-detection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for Windows sandbox via device": {
+   "namespace": "anti-analysis/anti-vm/vm-detection",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for Windows sandbox via dns suffix": {
+   "namespace": "anti-analysis/anti-vm/vm-detection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for Windows sandbox via genuine state": {
+   "namespace": "anti-analysis/anti-vm/vm-detection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for Windows sandbox via process name": {
+   "namespace": "anti-analysis/anti-vm/vm-detection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for Windows sandbox via registry": {
+   "namespace": "anti-analysis/anti-vm/vm-detection",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "pattern"
+  },
+  "detect mouse movement via activity checks on Windows": {
+   "namespace": "anti-analysis/anti-vm/vm-detection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "detect VM via disk hardware WMI queries": {
+   "namespace": "anti-analysis/anti-vm/vm-detection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "detect VM via motherboard hardware WMI queries": {
+   "namespace": "anti-analysis/anti-vm/vm-detection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "reference anti-VM strings targeting Parallels": {
+   "namespace": "anti-analysis/anti-vm/vm-detection",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "reference anti-VM strings targeting Qemu": {
+   "namespace": "anti-analysis/anti-vm/vm-detection",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "reference anti-VM strings targeting VirtualBox": {
+   "namespace": "anti-analysis/anti-vm/vm-detection",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "reference anti-VM strings targeting VirtualPC": {
+   "namespace": "anti-analysis/anti-vm/vm-detection",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "reference anti-VM strings targeting VMWare": {
+   "namespace": "anti-analysis/anti-vm/vm-detection",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "reference anti-VM strings targeting Xen": {
+   "namespace": "anti-analysis/anti-vm/vm-detection",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "reference anti-VM strings": {
+   "namespace": "anti-analysis/anti-vm/vm-detection",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "obfuscated with ADVobfuscator": {
+   "namespace": "anti-analysis/obfuscation",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "obfuscated with Babel Obfuscator": {
+   "namespace": "anti-analysis/obfuscation",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "obfuscated with callobfuscator": {
+   "namespace": "anti-analysis/obfuscation",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "obfuscated with DeepSea Obfuscator": {
+   "namespace": "anti-analysis/obfuscation",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "obfuscated with Dotfuscator": {
+   "namespace": "anti-analysis/obfuscation",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "obfuscated with SmartAssembly": {
+   "namespace": "anti-analysis/obfuscation",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "obfuscated with Spices.Net Obfuscator": {
+   "namespace": "anti-analysis/obfuscation",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "obfuscated with vs-obfuscation": {
+   "namespace": "anti-analysis/obfuscation",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "obfuscated with Yano": {
+   "namespace": "anti-analysis/obfuscation",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "contain obfuscated stackstrings": {
+   "namespace": "anti-analysis/obfuscation/string/stackstring",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with amber": {
+   "namespace": "anti-analysis/packer/amber",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with ASPack": {
+   "namespace": "anti-analysis/packer/aspack",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with Confuser": {
+   "namespace": "anti-analysis/packer/confuser",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with DXPack": {
+   "namespace": "anti-analysis/packer/dxpack",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with generic packer": {
+   "namespace": "anti-analysis/packer/generic",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with GoPacker": {
+   "namespace": "anti-analysis/packer/gopacker",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with Huan": {
+   "namespace": "anti-analysis/packer/huan",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with kkrunchy": {
+   "namespace": "anti-analysis/packer/kkrunchy",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with nmm-protect": {
+   "namespace": "anti-analysis/packer/nmm-protect",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with nspack": {
+   "namespace": "anti-analysis/packer/nspack",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with pebundle": {
+   "namespace": "anti-analysis/packer/pebundle",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with PECompact": {
+   "namespace": "anti-analysis/packer/pecompact",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with pelocknt": {
+   "namespace": "anti-analysis/packer/pelocknt",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with peshield": {
+   "namespace": "anti-analysis/packer/peshield",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with PESpin": {
+   "namespace": "anti-analysis/packer/pespin",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with petite": {
+   "namespace": "anti-analysis/packer/petite",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with rlpack": {
+   "namespace": "anti-analysis/packer/rlpack",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with Themida": {
+   "namespace": "anti-analysis/packer/themida",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with upack": {
+   "namespace": "anti-analysis/packer/upack",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with UPX": {
+   "namespace": "anti-analysis/packer/upx",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with VMProtect": {
+   "namespace": "anti-analysis/packer/vmprotect",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with y0da crypter": {
+   "namespace": "anti-analysis/packer/y0da",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "reference analysis tools strings": {
+   "namespace": "anti-analysis",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "acquire credentials from Windows Credential Manager": {
+   "namespace": "collection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather chrome based browser login information": {
+   "namespace": "collection/browser",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather firefox profile information": {
+   "namespace": "collection/browser",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get Chrome CookieMonster": {
+   "namespace": "collection/browser",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get elevation service for Chromium-based browsers": {
+   "namespace": "collection/browser",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "parse credit card information": {
+   "namespace": "collection/credit-card",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "reference SQL statements": {
+   "namespace": "collection/database/sql",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "reference WMI statements": {
+   "namespace": "collection/database/wmi",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather 3d-ftp information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather alftp information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather bitkinex information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather blazeftp information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather bulletproof-ftp information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather classicftp information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather coreftp information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather cuteftp information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather cyberduck information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather direct-ftp information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather directory-opus information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather expandrive information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather faststone-browser information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather fasttrack-ftp information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather ffftp information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather filezilla information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather flashfxp information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather fling-ftp information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather freshftp information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather frigate3 information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather ftp-commander information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather ftp-explorer information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather ftp-voyager information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather ftpgetter information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather ftpinfo information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather ftpnow information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather ftprush information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather ftpshell information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather global-downloader information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather goftp information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather leapftp information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather netdrive information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather nexusfile information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather nova-ftp information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather robo-ftp information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather securefx information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather smart-ftp information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather softx-ftp information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather southriver-webdrive information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather staff-ftp information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather total-commander information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather turbo-ftp information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather ultrafxp information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather winscp information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather winzip information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather wise-ftp information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather ws-ftp information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "gather xftp information": {
+   "namespace": "collection/file-managers",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get geographical location": {
+   "namespace": "collection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get Steam token": {
+   "namespace": "collection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "discover Group Policy via gpresult": {
+   "namespace": "collection/group-policy",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "log keystrokes via application hook": {
+   "namespace": "collection/keylog",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "log keystrokes via direct input": {
+   "namespace": "collection/keylog",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "log keystrokes via polling": {
+   "namespace": "collection/keylog",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "log keystrokes": {
+   "namespace": "collection/keylog",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "register raw input devices": {
+   "namespace": "collection/keylog",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "capture microphone audio": {
+   "namespace": "collection/microphone",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "capture network configuration via ipconfig": {
+   "namespace": "collection/network",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "capture packets using SharpPcap": {
+   "namespace": "collection/network",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "capture public ip": {
+   "namespace": "collection/network",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "get domain trust relationships": {
+   "namespace": "collection/network",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get MAC address on Windows": {
+   "namespace": "collection/network",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "steal KeePass passwords using KeeFarce": {
+   "namespace": "collection/password-manager",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "capture screenshot via keybd event": {
+   "namespace": "collection/screenshot",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "capture screenshot": {
+   "namespace": "collection/screenshot",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "use .NET library SharpClipboard": {
+   "namespace": "collection",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "capture webcam image": {
+   "namespace": "collection/webcam",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "download and write a file": {
+   "namespace": "communication/c2/file-transfer",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK",
+    "FILE_WRITE"
+   ],
+   "decided_by": "name"
+  },
+  "upload file to OneDrive": {
+   "namespace": "communication/c2/file-transfer",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "write and execute a file": {
+   "namespace": "communication/c2/file-transfer",
+   "static_scope": "function",
+   "labels": [
+    "FILE_WRITE",
+    "PROCESS_CREATE"
+   ],
+   "decided_by": "name"
+  },
+  "create reverse shell on Linux": {
+   "namespace": "communication/c2/shell",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "create reverse shell": {
+   "namespace": "communication/c2/shell",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "execute shell command and capture output": {
+   "namespace": "communication/c2/shell",
+   "static_scope": "function",
+   "labels": [
+    "PROCESS_CREATE"
+   ],
+   "decided_by": "name"
+  },
+  "execute shell command received from socket on Linux": {
+   "namespace": "communication/c2/shell",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "reference DNS over HTTPS endpoints": {
+   "namespace": "communication/dns",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "resolve DNS": {
+   "namespace": "communication/dns",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "send file using FTP": {
+   "namespace": "communication/ftp/send",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "check HTTP status code": {
+   "namespace": "communication/http/client",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "connect to HTTP server": {
+   "namespace": "communication/http/client",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "connect to URL": {
+   "namespace": "communication/http/client",
+   "static_scope": "instruction",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "create BITS job": {
+   "namespace": "communication/http/client",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "create HTTP request": {
+   "namespace": "communication/http/client",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "decompress HTTP response via IEncodingFilterFactory": {
+   "namespace": "communication/http/client",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "download URL": {
+   "namespace": "communication/http/client",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "extract HTTP body": {
+   "namespace": "communication/http/client",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "get HTTP document via IWebBrowser2": {
+   "namespace": "communication/http/client",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "get HTTP response content encoding": {
+   "namespace": "communication/http/client",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "prepare HTTP request": {
+   "namespace": "communication/http/client",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "read data from Internet": {
+   "namespace": "communication/http/client",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "receive HTTP response": {
+   "namespace": "communication/http/client",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "send file via HTTP": {
+   "namespace": "communication/http/client",
+   "static_scope": "instruction",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "send HTTP request": {
+   "namespace": "communication/http/client",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "get HTTP content length": {
+   "namespace": "communication/http",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "initialize IWebBrowser2": {
+   "namespace": "communication/http",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "initialize WinHTTP library": {
+   "namespace": "communication/http",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "read HTTP header": {
+   "namespace": "communication/http",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "reference HTTP User-Agent string": {
+   "namespace": "communication/http",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "receive HTTP request": {
+   "namespace": "communication/http/server",
+   "static_scope": "basic block",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "send HTTP response": {
+   "namespace": "communication/http/server",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "start HTTP server": {
+   "namespace": "communication/http/server",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "set HTTP header": {
+   "namespace": "communication/http",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "send ICMP echo request": {
+   "namespace": "communication/icmp",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "convert IP address from string": {
+   "namespace": "communication/ip",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "create mailslot": {
+   "namespace": "communication/mailslot",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "read from mailslot": {
+   "namespace": "communication/mailslot",
+   "static_scope": "function",
+   "labels": [
+    "FILE_READ"
+   ],
+   "decided_by": "name"
+  },
+  "connect pipe": {
+   "namespace": "communication/named-pipe/connect",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "create pipe": {
+   "namespace": "communication/named-pipe/create",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "create two anonymous pipes": {
+   "namespace": "communication/named-pipe/create",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "read pipe": {
+   "namespace": "communication/named-pipe/read",
+   "static_scope": "function",
+   "labels": [
+    "FILE_READ"
+   ],
+   "decided_by": "name"
+  },
+  "write pipe": {
+   "namespace": "communication/named-pipe/write",
+   "static_scope": "function",
+   "labels": [
+    "FILE_WRITE"
+   ],
+   "decided_by": "name"
+  },
+  "receive data": {
+   "namespace": "communication",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "send data": {
+   "namespace": "communication",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "attach BPF to socket on Linux": {
+   "namespace": "communication/socket",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "connect socket": {
+   "namespace": "communication/socket",
+   "static_scope": "basic block",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "create raw socket": {
+   "namespace": "communication/socket",
+   "static_scope": "basic block",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "create VMCI socket": {
+   "namespace": "communication/socket",
+   "static_scope": "basic block",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "get socket status": {
+   "namespace": "communication/socket",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "initialize Winsock library": {
+   "namespace": "communication/socket",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "receive data on socket": {
+   "namespace": "communication/socket/receive",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "send data on socket": {
+   "namespace": "communication/socket/send",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "set socket configuration": {
+   "namespace": "communication/socket",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "connect TCP socket": {
+   "namespace": "communication/socket/tcp",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "create TCP socket via raw AFD driver": {
+   "namespace": "communication/socket/tcp",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "create TCP socket": {
+   "namespace": "communication/socket/tcp",
+   "static_scope": "basic block",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "obtain TransmitPackets callback function via WSAIoctl": {
+   "namespace": "communication/socket/tcp/send",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "send TCP data via WFP API": {
+   "namespace": "communication/socket/tcp/send",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "connect UDP socket": {
+   "namespace": "communication/socket/udp",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "act as TCP client": {
+   "namespace": "communication/tcp/client",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "start TCP server": {
+   "namespace": "communication/tcp/serve",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "compiled with AutoHotKey": {
+   "namespace": "compiler/autohotkey",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compiled with AutoIt": {
+   "namespace": "compiler/autoit",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compiled with Crystal": {
+   "namespace": "compiler/crystal",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compiled with cx_Freeze": {
+   "namespace": "compiler/cx_freeze",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compiled with dmd": {
+   "namespace": "compiler/d",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compiled with Dart": {
+   "namespace": "compiler/dart",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compiled with Borland Delphi": {
+   "namespace": "compiler/delphi",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compiled with exe4j": {
+   "namespace": "compiler/exe4j",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compiled with Go": {
+   "namespace": "compiler/go",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compiled with MinGW for Windows": {
+   "namespace": "compiler/mingw",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compiled with Nim": {
+   "namespace": "compiler/nim",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compiled with nuitka": {
+   "namespace": "compiler/nuitka",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compiled with Odin": {
+   "namespace": "compiler/odin",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compiled with perl2exe": {
+   "namespace": "compiler/perl2exe",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compiled with ps2exe": {
+   "namespace": "compiler/ps2exe",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compiled with py2exe": {
+   "namespace": "compiler/py2exe",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compiled with pyarmor": {
+   "namespace": "compiler/pyarmor",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compiled with rust": {
+   "namespace": "compiler/rust",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compiled with V": {
+   "namespace": "compiler/v",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compiled from Visual Basic": {
+   "namespace": "compiler/vb",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compiled with Zig": {
+   "namespace": "compiler/zig",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compute adler32 checksum": {
+   "namespace": "data-manipulation/checksum/adler32",
+   "static_scope": "function",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/checksum"
+  },
+  "hash data with CRC32": {
+   "namespace": "data-manipulation/checksum/crc32",
+   "static_scope": "function",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/checksum"
+  },
+  "validate payment card number using luhn algorithm": {
+   "namespace": "data-manipulation/checksum/luhn",
+   "static_scope": "function",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/checksum"
+  },
+  "compress data using LZO": {
+   "namespace": "data-manipulation/compression",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compress data via WinAPI": {
+   "namespace": "data-manipulation/compression",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compress data via ZLIB inflate or deflate": {
+   "namespace": "data-manipulation/compression",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "name"
+  },
+  "create Cabinet on Windows": {
+   "namespace": "data-manipulation/compression",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "decompress data using aPLib": {
+   "namespace": "data-manipulation/compression",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "name"
+  },
+  "decompress data using LZO": {
+   "namespace": "data-manipulation/compression",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "name"
+  },
+  "decompress data using QuickLZ": {
+   "namespace": "data-manipulation/compression",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "name"
+  },
+  "decompress data using UCL": {
+   "namespace": "data-manipulation/compression",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "name"
+  },
+  "decompress data via IEncodingFilterFactory": {
+   "namespace": "data-manipulation/compression",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "name"
+  },
+  "extract Cabinet on Windows": {
+   "namespace": "data-manipulation/compression",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "name"
+  },
+  "decode data using Base64 via dword translation table": {
+   "namespace": "data-manipulation/encoding/base64",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "name"
+  },
+  "decode data using Base64 via WinAPI": {
+   "namespace": "data-manipulation/encoding/base64",
+   "static_scope": "basic block",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "name"
+  },
+  "encode data using Base64 via WinAPI": {
+   "namespace": "data-manipulation/encoding/base64",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "encode data using Base64": {
+   "namespace": "data-manipulation/encoding/base64",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "name"
+  },
+  "reference Base64 string": {
+   "namespace": "data-manipulation/encoding/base64",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "encode data using ADD XOR SUB operations": {
+   "namespace": "data-manipulation/encoding",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "name"
+  },
+  "encode data using XOR": {
+   "namespace": "data-manipulation/encoding/xor",
+   "static_scope": "basic block",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "name"
+  },
+  "decrypt data using AES via x86 extensions": {
+   "namespace": "data-manipulation/encryption/aes",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "encrypt data using AES MixColumns step": {
+   "namespace": "data-manipulation/encryption/aes",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "encrypt data using AES via .NET": {
+   "namespace": "data-manipulation/encryption/aes",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": "left out: data-manipulation/encryption"
+  },
+  "encrypt data using AES via WinAPI": {
+   "namespace": "data-manipulation/encryption/aes",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "manually build AES constants": {
+   "namespace": "data-manipulation/encryption/aes",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "use .NET library EncryptDecryptUtils": {
+   "namespace": "data-manipulation/encryption/aes",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": "left out: data-manipulation/encryption"
+  },
+  "encrypt data using blowfish": {
+   "namespace": "data-manipulation/encryption/blowfish",
+   "static_scope": "basic block",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "encrypt data using Camellia": {
+   "namespace": "data-manipulation/encryption/camellia",
+   "static_scope": "basic block",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "encrypt data using chaskey": {
+   "namespace": "data-manipulation/encryption/chaskey",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "create new key via CryptAcquireContext": {
+   "namespace": "data-manipulation/encryption",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": "left out: data-manipulation/encryption"
+  },
+  "encrypt data using DES via WinAPI": {
+   "namespace": "data-manipulation/encryption/des",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "encrypt data using DES": {
+   "namespace": "data-manipulation/encryption/des",
+   "static_scope": "basic block",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "encrypt data using DPAPI": {
+   "namespace": "data-manipulation/encryption/dpapi",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "encrypt data using Curve25519": {
+   "namespace": "data-manipulation/encryption/elliptic-curve",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": "left out: data-manipulation/encryption"
+  },
+  "encrypt data using memfrob from glibc": {
+   "namespace": "data-manipulation/encryption",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "encrypt or decrypt via WinCrypt": {
+   "namespace": "data-manipulation/encryption",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "get outbound credentials handle via CredSSP": {
+   "namespace": "data-manipulation/encryption",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": "left out: data-manipulation/encryption"
+  },
+  "encrypt data using HC-128 via WolfSSL": {
+   "namespace": "data-manipulation/encryption/hc-128",
+   "static_scope": "basic block",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "encrypt data using HC-128": {
+   "namespace": "data-manipulation/encryption/hc-128",
+   "static_scope": "basic block",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "encrypt data using HC-256": {
+   "namespace": "data-manipulation/encryption/hc-256",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "import public key": {
+   "namespace": "data-manipulation/encryption",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": "left out: data-manipulation/encryption"
+  },
+  "encrypt data using RC4 KSA": {
+   "namespace": "data-manipulation/encryption/rc4",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": "left out: data-manipulation/encryption"
+  },
+  "encrypt data using RC4 PRGA": {
+   "namespace": "data-manipulation/encryption/rc4",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "encrypt data using RC4 via SystemFunction032": {
+   "namespace": "data-manipulation/encryption/rc4",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "encrypt data using RC4 via SystemFunction033": {
+   "namespace": "data-manipulation/encryption/rc4",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "encrypt data using RC4 via WinAPI": {
+   "namespace": "data-manipulation/encryption/rc4",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "encrypt data using RC4 with custom key via WinAPI": {
+   "namespace": "data-manipulation/encryption/rc4",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "encrypt data using RC6": {
+   "namespace": "data-manipulation/encryption/rc6",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "encrypt data using RSA via embedded library": {
+   "namespace": "data-manipulation/encryption/rsa",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": "left out: data-manipulation/encryption"
+  },
+  "reference public RSA key": {
+   "namespace": "data-manipulation/encryption/rsa",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": "left out: data-manipulation/encryption"
+  },
+  "encrypt data using skipjack": {
+   "namespace": "data-manipulation/encryption/skipjack",
+   "static_scope": "basic block",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "encrypt data using Sosemanuk": {
+   "namespace": "data-manipulation/encryption/sosemanuk",
+   "static_scope": "basic block",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "encrypt data using speck": {
+   "namespace": "data-manipulation/encryption/speck",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "decrypt data using TEA": {
+   "namespace": "data-manipulation/encryption/tea",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "encrypt data using TEA": {
+   "namespace": "data-manipulation/encryption/tea",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": "left out: data-manipulation/encryption"
+  },
+  "encrypt data using twofish": {
+   "namespace": "data-manipulation/encryption/twofish",
+   "static_scope": "basic block",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "use bigint function": {
+   "namespace": "data-manipulation/encryption",
+   "static_scope": "instruction",
+   "labels": [],
+   "decided_by": "left out: data-manipulation/encryption"
+  },
+  "encrypt data using vest": {
+   "namespace": "data-manipulation/encryption/vest",
+   "static_scope": "basic block",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "encrypt data using XTEA": {
+   "namespace": "data-manipulation/encryption/xtea",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "encrypt data using XXTEA": {
+   "namespace": "data-manipulation/encryption/xxtea",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "hash data using djb2": {
+   "namespace": "data-manipulation/hashing/djb2",
+   "static_scope": "function",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/hashing"
+  },
+  "hash data using fnv": {
+   "namespace": "data-manipulation/hashing/fnv",
+   "static_scope": "function",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/hashing"
+  },
+  "hash data via WinCrypt": {
+   "namespace": "data-manipulation/hashing",
+   "static_scope": "function",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/hashing"
+  },
+  "hash data with MD5": {
+   "namespace": "data-manipulation/hashing/md5",
+   "static_scope": "function",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/hashing"
+  },
+  "hash data using murmur3": {
+   "namespace": "data-manipulation/hashing/murmur",
+   "static_scope": "function",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/hashing"
+  },
+  "hash data using SHA1": {
+   "namespace": "data-manipulation/hashing/sha1",
+   "static_scope": "function",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/hashing"
+  },
+  "hash data using SHA224": {
+   "namespace": "data-manipulation/hashing/sha224",
+   "static_scope": "function",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/hashing"
+  },
+  "hash data using SHA256": {
+   "namespace": "data-manipulation/hashing/sha256",
+   "static_scope": "function",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/hashing"
+  },
+  "hash data using SHA384": {
+   "namespace": "data-manipulation/hashing/sha384",
+   "static_scope": "function",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/hashing"
+  },
+  "hash data using SHA512": {
+   "namespace": "data-manipulation/hashing/sha512",
+   "static_scope": "function",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/hashing"
+  },
+  "hash data using tiger": {
+   "namespace": "data-manipulation/hashing/tiger",
+   "static_scope": "basic block",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/hashing"
+  },
+  "authenticate HMAC": {
+   "namespace": "data-manipulation/hmac",
+   "static_scope": "function",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/hmac"
+  },
+  "use .NET library Newtonsoft.Json": {
+   "namespace": "data-manipulation/json",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "generate random numbers via RtlGenRandom": {
+   "namespace": "data-manipulation/prng",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "generate random numbers via WinAPI": {
+   "namespace": "data-manipulation/prng",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "generate random numbers using a Mersenne Twister": {
+   "namespace": "data-manipulation/prng/mersenne",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "use .NET library SharpVectors": {
+   "namespace": "data-manipulation/svg",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "bundled with .NET single-file deployment": {
+   "namespace": "executable/dotnet-singlefile",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packaged as single-file .NET application": {
+   "namespace": "executable/dotnet-singlefile",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packaged as an IExpress self-extracting archive": {
+   "namespace": "executable/installer/iexpress",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packaged as an Inno Setup installer": {
+   "namespace": "executable/installer/inno-setup",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "forwarded export": {
+   "namespace": "executable/pe/export",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "contains PDB path": {
+   "namespace": "executable/pe/pdb",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "contain a thread local storage (.tls) section": {
+   "namespace": "executable/pe/section/tls",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "access .NET resource": {
+   "namespace": "executable/resource",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "embed dependencies as resources using Fody/Costura": {
+   "namespace": "executable/resource",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "extract resource via kernel32 functions": {
+   "namespace": "executable/resource",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "contain an embedded PE file": {
+   "namespace": "executable/subfile/pe",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "make suspicious NtQuerySystemInformation call": {
+   "namespace": "exploitation/enumeration",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "load ntoskrnl": {
+   "namespace": "exploitation/gadgets",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "resolve ntoskrnl gadgets": {
+   "namespace": "exploitation/gadgets",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "make suspicious NtFsControlFile call": {
+   "namespace": "exploitation/spraying",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "disable code signing": {
+   "namespace": "host-interaction/bootloader",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get UEFI variable": {
+   "namespace": "host-interaction/bootloader",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "manipulate boot configuration": {
+   "namespace": "host-interaction/bootloader",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "manipulate safe mode programs": {
+   "namespace": "host-interaction/bootloader",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "set UEFI variable": {
+   "namespace": "host-interaction/bootloader",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "accept command line arguments": {
+   "namespace": "host-interaction/cli",
+   "static_scope": "function",
+   "labels": [
+    "CONFIG_PARSE"
+   ],
+   "decided_by": "name"
+  },
+  "resolve path using msvcrt": {
+   "namespace": "host-interaction/cli",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "open clipboard": {
+   "namespace": "host-interaction/clipboard",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "read clipboard data": {
+   "namespace": "host-interaction/clipboard",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "write clipboard data": {
+   "namespace": "host-interaction/clipboard",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "manipulate console buffer": {
+   "namespace": "host-interaction/console",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "complete processing asynchronous IO request": {
+   "namespace": "host-interaction/driver",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "create device object": {
+   "namespace": "host-interaction/driver",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "disable driver code integrity": {
+   "namespace": "host-interaction/driver",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "install driver": {
+   "namespace": "host-interaction/driver",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "interact with driver via IOCTL": {
+   "namespace": "host-interaction/driver",
+   "static_scope": "instruction",
+   "labels": [],
+   "decided_by": ""
+  },
+  "unload driver": {
+   "namespace": "host-interaction/driver",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get COMSPEC environment variable": {
+   "namespace": "host-interaction/environment-variable",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "query environment variable": {
+   "namespace": "host-interaction/environment-variable",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "set environment variable": {
+   "namespace": "host-interaction/environment-variable",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "bypass Mark of the Web": {
+   "namespace": "host-interaction/file-system",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "change file permission on Linux": {
+   "namespace": "host-interaction/file-system",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "copy file": {
+   "namespace": "host-interaction/file-system/copy",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "create directory": {
+   "namespace": "host-interaction/file-system/create",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "create virtual file system in .NET": {
+   "namespace": "host-interaction/file-system",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "delete directory": {
+   "namespace": "host-interaction/file-system/delete",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "delete file": {
+   "namespace": "host-interaction/file-system/delete",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check if file exists": {
+   "namespace": "host-interaction/file-system/exists",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate files on Linux": {
+   "namespace": "host-interaction/file-system/files/list",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate files on Windows": {
+   "namespace": "host-interaction/file-system/files/list",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate files recursively": {
+   "namespace": "host-interaction/file-system/files/list",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get common file path": {
+   "namespace": "host-interaction/file-system",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get file system object information": {
+   "namespace": "host-interaction/file-system",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get Program Files directory": {
+   "namespace": "host-interaction/file-system",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get Windows directory from KUSER_SHARED_DATA": {
+   "namespace": "host-interaction/file-system",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get file attributes": {
+   "namespace": "host-interaction/file-system/meta",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get file size": {
+   "namespace": "host-interaction/file-system/meta",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get file version info": {
+   "namespace": "host-interaction/file-system/meta",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "set file attributes": {
+   "namespace": "host-interaction/file-system/meta",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "move file": {
+   "namespace": "host-interaction/file-system/move",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "read file on Linux": {
+   "namespace": "host-interaction/file-system/read",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "read file on Windows": {
+   "namespace": "host-interaction/file-system/read",
+   "static_scope": "function",
+   "labels": [
+    "FILE_READ"
+   ],
+   "decided_by": "name"
+  },
+  "read file via mapping": {
+   "namespace": "host-interaction/file-system/read",
+   "static_scope": "function",
+   "labels": [
+    "FILE_READ"
+   ],
+   "decided_by": "name"
+  },
+  "read .ini file": {
+   "namespace": "host-interaction/file-system/read",
+   "static_scope": "function",
+   "labels": [
+    "FILE_READ",
+    "CONFIG_PARSE"
+   ],
+   "decided_by": "name"
+  },
+  "read virtual disk": {
+   "namespace": "host-interaction/file-system/read",
+   "static_scope": "function",
+   "labels": [
+    "FILE_READ"
+   ],
+   "decided_by": "name"
+  },
+  "reference absolute stream path on Windows": {
+   "namespace": "host-interaction/file-system",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "use io_uring IO interface on Linux": {
+   "namespace": "host-interaction/file-system",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "bypass Windows File Protection": {
+   "namespace": "host-interaction/file-system/windows-file-protection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "clear file content": {
+   "namespace": "host-interaction/file-system/write",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "write file on Linux": {
+   "namespace": "host-interaction/file-system/write",
+   "static_scope": "instruction",
+   "labels": [],
+   "decided_by": ""
+  },
+  "write file on Windows": {
+   "namespace": "host-interaction/file-system/write",
+   "static_scope": "function",
+   "labels": [
+    "FILE_WRITE"
+   ],
+   "decided_by": "name"
+  },
+  "enumerate minifilter drivers": {
+   "namespace": "host-interaction/filter",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "register minifilter driver": {
+   "namespace": "host-interaction/filter",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "start minifilter driver": {
+   "namespace": "host-interaction/filter",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "unload minifilter driver": {
+   "namespace": "host-interaction/filter",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "access firewall policy via INetFwPolicy2": {
+   "namespace": "host-interaction/firewall/modify",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "access firewall rule properties via INetFwRule": {
+   "namespace": "host-interaction/firewall/modify",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "access firewall settings via INetFwMgr": {
+   "namespace": "host-interaction/firewall/modify",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "set console window title": {
+   "namespace": "host-interaction/gui/console",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate gui resources": {
+   "namespace": "host-interaction/gui",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "references logon banner": {
+   "namespace": "host-interaction/gui/logon",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "lock the desktop": {
+   "namespace": "host-interaction/gui/session/lock",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "change the wallpaper": {
+   "namespace": "host-interaction/gui/session",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "set application hook": {
+   "namespace": "host-interaction/gui",
+   "static_scope": "instruction",
+   "labels": [],
+   "decided_by": ""
+  },
+  "switch active desktop": {
+   "namespace": "host-interaction/gui",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "find taskbar": {
+   "namespace": "host-interaction/gui/taskbar/find",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "hide the Windows taskbar": {
+   "namespace": "host-interaction/gui/taskbar/hide",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "find graphical window": {
+   "namespace": "host-interaction/gui/window/find",
+   "static_scope": "instruction",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get graphical window text": {
+   "namespace": "host-interaction/gui/window/get-text",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "hide graphical window from taskbar": {
+   "namespace": "host-interaction/gui/window/hide",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "hide graphical window": {
+   "namespace": "host-interaction/gui/window/hide",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "manipulate CD-ROM drive": {
+   "namespace": "host-interaction/hardware/cdrom",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get CPU information": {
+   "namespace": "host-interaction/hardware/cpu",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get number of processor cores": {
+   "namespace": "host-interaction/hardware/cpu",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get number of processors": {
+   "namespace": "host-interaction/hardware/cpu",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate devices by category": {
+   "namespace": "host-interaction/hardware",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get system firmware table": {
+   "namespace": "host-interaction/hardware/firmware",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get keyboard layout": {
+   "namespace": "host-interaction/hardware/keyboard",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "simulate CTRL ALT DEL": {
+   "namespace": "host-interaction/hardware/keyboard",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get memory capacity": {
+   "namespace": "host-interaction/hardware/memory",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get memory information": {
+   "namespace": "host-interaction/hardware/memory",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "swap mouse buttons": {
+   "namespace": "host-interaction/hardware/mouse",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate disk properties": {
+   "namespace": "host-interaction/hardware/storage",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get disk information": {
+   "namespace": "host-interaction/hardware/storage",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get disk size": {
+   "namespace": "host-interaction/hardware/storage",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "read data from CLFS log container": {
+   "namespace": "host-interaction/log/clfs/read",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "print debug messages": {
+   "namespace": "host-interaction/log/debug/write-event",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "access the Windows event log": {
+   "namespace": "host-interaction/log/winevt/access",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "create new application domain in .NET": {
+   "namespace": "host-interaction/memory",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check mutex and terminate process on Windows": {
+   "namespace": "host-interaction/mutex",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check mutex on Windows": {
+   "namespace": "host-interaction/mutex",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "create or open mutex on Windows": {
+   "namespace": "host-interaction/mutex",
+   "static_scope": "instruction",
+   "labels": [],
+   "decided_by": ""
+  },
+  "create semaphore on Linux": {
+   "namespace": "host-interaction/mutex",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "lock file": {
+   "namespace": "host-interaction/mutex",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "lock semaphore on Linux": {
+   "namespace": "host-interaction/mutex",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "unlock semaphore on Linux": {
+   "namespace": "host-interaction/mutex",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get local IPv4 addresses": {
+   "namespace": "host-interaction/network/address",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check Internet connectivity in .NET": {
+   "namespace": "host-interaction/network/connectivity",
+   "static_scope": "instruction",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check Internet connectivity via WinINet": {
+   "namespace": "host-interaction/network/connectivity",
+   "static_scope": "basic block",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "set TCP connection state": {
+   "namespace": "host-interaction/network/connectivity",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate domain computers via LDAP": {
+   "namespace": "host-interaction/network/domain",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get domain controller name": {
+   "namespace": "host-interaction/network/domain",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get domain information": {
+   "namespace": "host-interaction/network/domain",
+   "static_scope": "instruction",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate TCP connections via WMI COM API": {
+   "namespace": "host-interaction/network",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get networking interfaces": {
+   "namespace": "host-interaction/network/interface",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "create routing table entry": {
+   "namespace": "host-interaction/network/routing-table",
+   "static_scope": "instruction",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get routing table": {
+   "namespace": "host-interaction/network/routing-table",
+   "static_scope": "instruction",
+   "labels": [],
+   "decided_by": ""
+  },
+  "copy network traffic": {
+   "namespace": "host-interaction/network/traffic/copy",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "delete network filter via WFP API": {
+   "namespace": "host-interaction/network/traffic/filter",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate network filters via WFP API": {
+   "namespace": "host-interaction/network/traffic/filter",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "register network filter via WFP API": {
+   "namespace": "host-interaction/network/traffic/filter",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "hide shutdown actions via policy": {
+   "namespace": "host-interaction/os",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get hostname": {
+   "namespace": "host-interaction/os/hostname",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get system information on Windows": {
+   "namespace": "host-interaction/os/info",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "shutdown system": {
+   "namespace": "host-interaction/os",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check OS version": {
+   "namespace": "host-interaction/os/version",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get kernel version": {
+   "namespace": "host-interaction/os/version",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get Linux distribution": {
+   "namespace": "host-interaction/os/version",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "bypass PowerShell Constrained Language Mode via GetSystemLockdownPolicy patch": {
+   "namespace": "host-interaction/powershell",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "create a process with modified I/O handles and window": {
+   "namespace": "host-interaction/process/create",
+   "static_scope": "function",
+   "labels": [
+    "PROCESS_CREATE"
+   ],
+   "decided_by": "name"
+  },
+  "create process in .NET": {
+   "namespace": "host-interaction/process/create",
+   "static_scope": "instruction",
+   "labels": [],
+   "decided_by": ""
+  },
+  "create process on Linux": {
+   "namespace": "host-interaction/process/create",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "create process on Windows": {
+   "namespace": "host-interaction/process/create",
+   "static_scope": "instruction",
+   "labels": [
+    "PROCESS_CREATE"
+   ],
+   "decided_by": "name"
+  },
+  "create process suspended": {
+   "namespace": "host-interaction/process/create",
+   "static_scope": "basic block",
+   "labels": [
+    "PROCESS_CREATE"
+   ],
+   "decided_by": "name"
+  },
+  "execute command": {
+   "namespace": "host-interaction/process/create",
+   "static_scope": "function",
+   "labels": [
+    "PROCESS_CREATE"
+   ],
+   "decided_by": "name"
+  },
+  "create process memory minidump": {
+   "namespace": "host-interaction/process/dump",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get process filename": {
+   "namespace": "host-interaction/process",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get process heap flags": {
+   "namespace": "host-interaction/process",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get process heap force flags": {
+   "namespace": "host-interaction/process",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "allocate or change RWX memory": {
+   "namespace": "host-interaction/process/inject",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "allocate user process RWX memory": {
+   "namespace": "host-interaction/process/inject",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "attach user process memory": {
+   "namespace": "host-interaction/process/inject",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "free user process memory": {
+   "namespace": "host-interaction/process/inject",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "hijack thread execution": {
+   "namespace": "host-interaction/process/inject",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "inject APC": {
+   "namespace": "host-interaction/process/inject",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "inject dll": {
+   "namespace": "host-interaction/process/inject",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "inject pe": {
+   "namespace": "host-interaction/process/inject",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "inject shellcode using a file mapping object": {
+   "namespace": "host-interaction/process/inject",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "inject shellcode using extra window memory": {
+   "namespace": "host-interaction/process/inject",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "inject shellcode using thread pool work insertion with TP_IO": {
+   "namespace": "host-interaction/process/inject",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "inject shellcode using thread pool work insertion with TP_TIMER": {
+   "namespace": "host-interaction/process/inject",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "inject shellcode using thread pool work insertion with TP_WORK": {
+   "namespace": "host-interaction/process/inject",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "inject shellcode using window subclass procedure": {
+   "namespace": "host-interaction/process/inject",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "inject thread": {
+   "namespace": "host-interaction/process/inject",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "process ghostly hollowing": {
+   "namespace": "host-interaction/process/inject",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "use process Doppelgänging": {
+   "namespace": "host-interaction/process/inject",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "use process replacement": {
+   "namespace": "host-interaction/process/inject",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate processes on remote desktop session host": {
+   "namespace": "host-interaction/process/list",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate processes via NtQuerySystemInformation": {
+   "namespace": "host-interaction/process/list",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate processes": {
+   "namespace": "host-interaction/process/list",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "find process by PID": {
+   "namespace": "host-interaction/process/list",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get Explorer PID": {
+   "namespace": "host-interaction/process/list",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "map section object": {
+   "namespace": "host-interaction/process",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "acquire debug privileges": {
+   "namespace": "host-interaction/process/modify",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "modify access privileges": {
+   "namespace": "host-interaction/process/modify",
+   "static_scope": "instruction",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate process modules": {
+   "namespace": "host-interaction/process/modules/list",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "terminate process via kill": {
+   "namespace": "host-interaction/process/terminate",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "terminate process": {
+   "namespace": "host-interaction/process/terminate",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "empty recycle bin quietly": {
+   "namespace": "host-interaction/recycle-bin",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "change registry key timestamp": {
+   "namespace": "host-interaction/registry",
+   "static_scope": "basic block",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace host-interaction/registry"
+  },
+  "set registry value": {
+   "namespace": "host-interaction/registry/create",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace host-interaction/registry"
+  },
+  "create registry key via offline registry library": {
+   "namespace": "host-interaction/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace host-interaction/registry"
+  },
+  "delete registry key": {
+   "namespace": "host-interaction/registry/delete",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace host-interaction/registry"
+  },
+  "delete registry value": {
+   "namespace": "host-interaction/registry/delete",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace host-interaction/registry"
+  },
+  "open RecentDocs registry key": {
+   "namespace": "host-interaction/registry",
+   "static_scope": "basic block",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace host-interaction/registry"
+  },
+  "open registry key via offline registry library": {
+   "namespace": "host-interaction/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace host-interaction/registry"
+  },
+  "query or enumerate registry key": {
+   "namespace": "host-interaction/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace host-interaction/registry"
+  },
+  "query or enumerate registry value": {
+   "namespace": "host-interaction/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace host-interaction/registry"
+  },
+  "query registry key via offline registry library": {
+   "namespace": "host-interaction/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace host-interaction/registry"
+  },
+  "set registry key via offline registry library": {
+   "namespace": "host-interaction/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace host-interaction/registry"
+  },
+  "continue service": {
+   "namespace": "host-interaction/service",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "create service": {
+   "namespace": "host-interaction/service/create",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "delete service": {
+   "namespace": "host-interaction/service/delete",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate services": {
+   "namespace": "host-interaction/service/list",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "modify service": {
+   "namespace": "host-interaction/service/modify",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "pause service": {
+   "namespace": "host-interaction/service",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "query service configuration": {
+   "namespace": "host-interaction/service",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "query service status": {
+   "namespace": "host-interaction/service",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "run as service": {
+   "namespace": "host-interaction/service",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "start service": {
+   "namespace": "host-interaction/service/start",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "stop service": {
+   "namespace": "host-interaction/service/stop",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get current user on Linux": {
+   "namespace": "host-interaction/session",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get logon sessions": {
+   "namespace": "host-interaction/session",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get session integrity level": {
+   "namespace": "host-interaction/session",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get session user name": {
+   "namespace": "host-interaction/session",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get token membership": {
+   "namespace": "host-interaction/session",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get user security identifier": {
+   "namespace": "host-interaction/session",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get installed programs": {
+   "namespace": "host-interaction/software",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "create thread": {
+   "namespace": "host-interaction/thread/create",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate threads": {
+   "namespace": "host-interaction/thread/list",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "resume thread": {
+   "namespace": "host-interaction/thread/resume",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "suspend thread": {
+   "namespace": "host-interaction/thread/suspend",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "terminate thread": {
+   "namespace": "host-interaction/thread/terminate",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "allocate thread local storage": {
+   "namespace": "host-interaction/thread/tls",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "set thread local storage value": {
+   "namespace": "host-interaction/thread/tls",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "bypass UAC via AppInfo ALPC": {
+   "namespace": "host-interaction/uac/bypass",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "bypass UAC via ICMLuaUtil": {
+   "namespace": "host-interaction/uac/bypass",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "bypass UAC via RPC": {
+   "namespace": "host-interaction/uac/bypass",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "bypass UAC via token manipulation": {
+   "namespace": "host-interaction/uac/bypass",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "impersonate user": {
+   "namespace": "host-interaction/user",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "connect to WMI namespace via WbemLocator": {
+   "namespace": "host-interaction/wmi",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "delete volume shadow copies": {
+   "namespace": "impact/inhibit-system-recovery",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "delete drive layout via IOCTL": {
+   "namespace": "impact/wipe-disk",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "overwrite Master Boot Record (MBR)": {
+   "namespace": "impact/wipe-disk/wipe-mbr",
+   "static_scope": "function",
+   "labels": [
+    "FILE_WRITE"
+   ],
+   "decided_by": "name"
+  },
+  "(internal) .NET file limitation": {
+   "namespace": "internal/limitation/dynamic",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "(internal) autohotkey file limitation": {
+   "namespace": "internal/limitation/static",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "(internal) autoit file limitation": {
+   "namespace": "internal/limitation/static",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "(internal) .NET single file deployment limitation": {
+   "namespace": "internal/limitation/static",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "(internal) installer file limitation": {
+   "namespace": "internal/limitation/static",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "(internal) packer file limitation": {
+   "namespace": "internal/limitation/static",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "(internal) Visual Basic file limitation": {
+   "namespace": "internal/limitation/static",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "allocate memory": {
+   "namespace": null,
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "allocate or change RW memory": {
+   "namespace": null,
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "calculate modulo 256 via x86 assembly": {
+   "namespace": null,
+   "static_scope": "instruction",
+   "labels": [],
+   "decided_by": ""
+  },
+  "change memory protection": {
+   "namespace": null,
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "contain loop": {
+   "namespace": null,
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "contain pusha popa sequence": {
+   "namespace": null,
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "create File Compression Interface context on Windows": {
+   "namespace": null,
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "create File Decompression Interface context on Windows": {
+   "namespace": null,
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "create or open file": {
+   "namespace": null,
+   "static_scope": "instruction",
+   "labels": [],
+   "decided_by": ""
+  },
+  "create or open registry key": {
+   "namespace": null,
+   "static_scope": "basic block",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "name"
+  },
+  "create or open section object": {
+   "namespace": null,
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "delay execution": {
+   "namespace": null,
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "duplicate stdin and stdout": {
+   "namespace": null,
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get OS version": {
+   "namespace": null,
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get service handle": {
+   "namespace": null,
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "open process": {
+   "namespace": null,
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "open thread": {
+   "namespace": null,
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "PEB access": {
+   "namespace": null,
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "validate payment card number using luhn algorithm with lookup table": {
+   "namespace": null,
+   "static_scope": "function",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "name"
+  },
+  "validate payment card number using luhn algorithm with no lookup table": {
+   "namespace": null,
+   "static_scope": "function",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "name"
+  },
+  "write process memory": {
+   "namespace": null,
+   "static_scope": "instruction",
+   "labels": [],
+   "decided_by": ""
+  },
+  "access PEB ldr_data": {
+   "namespace": "linking/runtime-linking",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get kernel32 base address": {
+   "namespace": "linking/runtime-linking",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get ntdll base address": {
+   "namespace": "linking/runtime-linking",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "link function at runtime on Windows": {
+   "namespace": "linking/runtime-linking",
+   "static_scope": "instruction",
+   "labels": [],
+   "decided_by": ""
+  },
+  "link many functions at runtime": {
+   "namespace": "linking/runtime-linking",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "populate SysWhispers2 syscall list": {
+   "namespace": "linking/runtime-linking",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "resolve function by Brute Ratel Badger hash": {
+   "namespace": "linking/runtime-linking",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "resolve function by FIN8 fasthash": {
+   "namespace": "linking/runtime-linking",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "linked against aPLib": {
+   "namespace": "linking/static/aplib",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "linked against Crypto++": {
+   "namespace": "linking/static/cryptopp",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "linked against Eclipse Paho MQTT C": {
+   "namespace": "linking/static/eclipse-paho-mqtt-c",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "linked against Funchook": {
+   "namespace": "linking/static/funchook",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "linked against gRPC": {
+   "namespace": "linking/static/grpc",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "linked against HP-Socket": {
+   "namespace": "linking/static/hp-socket",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "linked against libcurl": {
+   "namespace": "linking/static/libcurl",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "linked against CPP standard library": {
+   "namespace": "linking/static",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "linked against MinHook": {
+   "namespace": "linking/static/minhook",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "linked against Microsoft Detours": {
+   "namespace": "linking/static/msdetours",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "linked against OpenSSL": {
+   "namespace": "linking/static/openssl",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "linked against PLTHook": {
+   "namespace": "linking/static/plthook",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "linked against PolarSSL/mbed TLS": {
+   "namespace": "linking/static/polarssl",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "linked against QMQTT": {
+   "namespace": "linking/static/qmqtt",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "linked against CppSQLite3": {
+   "namespace": "linking/static/sqlite3",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "linked against SQLCipher": {
+   "namespace": "linking/static/sqlite3",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "linked against sqlite3": {
+   "namespace": "linking/static/sqlite3",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "linked against TouchSocket": {
+   "namespace": "linking/static/touchsocket",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "linked against wolfCrypt": {
+   "namespace": "linking/static/wolfcrypt",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "linked against wolfSSL": {
+   "namespace": "linking/static/wolfssl",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "linked against ZLIB": {
+   "namespace": "linking/static/zlib",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "load assembly via IAssembly": {
+   "namespace": "load-code/dotnet",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "load .NET assembly via RuntimeAssembly.nLoadImage": {
+   "namespace": "load-code/dotnet",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "load Windows Common Language Runtime": {
+   "namespace": "load-code/dotnet",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "execute JScript via VsaEngine in .NET": {
+   "namespace": "load-code",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "execute VBScript Javascript or JScript in memory": {
+   "namespace": "load-code",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "access PE header": {
+   "namespace": "load-code/pe",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate PE sections": {
+   "namespace": "load-code/pe",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "inject DLL reflectively": {
+   "namespace": "load-code/pe",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "inspect section memory permissions": {
+   "namespace": "load-code/pe",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "parse PE header": {
+   "namespace": "load-code/pe",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "rebuild import table": {
+   "namespace": "load-code/pe",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "resolve function by parsing PE exports": {
+   "namespace": "load-code/pe",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "run PowerShell expression": {
+   "namespace": "load-code/powershell/",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "execute shellcode via CopyFile2": {
+   "namespace": "load-code/shellcode",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "execute shellcode via CreateThreadpoolWait": {
+   "namespace": "load-code/shellcode",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "execute shellcode via Windows callback function": {
+   "namespace": "load-code/shellcode",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "execute shellcode via Windows fibers": {
+   "namespace": "load-code/shellcode",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "spawn thread to RWX shellcode": {
+   "namespace": "load-code/shellcode",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "load shellcode via donut": {
+   "namespace": "malware-family/donut-loader",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "match known PlugX module": {
+   "namespace": "malware-family/plugx",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "access AWS credentials": {
+   "namespace": "collection/cloud/aws",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "access camera in .NET on Android": {
+   "namespace": "host-interaction/hardware/camera",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "access Cloudflare credentials": {
+   "namespace": "collection/cloud/other",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "access Docker credentials": {
+   "namespace": "collection/container/docker",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "access GCP credentials": {
+   "namespace": "collection/cloud/gcp",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "access Kubernetes credentials": {
+   "namespace": "collection/container/kubernetes",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "access unmanaged COM objects in .NET": {
+   "namespace": "host-interaction/com",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "access WMI data in .NET": {
+   "namespace": "host-interaction/wmi",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "acquire load driver privileges": {
+   "namespace": "host-interaction/process/modify",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "add user account group": {
+   "namespace": "host-interaction/accounts",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "add user account to group": {
+   "namespace": "host-interaction/accounts",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "add user account": {
+   "namespace": "host-interaction/accounts",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "add value to global atom table": {
+   "namespace": "host-interaction/process/inject",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "allocate unmanaged memory in .NET": {
+   "namespace": "host-interaction/memory",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "append data to CLFS log container": {
+   "namespace": "host-interaction/log/clfs/append",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "authenticate data with MD5-MAC": {
+   "namespace": "data-manipulation/hashing/md5",
+   "static_scope": "function",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/hashing"
+  },
+  "build Docker image": {
+   "namespace": "host-interaction/container/docker",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "bypass hidden API restrictions via JNI on Android": {
+   "namespace": "host-interaction/bypass",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "bypass UAC via scheduled task environment variable": {
+   "namespace": "host-interaction/uac/bypass",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "capture microphone audio in .NET on Android": {
+   "namespace": "collection/microphone",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "capture network configuration via ifconfig": {
+   "namespace": "collection/network",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "capture process snapshot data": {
+   "namespace": "host-interaction/process/dump",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "capture screenshot in .NET on Android": {
+   "namespace": "collection/screenshot",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "capture screenshot in Go": {
+   "namespace": "collection/screenshot",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "capture webcam video": {
+   "namespace": "collection/webcam",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "change memory permission on Linux": {
+   "namespace": "host-interaction/memory",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "change user account password": {
+   "namespace": "host-interaction/accounts",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check clipboard data": {
+   "namespace": "host-interaction/clipboard",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check file extension in .NET": {
+   "namespace": "host-interaction/file-system",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check file permission on Linux": {
+   "namespace": "host-interaction/file-system",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for incoming call in .NET on Android": {
+   "namespace": "host-interaction",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for minimum number of windows on screen": {
+   "namespace": "anti-analysis/anti-vm/vm-detection",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for outgoing call in .NET on Android": {
+   "namespace": "host-interaction",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for process debug object": {
+   "namespace": "anti-analysis/anti-debugging/debugger-detection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for sandbox via MAC address OUIs in .NET": {
+   "namespace": "anti-analysis/anti-vm/vm-detection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for VM using instruction VPCEXT": {
+   "namespace": "anti-analysis/anti-vm/vm-detection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for Windows sandbox via mutex": {
+   "namespace": "anti-analysis/anti-vm/vm-detection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check for windows sandbox via subdirectory": {
+   "namespace": "anti-analysis/anti-vm/vm-detection",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check if directory exists": {
+   "namespace": "host-interaction/file-system/exists",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check if process is running under Android emulator on Android": {
+   "namespace": "anti-analysis/anti-emulation/android",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check license value": {
+   "namespace": "anti-analysis/anti-vm/vm-detection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check ProcessDebugFlags": {
+   "namespace": "anti-analysis/anti-debugging/debugger-detection",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check SystemKernelDebuggerInformation": {
+   "namespace": "anti-analysis/anti-debugging/debugger-detection",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check thread suspend count exceeded": {
+   "namespace": null,
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "check thread yield allowed": {
+   "namespace": "anti-analysis/anti-debugging/debugger-detection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "clear clipboard data": {
+   "namespace": "host-interaction/clipboard",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "collect ssh keys": {
+   "namespace": "collection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "communicate using FTP": {
+   "namespace": "communication/ftp",
+   "static_scope": "instruction",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "communicate with kernel module via Netlink socket on Linux": {
+   "namespace": "host-interaction/kernel",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compare security identifiers": {
+   "namespace": "host-interaction/sid",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compile CSharp in .NET": {
+   "namespace": "load-code/dotnet/csharp",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compile .NET assembly": {
+   "namespace": "load-code/dotnet",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compile Visual Basic in .NET": {
+   "namespace": "load-code/dotnet/vb",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compiled from EPL": {
+   "namespace": "compiler/epl",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compiled from FSharp": {
+   "namespace": "compiler/fsharp",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compiled with ExeScript": {
+   "namespace": "compiler/exescript",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compiled with Xamarin": {
+   "namespace": "compiler/xamarin",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compress data using GZip in .NET": {
+   "namespace": "data-manipulation/compression",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "connect network resource": {
+   "namespace": "communication/http",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "connect to WebSocket server in .NET": {
+   "namespace": "communication/websocket/client",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "contain a thread local storage (.tls) section in .NET": {
+   "namespace": "executable/pe/section/tls",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "covertly decode and write data to Windows directory using indirect calls": {
+   "namespace": "data-manipulation/encoding/xor",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "name"
+  },
+  "create container": {
+   "namespace": "host-interaction/container/docker",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "create executable heap": {
+   "namespace": "load-code/shellcode",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "create process via WMI in .NET": {
+   "namespace": "host-interaction/wmi",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "create registry key via StdRegProv": {
+   "namespace": "host-interaction/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace host-interaction/registry"
+  },
+  "create Restart Manager session": {
+   "namespace": "host-interaction/process",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "create thread bypassing process freeze": {
+   "namespace": null,
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "create UDP socket": {
+   "namespace": "communication/socket/udp/send",
+   "static_scope": "basic block",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "create zip archive in .NET": {
+   "namespace": "data-manipulation/compression",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "debug build": {
+   "namespace": "executable/pe/debug",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "decode data using Base64 in .NET": {
+   "namespace": "data-manipulation/encoding/base64",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "decode data using Base64 via VBMI lookup table": {
+   "namespace": "data-manipulation/encoding/base64",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "name"
+  },
+  "decode data using URL encoding": {
+   "namespace": "data-manipulation/encoding/url",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "name"
+  },
+  "decode PE stored as UUID": {
+   "namespace": "load-code/pe",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "name"
+  },
+  "decrypt data using AES via .NET": {
+   "namespace": "data-manipulation/encryption/aes",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": "left out: data-manipulation/encryption"
+  },
+  "decrypt data using RSA via WinAPI": {
+   "namespace": "data-manipulation/encryption/rsa",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "decrypt data using TripleDES in .NET": {
+   "namespace": "data-manipulation/encryption/des",
+   "static_scope": "instruction",
+   "labels": [],
+   "decided_by": "left out: data-manipulation/encryption"
+  },
+  "decrypt data via SSPI": {
+   "namespace": "data-manipulation/encryption",
+   "static_scope": "basic block",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "decrypt payload stored as IPv6 strings": {
+   "namespace": "load-code",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "name"
+  },
+  "delete file on Linux": {
+   "namespace": "host-interaction/file-system/delete",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "delete internet cache": {
+   "namespace": "host-interaction/internet/cache",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "delete registry key via offline registry library": {
+   "namespace": "host-interaction/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace host-interaction/registry"
+  },
+  "delete registry key via StdRegProv": {
+   "namespace": "host-interaction/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace host-interaction/registry"
+  },
+  "delete registry value via StdRegProv": {
+   "namespace": "host-interaction/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace host-interaction/registry"
+  },
+  "delete user account from group": {
+   "namespace": "host-interaction/accounts",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "delete user account group": {
+   "namespace": "host-interaction/accounts",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "delete user account": {
+   "namespace": "host-interaction/accounts",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "delete Windows backup catalog": {
+   "namespace": "impact/inhibit-system-recovery",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "deserialize JSON in .NET": {
+   "namespace": "data-manipulation/json",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "destroy software breakpoint capability": {
+   "namespace": "anti-analysis/anti-debugging",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "disable automatic Windows recovery features": {
+   "namespace": "impact/inhibit-system-recovery",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "disable Device Guard features via registry on Windows": {
+   "namespace": "impact/features",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "pattern"
+  },
+  "disable firewall features via registry on Windows": {
+   "namespace": "impact/features",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "pattern"
+  },
+  "disable system features via registry on Windows": {
+   "namespace": "impact/features",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "pattern"
+  },
+  "disable System Restore features via registry on Windows": {
+   "namespace": "impact/features",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "pattern"
+  },
+  "disable Windows Defender features via registry on Windows": {
+   "namespace": "impact/features",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "pattern"
+  },
+  "display service notification message box": {
+   "namespace": "host-interaction/gui",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "empty the recycle bin": {
+   "namespace": "host-interaction/recycle-bin",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enable safe mode boot": {
+   "namespace": "host-interaction/bootloader",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "encrypt data using AES via x86 extensions": {
+   "namespace": "data-manipulation/encryption/aes",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "encrypt data using AES": {
+   "namespace": "data-manipulation/encryption/aes",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "encrypt data using FAKEM cipher": {
+   "namespace": "data-manipulation/encryption",
+   "static_scope": "basic block",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "encrypt data using OpenSSL DSA": {
+   "namespace": "data-manipulation/encryption/dsa",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": "left out: data-manipulation/encryption"
+  },
+  "encrypt data using OpenSSL ECDSA": {
+   "namespace": "data-manipulation/encryption/ecdsa",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": "left out: data-manipulation/encryption"
+  },
+  "encrypt data using OpenSSL RSA": {
+   "namespace": "data-manipulation/encryption/rsa",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": "left out: data-manipulation/encryption"
+  },
+  "encrypt data using RSA via WinAPI": {
+   "namespace": "data-manipulation/encryption/rsa",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": "left out: data-manipulation/encryption"
+  },
+  "encrypt data using Salsa20 or ChaCha": {
+   "namespace": "data-manipulation/encryption/salsa20",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "encrypt data using TripleDES in .NET": {
+   "namespace": "data-manipulation/encryption/des",
+   "static_scope": "instruction",
+   "labels": [],
+   "decided_by": "left out: data-manipulation/encryption"
+  },
+  "encrypt data via SSPI": {
+   "namespace": "data-manipulation/encryption",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": "left out: data-manipulation/encryption"
+  },
+  "encrypt or decrypt data via BCrypt": {
+   "namespace": "data-manipulation/encryption",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "enter debug mode in .NET": {
+   "namespace": "host-interaction/process/modify",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate AWS CloudFormation": {
+   "namespace": "host-interaction/cloud/aws",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate AWS CloudTrail": {
+   "namespace": "host-interaction/cloud/aws",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate AWS Direct Connect": {
+   "namespace": "host-interaction/cloud/aws",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate AWS EC2": {
+   "namespace": "host-interaction/cloud/aws",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate AWS IAM": {
+   "namespace": "host-interaction/cloud/aws",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate AWS S3": {
+   "namespace": "host-interaction/cloud/aws",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate AWS support cases": {
+   "namespace": "host-interaction/cloud/aws",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate browser history": {
+   "namespace": "host-interaction/browser/history/list",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate device drivers on Linux": {
+   "namespace": "collection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate device drivers on Windows": {
+   "namespace": "collection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate disk volumes": {
+   "namespace": "host-interaction/hardware/storage",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate drives": {
+   "namespace": "host-interaction/file-system",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate files in .NET": {
+   "namespace": "host-interaction/file-system/files/list",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate internet cache": {
+   "namespace": "host-interaction/internet/cache",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate network shares": {
+   "namespace": "host-interaction/network",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate PE sections in .NET": {
+   "namespace": "load-code/pe",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate processes that use resource": {
+   "namespace": "host-interaction/process",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate processes via procfs": {
+   "namespace": "host-interaction/process/list",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "enumerate system firmware tables": {
+   "namespace": "host-interaction/hardware/firmware",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "escalate privileges via commit_creds on Linux": {
+   "namespace": "host-interaction/process/modify",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "execute .NET assembly": {
+   "namespace": "load-code/dotnet",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "execute shell command via Windows Remote Management": {
+   "namespace": "host-interaction/process/create",
+   "static_scope": "function",
+   "labels": [
+    "PROCESS_CREATE"
+   ],
+   "decided_by": "name"
+  },
+  "execute shellcode via indirect call": {
+   "namespace": "load-code/shellcode",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "execute SQLite statement in .NET": {
+   "namespace": "data-manipulation/database/sql",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "execute syscall": {
+   "namespace": "anti-analysis",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "execute via asynchronous task in .NET": {
+   "namespace": "host-interaction/thread/task",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "execute via timer in .NET": {
+   "namespace": "host-interaction/thread/timer",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "extract zip archive in .NET": {
+   "namespace": "data-manipulation/compression",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "find data using regex in .NET": {
+   "namespace": "data-manipulation/regex",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "find process by name": {
+   "namespace": "host-interaction/process/list",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "generate method via reflection in .NET": {
+   "namespace": "load-code/dotnet",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "generate random bytes in .NET": {
+   "namespace": "data-manipulation/prng",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "generate random filename in .NET": {
+   "namespace": "host-interaction/file-system",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "generate random numbers in .NET": {
+   "namespace": "data-manipulation/prng",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "generate random numbers using the Delphi LCG": {
+   "namespace": "data-manipulation/prng/lcg",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get client handle via SChannel": {
+   "namespace": "data-manipulation/encryption",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": "left out: data-manipulation/encryption"
+  },
+  "get current PID on Linux": {
+   "namespace": "host-interaction/process",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get current process command line": {
+   "namespace": "host-interaction/process",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get current process file path": {
+   "namespace": "host-interaction/process",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get current process filesystem mounts on Linux": {
+   "namespace": "host-interaction/process",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get current process memory mapping on Linux": {
+   "namespace": "host-interaction/process",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get custom HTTP header": {
+   "namespace": "communication/http",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get disk information via IOCTL": {
+   "namespace": "host-interaction/hardware/storage",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get .NET assembly entry point": {
+   "namespace": "load-code/dotnet",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get file system information on Linux": {
+   "namespace": "host-interaction/file-system",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get HTTP request URI": {
+   "namespace": "communication/http",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get HTTP response date": {
+   "namespace": "communication/http/client",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get inbound credentials handle via CredSSP": {
+   "namespace": "data-manipulation/encryption",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": "left out: data-manipulation/encryption"
+  },
+  "get MAC address in .NET": {
+   "namespace": "collection/network",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get MAC address on Linux": {
+   "namespace": "collection/network",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get networking parameters": {
+   "namespace": "host-interaction/network",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get ntoskrnl base address": {
+   "namespace": "linking/runtime-linking",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get OS information via KUSER_SHARED_DATA": {
+   "namespace": "host-interaction/os/version",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get OS version in .NET on Android": {
+   "namespace": "host-interaction/os/info",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get OS version in .NET": {
+   "namespace": "host-interaction/os/version",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get password database entry on Linux": {
+   "namespace": "host-interaction/session",
+   "static_scope": "instruction",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get process image filename": {
+   "namespace": "host-interaction/process",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get proxy": {
+   "namespace": "host-interaction/network/proxy",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get remote cert context via SChannel": {
+   "namespace": "data-manipulation/encryption",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": "left out: data-manipulation/encryption"
+  },
+  "get session information": {
+   "namespace": "host-interaction/session",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get shadow password file entry on Linux": {
+   "namespace": "collection",
+   "static_scope": "instruction",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get socket information": {
+   "namespace": "communication/socket",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get storage device properties": {
+   "namespace": "host-interaction/hardware/storage",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get system information on Linux": {
+   "namespace": "host-interaction/os/info",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get system property on Android": {
+   "namespace": "host-interaction/process",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get system web proxy": {
+   "namespace": "communication/http",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get thread local storage value": {
+   "namespace": "host-interaction/process",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get token privileges": {
+   "namespace": "host-interaction/session",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get volume information via IOCTL": {
+   "namespace": "host-interaction/hardware/storage",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "hash data using aphash": {
+   "namespace": "data-manipulation/hashing/aphash",
+   "static_scope": "function",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/hashing"
+  },
+  "hash data using CRC32b": {
+   "namespace": "data-manipulation/checksum/crc32",
+   "static_scope": "function",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/checksum"
+  },
+  "hash data using jshash": {
+   "namespace": "data-manipulation/hashing/jshash",
+   "static_scope": "function",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/hashing"
+  },
+  "hash data using MD4": {
+   "namespace": "data-manipulation/hashing/md4",
+   "static_scope": "basic block",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/hashing"
+  },
+  "hash data using murmur2": {
+   "namespace": "data-manipulation/hashing/murmur",
+   "static_scope": "instruction",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/hashing"
+  },
+  "hash data using RIPEMD128": {
+   "namespace": "data-manipulation/hashing/ripemd128",
+   "static_scope": "file",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/hashing"
+  },
+  "hash data using RIPEMD256": {
+   "namespace": "data-manipulation/hashing/ripemd256",
+   "static_scope": "function",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/hashing"
+  },
+  "hash data using RIPEMD320": {
+   "namespace": "data-manipulation/hashing/ripemd320",
+   "static_scope": "function",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/hashing"
+  },
+  "hash data using rshash": {
+   "namespace": "data-manipulation/hashing/rshash",
+   "static_scope": "function",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/hashing"
+  },
+  "hash data using SHA1 via WinCrypt": {
+   "namespace": "data-manipulation/hashing/sha1",
+   "static_scope": "function",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/hashing"
+  },
+  "hash data using sha1 via x86 extensions": {
+   "namespace": "data-manipulation/hashing/sha1",
+   "static_scope": "basic block",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/hashing"
+  },
+  "hash data using sha256 via x86 extensions": {
+   "namespace": "data-manipulation/hashing/sha256",
+   "static_scope": "basic block",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/hashing"
+  },
+  "hash data using SHA512Managed in .NET": {
+   "namespace": "data-manipulation/hashing/sha512",
+   "static_scope": "function",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/hashing"
+  },
+  "hash data using Whirlpool": {
+   "namespace": "data-manipulation/hashing/whirlpool",
+   "static_scope": "function",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/hashing"
+  },
+  "hash data via BCrypt": {
+   "namespace": "data-manipulation/hashing",
+   "static_scope": "function",
+   "labels": [
+    "CHECKSUM"
+   ],
+   "decided_by": "namespace data-manipulation/hashing"
+  },
+  "hook routines via dlsym RTLD_NEXT": {
+   "namespace": "linking/hooking",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "hook routines via LSPlant": {
+   "namespace": "linking/hooking",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "hook routines via microsoft detours": {
+   "namespace": "linking/hooking",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "hooked by API Override": {
+   "namespace": "executable/hooked/api-override",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "implement COM DLL": {
+   "namespace": "executable/pe",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "implement UI automation client in .NET": {
+   "namespace": "host-interaction/ui/automation",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "initialize hashing via WinCrypt": {
+   "namespace": "data-manipulation/hashing",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": "left out: data-manipulation/hashing"
+  },
+  "inspect load icon resource": {
+   "namespace": "anti-analysis",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "interact with iptables": {
+   "namespace": "host-interaction/firewall",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "interact with shortcut via IWshShortcut in .NET": {
+   "namespace": "host-interaction/shortcut",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "interact with Windows Scripting Host in .NET": {
+   "namespace": "host-interaction/wsh",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "invoke .NET assembly method": {
+   "namespace": "load-code/dotnet",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "link function at runtime on Linux": {
+   "namespace": "linking/runtime-linking",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "linked against CPP HTTP library": {
+   "namespace": "linking/static/httplib",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "linked against CPP JSON library": {
+   "namespace": "linking/static/jsoncpp",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "linked against CPP regex library": {
+   "namespace": "linking/static/cppregex",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "linked against Go process enumeration library": {
+   "namespace": "host-interaction/process/list",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "linked against Go registry library": {
+   "namespace": "host-interaction/registry",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": "left out: host-interaction/registry"
+  },
+  "linked against Go static asset library": {
+   "namespace": "executable/resource",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "linked against Go WMI library": {
+   "namespace": "collection/database/wmi",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "linked against libsodium": {
+   "namespace": "linking/static/crypto",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "linked against XZip": {
+   "namespace": "linking/static/xzip",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "list containers": {
+   "namespace": "host-interaction/container/docker",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "list domain servers": {
+   "namespace": "host-interaction/domain",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "list drag and drop files": {
+   "namespace": "host-interaction/clipboard",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "list groups for user account": {
+   "namespace": "host-interaction/accounts",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "list TCP connections and listeners": {
+   "namespace": "collection/network",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "list UDP connections and listeners": {
+   "namespace": "collection/network",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "list user account groups": {
+   "namespace": "host-interaction/accounts",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "list user accounts for group": {
+   "namespace": "host-interaction/accounts",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "list user accounts": {
+   "namespace": "host-interaction/accounts",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "listen for remote procedure calls": {
+   "namespace": "communication/rpc/server",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "load .NET assembly": {
+   "namespace": "load-code/dotnet",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "load packed DEX via Jiagu on Android": {
+   "namespace": "anti-analysis",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "load XML in .NET": {
+   "namespace": "data-manipulation/xml",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "log keystrokes via Input Method Manager": {
+   "namespace": "collection/keylog",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "log keystrokes via raw input data": {
+   "namespace": "collection/keylog",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "make an HTTP request with a Cookie": {
+   "namespace": "communication/http/client",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "manipulate console window": {
+   "namespace": "host-interaction/console",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "manipulate network credentials in .NET": {
+   "namespace": "communication/authentication",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "manipulate unmanaged memory in .NET": {
+   "namespace": "host-interaction/memory",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "manipulate user privileges": {
+   "namespace": "host-interaction/user",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "map or unmap memory on Linux": {
+   "namespace": "host-interaction/memory",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "mark thread detached on Linux": {
+   "namespace": "host-interaction/thread",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "migrate process to active window station": {
+   "namespace": "host-interaction/gui/window-station",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "mixed mode": {
+   "namespace": "runtime",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "modify API blacklist or denylist via JNI on Android": {
+   "namespace": "host-interaction/bypass",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "monitor clipboard content": {
+   "namespace": "host-interaction/clipboard",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "monitor local IPv4 address changes": {
+   "namespace": "host-interaction/network/address",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "move directory": {
+   "namespace": "host-interaction/file-system/move",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "obfuscated with KoiVM": {
+   "namespace": "anti-analysis/obfuscation",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packaged as a CreateInstall installer": {
+   "namespace": "executable/installer/createinstall",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packaged as a NSIS installer": {
+   "namespace": "executable/installer/nsis",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packaged as a Pintool": {
+   "namespace": "executable/pintool",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packaged as a WinZip self-extracting archive": {
+   "namespace": "executable/installer/winzip",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packaged as a Wise installer": {
+   "namespace": "executable/installer/wiseinstall",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packaged as an InstallShield installer": {
+   "namespace": "executable/installer/installshield",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with CCG": {
+   "namespace": "anti-analysis/packer/ccg",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with Crunch": {
+   "namespace": "anti-analysis/packer/crunch",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with Dragon Armor": {
+   "namespace": "anti-analysis/packer/dragon-armor",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with enigma": {
+   "namespace": "anti-analysis/packer/enigma",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with Epack": {
+   "namespace": "anti-analysis/packer/epack",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with MaskPE": {
+   "namespace": "anti-analysis/packer/maskpe",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with MEW": {
+   "namespace": "anti-analysis/packer/mew",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with Mpress": {
+   "namespace": "anti-analysis/packer/mpress",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with Neolite": {
+   "namespace": "anti-analysis/packer/neolite",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with Pepack": {
+   "namespace": "anti-analysis/packer/pepack",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with Perplex": {
+   "namespace": "anti-analysis/packer/perplex",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with ProCrypt": {
+   "namespace": "anti-analysis/packer/procrypt",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with RPCrypt": {
+   "namespace": "anti-analysis/packer/rpcrypt",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with SeauSFX": {
+   "namespace": "anti-analysis/packer/seausfx",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with Shrinker": {
+   "namespace": "anti-analysis/packer/shrinker",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with Simple Pack": {
+   "namespace": "anti-analysis/packer/simple-pack",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with StarForce": {
+   "namespace": "anti-analysis/packer/starforce",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with SVKP": {
+   "namespace": "anti-analysis/packer/svkp",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with TSULoader": {
+   "namespace": "anti-analysis/packer/tsuloader",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with VProtect": {
+   "namespace": "anti-analysis/packer/vprotect",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "packed with WWPACK": {
+   "namespace": "anti-analysis/packer/wwpack",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "parse URL": {
+   "namespace": "communication/http",
+   "static_scope": "basic block",
+   "labels": [
+    "CONFIG_PARSE"
+   ],
+   "decided_by": "name"
+  },
+  "persist via AeDebug registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via AMSI registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via App paths registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via AppCertDlls registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via application shimming": {
+   "namespace": "persistence",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "persist via AppX registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via AutodialDLL registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via AutoplayHandlers registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via BITS job": {
+   "namespace": "persistence",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "persist via BootVerificationProgram registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via Code signing registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via COM hijack": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via Command Processor registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via ContextMenuHandlers registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via COR_PROFILER_PATH registry value": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via default file association registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via Disk Cleanup Handler registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via .NET DbgManagedDebugger registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via DOTNET_STARTUP_HOOKS registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via ErrorHandler script": {
+   "namespace": "persistence/file-system",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "persist via Explorer tools registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via Filter Handlers registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via Get-Variable hijack": {
+   "namespace": "persistence/file-system",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "persist via GNOME autostart on Linux": {
+   "namespace": "persistence",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "persist via Group Policy registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via hhctrl COM hijack": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via HtmlHelp Author registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via Image File Execution Options registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via iphlpapi DLL hijack": {
+   "namespace": "persistence/file-system",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "persist via lnk shortcut": {
+   "namespace": "persistence/file-system",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "persist via LSA registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via Natural Language registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via Netsh registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via Network provider registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via PATH registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via PowerShell profile": {
+   "namespace": "persistence/file-system",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "persist via Print Monitors registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via Print Processors registry key": {
+   "namespace": "persistence",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "pattern"
+  },
+  "persist via RDP startup programs registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via screensaver registry key": {
+   "namespace": "persistence/screensaver",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "pattern"
+  },
+  "persist via SilentProcessExit registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via TelemetryController registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via TimeProviders registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via TS InitialProgram registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via UserInitMprLogonScript registry value": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via Windows accessibility tools": {
+   "namespace": "persistence/file-system",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "persist via Windows Error Reporting registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via Windows Terminal Profile": {
+   "namespace": "persistence/file-system",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "power down monitor": {
+   "namespace": "host-interaction/hardware/monitor",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "prompt user for credentials": {
+   "namespace": "collection/credentials",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "query or enumerate registry key via StdRegProv": {
+   "namespace": "host-interaction/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace host-interaction/registry"
+  },
+  "query or enumerate registry value via StdRegProv": {
+   "namespace": "host-interaction/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace host-interaction/registry"
+  },
+  "query remote server for available data": {
+   "namespace": "communication",
+   "static_scope": "basic block",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "read and send data from client to server": {
+   "namespace": "communication/c2/file-transfer",
+   "static_scope": "function",
+   "labels": [
+    "FILE_READ",
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "read file in .NET": {
+   "namespace": "host-interaction/file-system/read",
+   "static_scope": "instruction",
+   "labels": [],
+   "decided_by": ""
+  },
+  "read process memory": {
+   "namespace": "host-interaction/process",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "read raw disk data": {
+   "namespace": "host-interaction/file-system",
+   "static_scope": "file",
+   "labels": [
+    "FILE_READ"
+   ],
+   "decided_by": "name"
+  },
+  "rebuilt by ImpRec": {
+   "namespace": "executable/imprec",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "receive and write data from server to client": {
+   "namespace": "communication/c2/file-transfer",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK",
+    "FILE_WRITE"
+   ],
+   "decided_by": "name"
+  },
+  "receive data on WebSocket in .NET": {
+   "namespace": "communication/websocket/client",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "reference 114DNS DNS server": {
+   "namespace": "communication/dns",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "reference AES constants": {
+   "namespace": "data-manipulation/encryption/aes",
+   "static_scope": "function",
+   "labels": [
+    "DATA_DECODE"
+   ],
+   "decided_by": "namespace data-manipulation/encryption"
+  },
+  "reference AliDNS DNS server": {
+   "namespace": "communication/dns",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "reference Base58 string": {
+   "namespace": "data-manipulation/encoding/base58",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "reference Cloudflare DNS server": {
+   "namespace": "communication/dns",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "reference Comodo Secure DNS server": {
+   "namespace": "communication/dns",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "reference cryptocurrency strings": {
+   "namespace": "impact/cryptocurrency",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "reference Google Public DNS server": {
+   "namespace": "communication/dns",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "reference Hurricane Electric DNS server": {
+   "namespace": "communication/dns",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "reference kornet DNS server": {
+   "namespace": "communication/dns",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "reference L3 DNS server": {
+   "namespace": "communication/dns",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "reference OpenDNS DNS server": {
+   "namespace": "communication/dns",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "reference processor manufacturer constants": {
+   "namespace": "anti-analysis/anti-vm/vm-detection",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "reference Quad9 DNS server": {
+   "namespace": "communication/dns",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "reference startup folder": {
+   "namespace": "persistence/startup-folder",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "reference the VMWare IO port": {
+   "namespace": "anti-analysis/anti-vm/vm-detection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "reference Verisign DNS server": {
+   "namespace": "communication/dns",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "register HTTP server URL": {
+   "namespace": "communication/http/server",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "register Netfilter hook on Linux": {
+   "namespace": "host-interaction/network",
+   "static_scope": "instruction",
+   "labels": [],
+   "decided_by": ""
+  },
+  "resize volume shadow copy storage": {
+   "namespace": "impact/inhibit-system-recovery",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "resolve function by djb2 hash": {
+   "namespace": "linking/runtime-linking",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "resolve function by FNV-1a hash": {
+   "namespace": "linking/runtime-linking",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "resolve function by hash": {
+   "namespace": "linking/runtime-linking",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "run as NodeJS native module": {
+   "namespace": "runtime/node",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "run in container": {
+   "namespace": "host-interaction/container/docker",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "save image in .NET": {
+   "namespace": "collection",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "schedule task via ITaskService": {
+   "namespace": "persistence/scheduled-tasks",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "search for credit card data": {
+   "namespace": "collection/credit-card",
+   "static_scope": "function",
+   "labels": [
+    "PATTERN_MATCH"
+   ],
+   "decided_by": "name"
+  },
+  "search for file via WinAPI": {
+   "namespace": "host-interaction/file-system",
+   "static_scope": "instruction",
+   "labels": [],
+   "decided_by": ""
+  },
+  "send data on WebSocket in .NET": {
+   "namespace": "communication/websocket/client",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "send data to Internet": {
+   "namespace": "communication/http/client",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "send email in .NET": {
+   "namespace": "communication/smtp/send",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "send HTTP request with Host header": {
+   "namespace": "communication/http",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "send keystrokes": {
+   "namespace": "host-interaction/hardware/keyboard",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "send request in .NET": {
+   "namespace": "communication/http/client",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "send SMS on Android": {
+   "namespace": "communication/sms",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "serialize JSON in .NET": {
+   "namespace": "data-manipulation/json",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "set current directory": {
+   "namespace": "host-interaction/file-system",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "set global application hook": {
+   "namespace": "host-interaction/gui",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "set HTTP cookie": {
+   "namespace": "communication/http",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "set HTTP User-Agent in .NET": {
+   "namespace": "communication/http",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "set registry value via StdRegProv": {
+   "namespace": "host-interaction/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace host-interaction/registry"
+  },
+  "set shadow password file entry on Linux": {
+   "namespace": "host-interaction/file-system/write",
+   "static_scope": "instruction",
+   "labels": [],
+   "decided_by": ""
+  },
+  "set thread name on Linux": {
+   "namespace": "host-interaction/thread",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "set web proxy in .NET": {
+   "namespace": "communication/http",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "terminate process by name in .NET": {
+   "namespace": "host-interaction/process/terminate",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "terminate process by name": {
+   "namespace": "host-interaction/process/terminate",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "truncate file on Linux": {
+   "namespace": "host-interaction/file-system/truncate",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "unmanaged call via dynamic PInvoke in .NET": {
+   "namespace": "runtime/dotnet",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "unmanaged call": {
+   "namespace": "runtime",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "unmount volume via IOCTL": {
+   "namespace": "host-interaction/hardware/storage",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "upload or download file via Dropbox": {
+   "namespace": "communication/c2/file-transfer",
+   "static_scope": "function",
+   "labels": [
+    "NETWORK"
+   ],
+   "decided_by": "name"
+  },
+  "use .NET library SimpleJSON": {
+   "namespace": "data-manipulation/json",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "use .NET library websocket-sharp": {
+   "namespace": "communication/websocket",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "write file in .NET": {
+   "namespace": "host-interaction/file-system/write",
+   "static_scope": "instruction",
+   "labels": [],
+   "decided_by": ""
+  },
+  "write to browser extension directory": {
+   "namespace": "persistence/file-system",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "act as DHCP server callout DLL": {
+   "namespace": "persistence",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "act as DNS server plugin DLL": {
+   "namespace": "persistence",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "act as Share Provider DLL": {
+   "namespace": "persistence",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "act as Time Provider DLL": {
+   "namespace": "persistence",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "act as WinDbg extension": {
+   "namespace": "persistence",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "act as credential manager DLL": {
+   "namespace": "persistence/authentication-process",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "act as password filter DLL": {
+   "namespace": "persistence/authentication-process",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "act as Security Support Provider DLL": {
+   "namespace": "persistence/authentication-process",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "act as SubAuthentication Package DLL": {
+   "namespace": "persistence/authentication-process",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "create shortcut via IShellLink": {
+   "namespace": "persistence",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "act as Exchange transport agent": {
+   "namespace": "persistence/exchange",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "persist via IIS module": {
+   "namespace": "persistence",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "persist via ISAPI extension": {
+   "namespace": "persistence",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "act as Excel XLL add-in": {
+   "namespace": "persistence/office",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "act as Office COM add-in": {
+   "namespace": "persistence/office",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "act as Word WLL add-in": {
+   "namespace": "persistence/office",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "persist via .desktop autostart": {
+   "namespace": "persistence",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "persist via shell profile or rc file": {
+   "namespace": "persistence",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "disable AppInit_DLLs code signature enforcement": {
+   "namespace": "persistence/registry/appinitdlls",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via AppInit_DLLs registry key": {
+   "namespace": "persistence/registry/appinitdlls",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via GinaDLL registry key": {
+   "namespace": "persistence/registry/ginadll",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via Active Setup registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via ShellServiceObjectDelayLoad registry key": {
+   "namespace": "persistence/registry",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via Run registry key": {
+   "namespace": "persistence/registry/run",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "persist via Winlogon Helper DLL registry key": {
+   "namespace": "persistence/registry/winlogon-helper",
+   "static_scope": "function",
+   "labels": [
+    "REGISTRY"
+   ],
+   "decided_by": "namespace persistence/registry"
+  },
+  "schedule task via at": {
+   "namespace": "persistence/scheduled-tasks",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "schedule task via ITaskScheduler": {
+   "namespace": "persistence/scheduled-tasks",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "schedule task via schtasks": {
+   "namespace": "persistence/scheduled-tasks",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "persist via rc script": {
+   "namespace": "persistence/service",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "persist via Windows service": {
+   "namespace": "persistence/service",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "get startup folder": {
+   "namespace": "persistence/startup-folder",
+   "static_scope": "basic block",
+   "labels": [],
+   "decided_by": ""
+  },
+  "write file to startup folder": {
+   "namespace": "persistence/startup-folder",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compiled to the .NET platform": {
+   "namespace": "runtime/dotnet",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "compiled with .NET AoT": {
+   "namespace": "runtime/dotnet",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "execute via .NET startup hook": {
+   "namespace": "runtime/dotnet",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "load Diebold Nixdorf ATM library": {
+   "namespace": "targeting/automated-teller-machine/diebold-nixdorf",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "reference Diebold ATM routines": {
+   "namespace": "targeting/automated-teller-machine/diebold-nixdorf",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "identify ATM dispenser service provider": {
+   "namespace": "targeting/automated-teller-machine",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "load NCR ATM library": {
+   "namespace": "targeting/automated-teller-machine/ncr",
+   "static_scope": "file",
+   "labels": [],
+   "decided_by": ""
+  },
+  "reference NCR ATM library routines": {
+   "namespace": "targeting/automated-teller-machine/ncr",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  },
+  "identify system language via API": {
+   "namespace": "targeting/language",
+   "static_scope": "function",
+   "labels": [],
+   "decided_by": ""
+  }
+ }
+}

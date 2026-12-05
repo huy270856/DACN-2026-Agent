@@ -1,0 +1,223 @@
+{
+ "meta": {
+  "kind": "DEV_SMOKE",
+  "track": "RAW_PE_E2E",
+  "cohort": "NONE",
+  "rep": 1,
+  "run_name": "SMOKE_AGENT_s42_20261203-093200",
+  "head": "d289fb8ab35198df0011a2b70fe135eb45b54916",
+  "tree_problems": [
+   " M investigation_v4/config.py",
+   " M investigation_v4/contract.py",
+   " M investigation_v4/workflow.py",
+   "?? evaluation/task11/EVALUATOR_ONLY/e2_labels.json",
+   "?? evaluation/task11/__init__.py",
+   "?? evaluation/task11/arms.py",
+   "?? evaluation/task11/cohort.py",
+   "?? evaluation/task11/cohort/e1_manifest.json",
+   "?? evaluation/task11/cohort/e1_selection_log.json",
+   "?? evaluation/task11/cohort/e2_manifest.json",
+   "?? evaluation/task11/cohort/exclusion.json",
+   "?? evaluation/task11/common.py",
+   "?? evaluation/task11/harness.py",
+   "?? evaluation/task11/metrics.py"
+  ],
+  "environment": {
+   "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+   "venv": false,
+   "libraries": {
+    "numpy": "2.5.4",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.5.2",
+    "lightgbm": "4.5.0",
+    "lief": "0.15.1",
+    "jsonschema": "4.26.0",
+    "psutil": "7.2.2",
+    "pytest": "9.2.0"
+   },
+   "os": "Windows-11-10.0.26300-SP0",
+   "cpu": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+   "cpu_logical": 16,
+   "ollama": {
+    "status": "AVAILABLE",
+    "model": {
+     "name": "qwen3.5:4b",
+     "model": "qwen3.5:4b",
+     "modified_at": "2026-11-08T15:26:04.9220646+07:00",
+     "size": 3324173934,
+     "digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+     "details": {
+      "parent_model": "model.gguf",
+      "format": "gguf",
+      "family": "qwen35",
+      "families": [
+       "qwen35"
+      ],
+      "parameter_size": "4.2B",
+      "quantization_level": "Q4_K_M",
+      "context_length": 262144,
+      "embedding_length": 2560,
+      "runner": "llamacpp"
+     },
+     "capabilities": [
+      "completion",
+      "vision",
+      "tools",
+      "thinking"
+     ]
+    },
+    "version": {
+     "version": "0.40.16"
+    }
+   },
+   "detector": {
+    "model_sha256": "5db192ec1bda850d0e1873af705b57d05aad414aa35e8520c8315ece1c509609",
+    "threshold": 0.8321860386013389
+   },
+   "contracts": {
+    "agent": "investigation-v5.2",
+    "agent_config": "investigation-v5.2-config-4",
+    "noground": "investigation-nog-2",
+    "policy": "action-policy-v2.1",
+    "flag_classes": "v5-flag-classes-1",
+    "rules": "pe-structure-rules-v1.3",
+    "rules_map": "RULES-L2-map-v1",
+    "cache": "FORBIDDEN"
+   }
+  },
+  "harness_version": "task11-harness-v1",
+  "arm": "AGENT",
+  "seed": 42,
+  "n": 2,
+  "started_at": "2026-12-03T02:32:00.218774+00:00",
+  "case_ids": [
+   "DEV-1",
+   "DEV-2"
+  ]
+ },
+ "end": {
+  "status": "COMPLETE",
+  "reason": null,
+  "n_done": 2,
+  "n_planned": 2,
+  "finished_at": "2026-12-03T02:33:09.283542+00:00",
+  "wall_s": 69.06,
+  "throughput_files_per_min": 1.738,
+  "resources": {
+   "tools": {
+    "cpu_ram": "psutil: system-wide cpu_percent and virtual_memory().used; RSS sum of the harness process tree and all ollama / llama-server processes",
+    "vram": "nvidia-smi --query-gpu=memory.used,utilization.gpu -lms 1000 (whole GPU, includes the desktop)"
+   },
+   "system_cpu_percent": {
+    "n": 68,
+    "first": 12.1,
+    "mean": 9.7,
+    "peak": 20.9
+   },
+   "system_ram_used_mib": {
+    "n": 68,
+    "first": 12450.3,
+    "mean": 13596.8,
+    "peak": 14246.8
+   },
+   "harness_plus_ollama_rss_mib": {
+    "n": 68,
+    "first": 2356.5,
+    "mean": 3513.0,
+    "peak": 4137.6
+   },
+   "gpu_memory_used_mib": {
+    "n": 69,
+    "first": 5156.0,
+    "mean": 5156.0,
+    "peak": 5156.0
+   },
+   "gpu_util_percent": {
+    "n": 69,
+    "first": 0.0,
+    "mean": 71.1,
+    "peak": 100.0
+   }
+  }
+ },
+ "raw_trace_manifest_sha256": "70c16302010fa9d7d29af0c5a51574049f57a22a52f9d1730041456452902bc5",
+ "raw_trace_manifest": {
+  "cases/DEV-1.json": "f039cb33bf2afd05855ec2fd97f544f555731c642edecc587322fdeca2c2ac09",
+  "cases/DEV-2.json": "cfade9a4e249cb1d298f98d4a1edb58eb2908e4bb8329bc9fe8a02ce869aa4fc",
+  "COMPLETE.json": "1ca5355763424d38c792dd30952e8169a5dda1fbe555c35db32340755b4a3c9f",
+  "raw/DEV-1.json": "fbd22276903474a84ce1a72f42193cee300676b9782e5805e123c885b3ea999c",
+  "raw/DEV-2.json": "634f953e811c70ff8fc6116908bdd63a51ede319dacc5ea613b737358b3f2e35",
+  "resources_samples.json": "b4dc64d911418919cb57562a1ca21ea4ec8108385b18bd4b909fa2e3fa78e7e6",
+  "run_meta.json": "010a897f58108a7e1973a31a3a88726bc9fc6c45732170626c562e1447c670cd"
+ },
+ "per_file": [
+  {
+   "id": "DEV-1",
+   "stratum": null,
+   "path": "C:\\Windows\\System32\\notepad.exe",
+   "sha256": "2d0b3948c1edc5c6a1d1f3e3658613252cfbbfa1b98b46cb7cc8e5bf2efb158f",
+   "arm": "AGENT",
+   "seed": 42,
+   "rep": 1,
+   "started_at": "2026-12-03T02:32:00.226011+00:00",
+   "latency_s": 41.203,
+   "status": "FINISHED_FLAGGED",
+   "detector_label": "benign",
+   "raw_score": 0.002958243423032257,
+   "proposed_action": "MONITOR",
+   "effective_action": "MONITOR",
+   "risk_assessment": "MEDIUM",
+   "group_labels": {
+    "STRUCTURE": "SUSPICIOUS",
+    "IMPORTS": "COMMON_IN_BENIGN",
+    "STRINGS": "COMMON_IN_BENIGN",
+    "SIGNATURE_PUBLISHER": "COMMON_IN_BENIGN",
+    "LOCATION_CONTEXT": "COMMON_IN_BENIGN"
+   },
+   "blocking_flags": [],
+   "advisory_flags": [
+    "free_text_absence_rejected"
+   ],
+   "valid_final": true,
+   "citations_checkable": true,
+   "n_refs": 12,
+   "slm_calls": 20,
+   "slm_latency_s": 35.2,
+   "failure": null,
+   "raw_sha256": "fbd22276903474a84ce1a72f42193cee300676b9782e5805e123c885b3ea999c"
+  },
+  {
+   "id": "DEV-2",
+   "stratum": null,
+   "path": "C:\\Program Files\\Git\\cmd\\git.exe",
+   "sha256": "78211c7ed73988da93a6d8a33d47ec6187f464d7ea2a9a00c182bbd7a1ecf30f",
+   "arm": "AGENT",
+   "seed": 42,
+   "rep": 1,
+   "started_at": "2026-12-03T02:32:41.452896+00:00",
+   "latency_s": 27.781,
+   "status": "FINISHED",
+   "detector_label": "benign",
+   "raw_score": 0.0021481688927415866,
+   "proposed_action": "ALLOW",
+   "effective_action": "ALLOW",
+   "risk_assessment": "LOW",
+   "group_labels": {
+    "STRUCTURE": "COMMON_IN_BENIGN",
+    "IMPORTS": "COMMON_IN_BENIGN",
+    "STRINGS": "COMMON_IN_BENIGN",
+    "SIGNATURE_PUBLISHER": "BENIGN_EXPLANATION",
+    "LOCATION_CONTEXT": "BENIGN_EXPLANATION"
+   },
+   "blocking_flags": [],
+   "advisory_flags": [],
+   "valid_final": true,
+   "citations_checkable": true,
+   "n_refs": 12,
+   "slm_calls": 18,
+   "slm_latency_s": 22.8,
+   "failure": null,
+   "raw_sha256": "634f953e811c70ff8fc6116908bdd63a51ede319dacc5ea613b737358b3f2e35"
+  }
+ ]
+}

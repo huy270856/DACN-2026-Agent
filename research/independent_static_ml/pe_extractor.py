@@ -15,6 +15,7 @@ Important honesty note (NOT claimed as parity):
 from __future__ import annotations
 
 import hashlib
+import os
 
 import numpy as np
 
@@ -214,7 +215,7 @@ def _raw_strings(bytez):
 class PEExtractResult:
     def __init__(self, sha256, status, vector=None, raw=None, error=None, warnings=None):
         self.sha256 = sha256
-        self.status = status          # "OK" | "PARSED_NULL" | "MALFORMED" | "ERROR"
+        self.status = status          # "OK" | "PARSED_NULL" | "MALFORMED" | "ERROR" | "TOO_LARGE"
         self.vector = vector          # np.ndarray[2381] or None
         self.raw = raw
         self.error = error
@@ -264,9 +265,21 @@ def extract_from_bytes(bytez):
     return PEExtractResult(sha256, status, vector=vec, raw=raw, warnings=warnings)
 
 
-def extract_from_file(path):
+# TASK 13A-1 (1b): the product adapter reads at most this many bytes; a larger target is refused BEFORE it is read
+# into memory (same 8 MiB budget as the structure and imports analyzers). Research callers keep the old default.
+MAX_TARGET_BYTES = 8 * 1024 * 1024
+
+
+def extract_from_file(path, max_bytes=None):
     with open(path, "rb") as f:
-        bytez = f.read()
+        if max_bytes is None:
+            bytez = f.read()
+        else:
+            if os.fstat(f.fileno()).st_size > max_bytes:
+                return PEExtractResult(None, "TOO_LARGE", error=f"target exceeds {max_bytes} bytes; not read")
+            bytez = f.read(max_bytes + 1)
+            if len(bytez) > max_bytes:   # grew after the size check
+                return PEExtractResult(None, "TOO_LARGE", error=f"target exceeds {max_bytes} bytes; not read")
     return extract_from_bytes(bytez)
 
 

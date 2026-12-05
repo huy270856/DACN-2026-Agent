@@ -69,7 +69,8 @@ def main():
         _fail("model digest mismatch; refusing to predict")
 
     # 2. Read-only feature extraction from the staged PE bytes.
-    res = pe_extractor.extract_from_file(args.target)
+    # TASK 13A-1 (1b): bounded read; a target over the budget is refused before it is read into memory.
+    res = pe_extractor.extract_from_file(args.target, max_bytes=pe_extractor.MAX_TARGET_BYTES)
     if res.vector is None:
         _fail(f"feature extraction failed (status={res.status}): {res.error}")
     if res.status != "OK":

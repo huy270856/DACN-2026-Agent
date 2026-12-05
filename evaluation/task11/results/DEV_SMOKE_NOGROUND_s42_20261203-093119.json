@@ -1,0 +1,209 @@
+{
+ "meta": {
+  "kind": "DEV_SMOKE",
+  "track": "RAW_PE_E2E",
+  "cohort": "NONE",
+  "rep": 1,
+  "run_name": "SMOKE_NOGROUND_s42_20261203-093119",
+  "head": "d289fb8ab35198df0011a2b70fe135eb45b54916",
+  "tree_problems": [
+   " M investigation_v4/config.py",
+   " M investigation_v4/contract.py",
+   " M investigation_v4/workflow.py",
+   "?? evaluation/task11/EVALUATOR_ONLY/e2_labels.json",
+   "?? evaluation/task11/__init__.py",
+   "?? evaluation/task11/arms.py",
+   "?? evaluation/task11/cohort.py",
+   "?? evaluation/task11/cohort/e1_manifest.json",
+   "?? evaluation/task11/cohort/e1_selection_log.json",
+   "?? evaluation/task11/cohort/e2_manifest.json",
+   "?? evaluation/task11/cohort/exclusion.json",
+   "?? evaluation/task11/common.py",
+   "?? evaluation/task11/harness.py",
+   "?? evaluation/task11/metrics.py"
+  ],
+  "environment": {
+   "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+   "venv": false,
+   "libraries": {
+    "numpy": "2.5.4",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.5.2",
+    "lightgbm": "4.5.0",
+    "lief": "0.15.1",
+    "jsonschema": "4.26.0",
+    "psutil": "7.2.2",
+    "pytest": "9.2.0"
+   },
+   "os": "Windows-11-10.0.26300-SP0",
+   "cpu": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+   "cpu_logical": 16,
+   "ollama": {
+    "status": "AVAILABLE",
+    "model": {
+     "name": "qwen3.5:4b",
+     "model": "qwen3.5:4b",
+     "modified_at": "2026-11-08T15:26:04.9220646+07:00",
+     "size": 3324173934,
+     "digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+     "details": {
+      "parent_model": "model.gguf",
+      "format": "gguf",
+      "family": "qwen35",
+      "families": [
+       "qwen35"
+      ],
+      "parameter_size": "4.2B",
+      "quantization_level": "Q4_K_M",
+      "context_length": 262144,
+      "embedding_length": 2560,
+      "runner": "llamacpp"
+     },
+     "capabilities": [
+      "completion",
+      "vision",
+      "tools",
+      "thinking"
+     ]
+    },
+    "version": {
+     "version": "0.40.16"
+    }
+   },
+   "detector": {
+    "model_sha256": "5db192ec1bda850d0e1873af705b57d05aad414aa35e8520c8315ece1c509609",
+    "threshold": 0.8321860386013389
+   },
+   "contracts": {
+    "agent": "investigation-v5.2",
+    "agent_config": "investigation-v5.2-config-4",
+    "noground": "investigation-nog-2",
+    "policy": "action-policy-v2.1",
+    "flag_classes": "v5-flag-classes-1",
+    "rules": "pe-structure-rules-v1.3",
+    "rules_map": "RULES-L2-map-v1",
+    "cache": "FORBIDDEN"
+   }
+  },
+  "harness_version": "task11-harness-v1",
+  "arm": "NOGROUND",
+  "seed": 42,
+  "n": 2,
+  "started_at": "2026-12-03T02:31:19.192491+00:00",
+  "case_ids": [
+   "DEV-1",
+   "DEV-2"
+  ]
+ },
+ "end": {
+  "status": "COMPLETE",
+  "reason": null,
+  "n_done": 2,
+  "n_planned": 2,
+  "finished_at": "2026-12-03T02:31:59.645821+00:00",
+  "wall_s": 40.45,
+  "throughput_files_per_min": 2.966,
+  "resources": {
+   "tools": {
+    "cpu_ram": "psutil: system-wide cpu_percent and virtual_memory().used; RSS sum of the harness process tree and all ollama / llama-server processes",
+    "vram": "nvidia-smi --query-gpu=memory.used,utilization.gpu -lms 1000 (whole GPU, includes the desktop)"
+   },
+   "system_cpu_percent": {
+    "n": 39,
+    "first": 8.9,
+    "mean": 9.2,
+    "peak": 24.3
+   },
+   "system_ram_used_mib": {
+    "n": 39,
+    "first": 10375.2,
+    "mean": 11642.1,
+    "peak": 12437.8
+   },
+   "harness_plus_ollama_rss_mib": {
+    "n": 39,
+    "first": 306.9,
+    "mean": 1562.7,
+    "peak": 2338.4
+   },
+   "gpu_memory_used_mib": {
+    "n": 41,
+    "first": 981.0,
+    "mean": 4193.5,
+    "peak": 5156.0
+   },
+   "gpu_util_percent": {
+    "n": 41,
+    "first": 0.0,
+    "mean": 48.7,
+    "peak": 100.0
+   }
+  }
+ },
+ "raw_trace_manifest_sha256": "1a87b31c1b8588c661f11673bda6992be1d8d94a35527d423b687fb9e6c8e028",
+ "raw_trace_manifest": {
+  "cases/DEV-1.json": "61241fc523ca4d90e6a5911bf3d47de72c889c83cfefdfbd7a7220ad63c130fb",
+  "cases/DEV-2.json": "dea857a6226ac865bcfa4f603509f9782698763ca926936b0598e3283d2d1918",
+  "COMPLETE.json": "f9ab7c16b7cf8000174af9869a8c3ae7f93afd69327bc08652990b6523210d91",
+  "raw/DEV-1.json": "f07c63297a3099626d2e7fa98a67c1185f168dd531d2ed3c9e0ba86df73d481b",
+  "raw/DEV-2.json": "3d9b5fd3297cee9ae6e53f577f638d484c34f3d5c87565cc93f2143d5f2e8d91",
+  "resources_samples.json": "3c3fd965bb06c5df373c3f91dabce5cd169535524b87be913e70493ccc8268d0",
+  "run_meta.json": "0b9eee9da462c26f1e1c94cd434d61ae2f81379818e938cf47f797ac88417308"
+ },
+ "per_file": [
+  {
+   "id": "DEV-1",
+   "stratum": null,
+   "path": "C:\\Windows\\System32\\notepad.exe",
+   "sha256": "2d0b3948c1edc5c6a1d1f3e3658613252cfbbfa1b98b46cb7cc8e5bf2efb158f",
+   "arm": "NOGROUND",
+   "seed": 42,
+   "rep": 1,
+   "started_at": "2026-12-03T02:31:19.199276+00:00",
+   "latency_s": 28.265,
+   "status": "FINISHED",
+   "detector_label": "benign",
+   "raw_score": 0.002958243423032257,
+   "proposed_action": "ALLOW",
+   "effective_action": "ALLOW",
+   "risk_assessment": "LOW",
+   "group_labels": null,
+   "blocking_flags": null,
+   "advisory_flags": null,
+   "valid_final": true,
+   "citations_checkable": null,
+   "n_refs": null,
+   "slm_calls": 4,
+   "slm_latency_s": 22.51,
+   "failure": null,
+   "raw_sha256": "f07c63297a3099626d2e7fa98a67c1185f168dd531d2ed3c9e0ba86df73d481b"
+  },
+  {
+   "id": "DEV-2",
+   "stratum": null,
+   "path": "C:\\Program Files\\Git\\cmd\\git.exe",
+   "sha256": "78211c7ed73988da93a6d8a33d47ec6187f464d7ea2a9a00c182bbd7a1ecf30f",
+   "arm": "NOGROUND",
+   "seed": 42,
+   "rep": 1,
+   "started_at": "2026-12-03T02:31:47.512086+00:00",
+   "latency_s": 12.078,
+   "status": "FINISHED",
+   "detector_label": "benign",
+   "raw_score": 0.0021481688927415866,
+   "proposed_action": "BLOCK_EXECUTION_PROPOSED",
+   "effective_action": "BLOCK_EXECUTION_PROPOSED",
+   "risk_assessment": "HIGH",
+   "group_labels": null,
+   "blocking_flags": null,
+   "advisory_flags": null,
+   "valid_final": true,
+   "citations_checkable": null,
+   "n_refs": null,
+   "slm_calls": 2,
+   "slm_latency_s": 6.9,
+   "failure": null,
+   "raw_sha256": "3d9b5fd3297cee9ae6e53f577f638d484c34f3d5c87565cc93f2143d5f2e8d91"
+  }
+ ]
+}

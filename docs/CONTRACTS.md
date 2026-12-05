@@ -1,0 +1,52 @@
+# Contract sản phẩm (freeze TASK 10, 2026-12-01)
+
+Kể từ TASK 10, mỗi luồng sản phẩm chỉ có **một** contract mặc định. Code của các contract cũ được giữ nguyên để tái lập kết quả cũ, không xóa.
+
+| Luồng | Contract sản phẩm | Lệnh |
+|---|---|---|
+| Quét / giám sát / điều tra tự động | `investigation-v5.2` (`V52_CONFIG = investigation-v5.2-config-4`, action-policy-v2.1) | `scan`, `watch`, `investigate --agent-mode v5` |
+| Quét nhanh, opt-in (TASK 12, Owner duyệt 2026-12-05) | `triage-policy-v1` sau T0 (TASK 13A-1: `triage-policy-v1.1`), chưa gọi Agent; không dùng scan cache, không tự tạo yêu cầu chặn | `scan --fast`, `watch --fast` |
+| Hỏi đáp về một case | `investigation-v4.3` (query có chỉ mục + final hai bước) | `investigate --agent-mode v4.3` |
+
+`triage-policy-v1` không thay `action-policy-v2.1`; mặc định của `scan` và `watch` vẫn là v5.2. Scan record có thêm `scan_mode` và `policy`; record không có `scan_mode` là của luồng v5.2.
+
+Mode **legacy** (chỉ opt-in, in cảnh báo `dacn warning: ... LEGACY` ra stderr khi chạy Agent): `v1`, `multistep`, `multistep-repair`. `--no-agent` không chạy SLM nên không cảnh báo.
+
+Mặc định `investigate`: xem `dacn/cli.py` (`--agent-mode`). Thay đổi contract phải có version mới, lý do và Owner duyệt (CLAUDE.md §5).
+
+Cache kết quả `scan` (TASK 10) có khóa gồm SHA-256 target, model, rules/policy và contract; đổi một thành phần là cache cũ không còn khớp.
+
+Rules `pe-structure-rules-v1.3` (RAW_PE): thời điểm phân tích không nằm trong fact; chỉ khôi phục được từ timestamp lần chạy tool ở D-layer (D1–D9).
+
+Dashboard (TASK 12): API `dashboard-api-v1`, xem [`DASHBOARD_API_V1.md`](DASHBOARD_API_V1.md). Lớp này chỉ hiển thị, không phải contract điều tra.
+
+Verifier `absence-rules-v1.2` (TASK 13A-2, 2026-12-05) thay `absence-rules-v1.1`. Tên module có đuôi (`.dll`, `.exe`, `.sys`, `.drv`, `.ocx`, `.cpl`) được so nguyên tên. Tên không đuôi trùng gốc tên của bất kỳ module đã khai báo nào thì bị bác (CONTRADICTED); còn lại phải qua cả cách hiểu là module lẫn cách hiểu là API như v1.1. Claim phải khớp một ngữ pháp cho phép (allowlist): tên hoặc tiền tố API (`[a-z0-9_@?$]`, có thể có đúng một `*` ở cuối, coi là dấu tiền tố); tên module có hoặc không có đuôi; `module!API`, `module\API`, `module::API`, hoặc `module.API` khi phần trước dấu chấm cuối là module đã khai báo hoặc DLL vừa truy vấn. Dạng qualified cần phạm vi phủ đúng module đó. Dấu chấm ở cuối bị bỏ. Mọi chuỗi khác là `UNPARSEABLE`, không bao giờ được chấp nhận. Bảng import bị cắt thì loại mọi claim module, mọi claim qualified và cả tên trơn (`TABLE_TRUNCATED`), vì tên trơn không tách được với gốc tên module. Vì vậy "tên API thuần giữ hành vi v1.1" chỉ đúng khi bảng import đầy đủ (Planner duyệt 2026-12-05). Contract v5.2 và v4.3 không đổi. Version này nằm trong khóa scan cache, nên cache cũ tự hết hiệu lực. Trace đã đóng băng không chấm lại.
+
+Giới hạn 8 MiB (TASK 13A-1, Bậc 1b/1c, 2026-12-05):
+- Detector đọc file có giới hạn. `d5_adapter` từ chối file trên 8 MiB trước khi đọc vào bộ nhớ.
+- Đường legacy `investigate --no-agent`/`v1` có thêm cổng 8 MiB.
+- Kiểm format (do Node B xác định) trước, kích thước sau. File không phải PE, dù lớn, vẫn nhận kết quả "chỉ nhận PE" như file nhỏ.
+- File PE trên 8 MiB vẫn qua Node B, nên vẫn có case và SHA-256, nhưng không chạy analyzer và Agent. Kết quả có trạng thái `NOT_ANALYZED_TOO_LARGE`, dashboard hiện "Chưa phân tích: file lớn hơn 8 MiB". Trạng thái này không bao giờ là lỗi quét, cũng không bao giờ là "Chưa thấy cảnh báo".
+- `--fast` dùng `triage-policy-v1.1`: thêm đúng trạng thái này, ba trạng thái cũ giữ nguyên. Luồng v5.2 chỉ ghi scan record.
+- Contract v5.2 và v4.3 không đổi. Không giới hạn nào được tăng.
+
+## 13A-1 Bậc 1a. `execution-control-v1.1` (D6, 2026-12-05, Owner duyệt)
+
+- Mỗi lần D6 chạy một tool, cả nhóm tiến trình (gated worker, adapter, conhost và mọi tiến trình con, cháu) nằm trong một Job có `JOB_OBJECT_LIMIT_JOB_MEMORY` = **640 MiB**. Không cấp quyền breakaway.
+- Khi chạm giới hạn: Windows làm lệnh cấp phát thất bại và báo qua completion port của Job. D6 dừng cả cây tiến trình và ghi receipt `FAILED`, lỗi `MEMORY_LIMIT` (wire: `memory_limit`), kể cả khi tool vẫn thoát mã 0. Không có evidence nào được commit.
+- Nếu detector bị dừng vì RAM, file hiện "Lỗi quét" kèm câu dễ hiểu, không bao giờ là "Chưa thấy cảnh báo".
+- Môi trường analyzer (`clean_environment`) thêm `OPENBLAS_NUM_THREADS`, `OMP_NUM_THREADS`, `MKL_NUM_THREADS` = 1.
+  - Đỉnh RAM của detector giảm từ 1147 xuống 182 MiB.
+  - Raw score giống hệt từng bit trên 19 file DEV và 1000 bản ghi EMBER (`evaluation/task13/threads_equivalence.json`).
+- Mức 640 MiB bằng 2 lần đỉnh lớn nhất đo được (303 MiB, trên bộ ca xấu nhất ≤ 8 MiB), làm tròn lên bội số của 128 MiB. Trước review là 384 MiB, khi đó chỉ dựa trên file System32 thường (182 MiB). Lịch sử: 384 MiB (bản đầu của 1a), rồi 640 MiB, ban đầu là mức TẠM vì mới đo trên một máy DEV và chưa đo trong venv. Ở 13B đã đo lại trong venv: đỉnh 303 MiB trên host, 303,9 MiB trên máy ảo sạch chỉ có CPU (`evaluation/task13/VM_INSTALL.md`). **640 MiB nay là mức chính thức (Owner duyệt 2026-12-06).**
+- Schema tool, D4 và D7 không đổi.
+- Không chỉ dựa vào thông báo của completion port, vì Windows không bảo đảm thông báo sẽ tới. Khi tool thoát mã khác 0 mà `PeakJobMemoryUsed` đã nằm trong khoảng 8 MiB dưới giới hạn, D6 vẫn ghi `MEMORY_LIMIT`.
+- Còn lại một hạn chế: nếu mất thông báo, tool nuốt lỗi cấp phát rồi thoát mã 0, và đỉnh bộ nhớ còn xa giới hạn (một lần cấp phát lớn bị từ chối), D6 có thể ghi SUCCESS.
+- Interpreter (TASK 13B, Owner duyệt 2026-12-05, vẫn là `execution-control-v1.1` vì chưa phát hành):
+  - Adapter chạy bằng `adapter_interpreter()`, tức `sys.executable` của tiến trình `dacn`. Trong venv, đó là `.venv\Scripts\python.exe`. Luôn có `-I`.
+  - Venv được nhận qua `pyvenv.cfg`, không qua biến môi trường, nên `-I` vẫn chặn mọi biến `PYTHON*`. Không dùng `PYTHONPATH`, không có breakaway.
+  - Gated worker vẫn là Python gốc (chỉ dùng stdlib). Lý do: launcher của venv sẽ sinh tiến trình con trước khi worker kịp được đưa vào Job. Adapter, gồm launcher venv và Python thật nó khởi chạy, được worker sinh ra từ bên trong Job, nên mọi tiến trình đều thuộc Job và chịu chung giới hạn RAM.
+  - Trước thay đổi này adapter chạy bằng `sys._base_executable`, nên không thấy thư viện trong venv (CHALLENGES_TECHNICAL T10).
+  - Score detector giống hệt từng bit giữa Python gốc và python của venv: 19/19 file DEV, 1000/1000 bản ghi EMBER; structure giống hệt 19/19 (`evaluation/task13/venv_equivalence.json`).
+  - Pin (review 13B(c) M1): trong venv, D5 pin SHA-256 của launcher venv, của Python gốc mà launcher khởi chạy, và của `pyvenv.cfg` (`interpreter_pins()`). Lệch thì từ chối chạy với `PROVIDER_MISMATCH` (fail-closed). Ngoài venv thì chỉ pin interpreter, như trước.
+  - Giới hạn đã biết, như trước v1.1: `python3xx.dll`, stdlib và site-packages không được pin; file `.pth` vẫn chạy dưới `-I`.

@@ -14,8 +14,10 @@ Security invariants kept here:
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import threading
 import time
 import uuid
 from datetime import datetime, timezone
@@ -27,6 +29,7 @@ from d0.validate import digest
 from orchestrator.trust import ApprovalService, InMemoryKeyProvider, LocalOsAuthenticator, TrustError
 
 MODES = ("mock", "dry-run")
+SCAN_FULL, SCAN_FAST = "FULL_V5", "FAST_T0"   # scan record "scan_mode" (TASK 12); records without it are FULL_V5
 ACTION_RANK = {"BLOCK_EXECUTION_PROPOSED": 0, "MANUAL_REVIEW": 1, "MONITOR": 2, "ALLOW": 3}
 RISK_RANK = {"HIGH": 0, "MEDIUM": 1, "LOW": 2}
 APPROVAL_TTL_S = 600
@@ -57,19 +60,147 @@ def _journal(config, entry: Dict[str, Any]) -> None:
         f.write(json.dumps(dict(entry, at=_now()), ensure_ascii=False, default=str) + "\n")
 
 
+# ----------------------------------------------------------------------------------------------- scan cache
+SCAN_CACHE_VERSION = "scan-cache-v1"   # TASK 10: bump when the record layout or key semantics change
+
+
+def _sha256_file(path: str) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:   # read-only; the target is never executed
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _motw_digest(path: str) -> Optional[str]:
+    """SHA-256 of the Zone.Identifier ADS (read-only) - part of the v5.2 LOCATION context, so part of the key."""
+    try:
+        with open(str(path) + ":Zone.Identifier", "rb") as f:
+            return hashlib.sha256(f.read(64 * 1024)).hexdigest()
+    except OSError:
+        return None
+
+
+def cache_components(path: str) -> Optional[Dict[str, Any]]:
+    """Everything that can change a v5.2 scan result for the same bytes. None = not cacheable (fail-closed)."""
+    from agent.config import AgentConfig
+    from dacn import investigation as inv
+    from investigation_v4 import action_policy, contract, structure_rules, v5_judge, verifier
+    try:
+        manifest = json.loads(inv.MANIFEST_PATH.read_text(encoding="utf-8"))
+        detector = manifest["model_sha256"]
+    except (OSError, ValueError, KeyError):
+        return None
+    return {"cache_version": SCAN_CACHE_VERSION, "target_sha256": _sha256_file(path),
+            "path": os.path.normcase(str(Path(path).resolve())), "motw_sha256": _motw_digest(path),
+            "slm_model": AgentConfig.from_env().model, "detector_model_sha256": detector,
+            "rules": structure_rules.RULES_VERSION_13, "absence_rules": verifier.ABSENCE_RULES_VERSION,
+            "policy": f"{action_policy.POLICY_V21}/{action_policy.FLAG_CLASSES_VERSION}",
+            "contract": f"{contract.VERSION_52}/{v5_judge.V52_CONFIG.version}"}
+
+
+def _cache_key(components: Dict[str, Any]) -> str:
+    return digest(components)
+
+
+def _cache_lookup(config, components) -> Optional[Dict[str, Any]]:
+    key = _cache_key(components)
+    p = _dir(config, "scan_cache") / f"{key}.json"
+    try:
+        entry = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if entry.get("key") != key or entry.get("components") != components:
+        return None   # stale / tampered / different version -> miss, never a wrong reuse
+    return entry
+
+
+def _cache_store(config, components, rec) -> None:
+    key = _cache_key(components)
+    entry = {"key": key, "components": components, "stored_at": _now(),
+             "record": {k: rec.get(k) for k in _CACHED_FIELDS}, "source_scan_id": rec["scan_id"]}
+    try:
+        _write_new(_dir(config, "scan_cache") / f"{key}.json", entry)
+    except FileExistsError:
+        pass   # first entry wins; entries are never overwritten
+
+
+_CACHED_FIELDS = ("case_id", "overall_status", "detector_verdict", "agent_proposed_action", "effective_action",
+                  "risk_assessment", "group_labels", "report_paths")
+
+
 # ----------------------------------------------------------------------------------------------- scan
-def scan_file(config, path: str, *, investigate: Optional[Callable] = None, lab_root: Optional[str] = None,
-              source: str = "CLI") -> Dict[str, Any]:
-    """Node B intake + Agent v5.2 on one PE; persists a scan record; AGENT request only from TRUSTED policy output."""
-    from investigation_v4 import application_v5 as v5
+def scan_file_fast(config, path: str, *, triage: Optional[Callable] = None, lab_root: Optional[str] = None,
+                   source: str = "CLI", intake_wait: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """TASK 12 K1 (opt-in): Node B + detector + T0 (same code as v5), triage-policy-v1.1, Agent deferred.
+
+    No scan cache (its key describes the v5.2 contract) and no prevention request. Every failure is persisted as
+    a scan record with an error status, so a file that could not be scanned never disappears or looks clean."""
     t0 = time.monotonic()
-    res = (investigate or v5.investigate)(config, file=str(path))
+    if triage is None:
+        from investigation_v4 import application_v5 as v5
+        triage = v5.fast_triage
+    try:
+        res = triage(config, file=str(path))
+    except Exception as exc:
+        res = {"overall_status": "SCAN_ERROR", "error": f"{type(exc).__name__}: {exc}"}
     rec = {"scan_id": "SCAN-" + uuid.uuid4().hex[:16], "source": source, "path": str(path), "scanned_at": _now(),
-           "case_id": res.get("case_id"), "overall_status": res.get("overall_status"),
-           "detector_verdict": res.get("detector_verdict"), "agent_proposed_action": res.get("agent_proposed_action"),
-           "effective_action": res.get("recommendation_action"), "risk_assessment": res.get("risk_assessment"),
-           "group_labels": res.get("group_labels"), "report_paths": res.get("report_paths"),
+           "scan_mode": SCAN_FAST, "policy": res.get("policy"), "case_id": res.get("case_id"),
+           "overall_status": res.get("overall_status"), "error": res.get("error"),
+           "detector_verdict": res.get("detector_verdict"), "triage_status": res.get("triage_status") or "ERROR",
+           "effective_action": res.get("recommendation_action"), "agent_status": "DEFERRED",
+           "agent_proposed_action": None, "risk_assessment": None, "t0_missing": res.get("t0_missing") or [],
+           "report_paths": res.get("report_paths") or {}, "lab_root": str(lab_root) if lab_root else None,
            "latency_s": round(time.monotonic() - t0, 2)}
+    if res.get("size_bytes") is not None:
+        rec["size_bytes"] = res["size_bytes"]   # TASK 13A-1 (1c): NOT_ANALYZED_TOO_LARGE
+    if intake_wait:
+        rec["intake_wait"] = intake_wait   # TASK 12D: the file was busy before this scan
+    _write_new(_dir(config, "scans") / f"{rec['scan_id']}.json", rec)
+    return rec
+
+
+def scan_file(config, path: str, *, investigate: Optional[Callable] = None, lab_root: Optional[str] = None,
+              source: str = "CLI", use_cache: bool = False, intake_wait: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Node B intake + Agent v5.2 on one PE; persists a scan record; AGENT request only from TRUSTED policy output.
+
+    use_cache (opt-in, TASK 10): reuse a COMPLETED result whose key (target SHA-256 + path + MOTW + SLM model +
+    detector model + rules + policy + contract) matches exactly; the hit is labelled ``cache_hit``. Evaluation
+    runs must keep it off."""
+    t0 = time.monotonic()
+    comps = cache_components(path) if use_cache else None
+    hit = _cache_lookup(config, comps) if comps else None
+    if hit is not None:
+        rec = {"scan_id": "SCAN-" + uuid.uuid4().hex[:16], "source": source, "path": str(path), "scanned_at": _now(),
+               **hit["record"], "cache_hit": True, "cache_key": hit["key"], "cached_from_scan_id": hit["source_scan_id"],
+               "latency_s": round(time.monotonic() - t0, 2)}
+    else:
+        from investigation_v4 import application_v5 as v5
+        try:
+            res = (investigate or v5.investigate)(config, file=str(path))
+        except Exception as exc:   # TASK 12C: a file that could not be scanned is recorded, never dropped
+            res = {"overall_status": "SCAN_ERROR", "error": f"{type(exc).__name__}: {exc}"}
+        rec = {"scan_id": "SCAN-" + uuid.uuid4().hex[:16], "source": source, "path": str(path), "scanned_at": _now(),
+               "case_id": res.get("case_id"), "overall_status": res.get("overall_status"),
+               "detector_verdict": res.get("detector_verdict"), "agent_proposed_action": res.get("agent_proposed_action"),
+               "effective_action": res.get("recommendation_action"), "risk_assessment": res.get("risk_assessment"),
+               "group_labels": res.get("group_labels"), "report_paths": res.get("report_paths"), "error": res.get("error"),
+               "latency_s": round(time.monotonic() - t0, 2)}
+        if use_cache:
+            rec["cache_hit"] = False
+            # bytes must not have changed while the Agent ran; only COMPLETED results are cached
+            if comps and rec["overall_status"] == "COMPLETED" and cache_components(path) == comps:
+                _cache_store(config, comps, rec)
+    rec["scan_mode"], rec["lab_root"] = SCAN_FULL, str(lab_root) if lab_root else None
+    if hit is None and res.get("size_bytes") is not None:
+        rec["size_bytes"] = res["size_bytes"]   # TASK 13A-1 (1c): NOT_ANALYZED_TOO_LARGE
+    if rec["effective_action"]:
+        from investigation_v4 import action_policy
+        rec["policy"] = action_policy.POLICY_V21
+    else:
+        rec["policy"] = None
+    if intake_wait:
+        rec["intake_wait"] = intake_wait   # TASK 12D: the file was busy before this scan
     _write_new(_dir(config, "scans") / f"{rec['scan_id']}.json", rec)
     if rec["effective_action"] == "BLOCK_EXECUTION_PROPOSED" and rec["case_id"]:
         try:
@@ -85,33 +216,199 @@ def rank(records: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
                                           RISK_RANK.get(r.get("risk_assessment"), 9), str(r.get("path"))))
 
 
-def scan_dir(config, folder: str, *, investigate=None, lab_root=None, max_files: int = 50) -> Dict[str, Any]:
+def scan_dir(config, folder: str, *, investigate=None, lab_root=None, max_files: int = 50,
+             use_cache: bool = False, fast: bool = False) -> Dict[str, Any]:
+    if fast and use_cache:
+        raise MvpError("FAST_NO_CACHE: --fast cannot be combined with --use-cache")
     files = sorted(p for p in Path(folder).iterdir() if p.is_file() and p.suffix.lower() in (".exe", ".dll"))[:max_files]
     out = []
     for p in files:
         try:
-            out.append(scan_file(config, str(p), investigate=investigate, lab_root=lab_root, source="SCAN_DIR"))
+            if fast:
+                out.append(scan_file_fast(config, str(p), lab_root=lab_root, source="SCAN_DIR"))
+                continue
+            out.append(scan_file(config, str(p), investigate=investigate, lab_root=lab_root, source="SCAN_DIR",
+                                 use_cache=use_cache))
         except Exception as exc:   # recorded, never hidden
             out.append({"path": str(p), "overall_status": "SCAN_ERROR", "error": f"{type(exc).__name__}: {exc}"})
     return {"folder": str(folder), "n_files": len(files), "ranked": rank(out)}
 
 
 class InvestigateSink:
-    """monitoring NodeBSink adapter: a ScanCandidate path goes to the REAL Node B intake + Agent v5.2."""
+    """monitoring NodeBSink adapter: a ScanCandidate path goes to the REAL Node B intake + Agent v5.2.
 
-    def __init__(self, config, *, investigate=None, lab_root=None, on_result=None):
+    TASK 12D: a file that another process still holds open for writing (e.g. a copy in progress) is not scanned
+    yet. It waits in a bounded list; a background thread re-checks it about once a second and scans it through
+    the same path once it opens and its size has been stable for STABLE_CHECKS checks in a row. If it is still
+    busy after BUSY_WAIT_S, or when the watch stops, one SCAN_ERROR record is written (never dropped silently)."""
+
+    BUSY_WAIT_S, POLL_S, STABLE_CHECKS, MAX_WAITING = 120.0, 1.0, 2, 64
+
+    def __init__(self, config, *, investigate=None, lab_root=None, on_result=None, fast=False, busy_probe=None):
         self.config, self.investigate, self.lab_root, self.on_result = config, investigate, lab_root, on_result
+        self.fast = fast
         self.results: List[Dict[str, Any]] = []
+        self.busy_probe = busy_probe or _busy
+        self._waiting: Dict[str, Dict[str, Any]] = {}   # path -> {since, last_size, stable, checks, candidate}
+        self._cv = threading.Condition()
+        self._scan_lock = threading.RLock()             # one scan at a time, as before
+        self._closed = False
+        self._thread: Optional[threading.Thread] = None
+        self.busy_at_stop = 0
+        self.errors = 0   # scans that raised in the retry thread or at close (also added to sink_errors)
 
     def submit_candidate(self, candidate) -> None:
         path = (candidate.target_ref or {}).get("observed", {}).get("path")
         if candidate.target_kind != "FILE" or not path:
             return
-        r = scan_file(self.config, path, investigate=self.investigate, lab_root=self.lab_root, source="WATCH")
+        note = None
+        with self._cv:
+            if path in self._waiting:
+                return   # already waiting for the writer to finish
+            if not self._closed and self.busy_probe(path):
+                if len(self._waiting) < self.MAX_WAITING:
+                    self._waiting[path] = {"since": time.monotonic(), "last_size": None, "stable": 0, "checks": 0,
+                                           "candidate": candidate}
+                    self._start_thread()
+                    self._cv.notify_all()
+                    return
+                note = {"reason": "too_many_busy_files", "checks": 0, "waited_s": 0.0}
+        self._scan(path, candidate, note)   # never while holding _cv
+
+    def _scan(self, path, candidate, note) -> None:
+        with self._scan_lock:
+            if self.fast:
+                r = scan_file_fast(self.config, path, lab_root=self.lab_root, source="WATCH", intake_wait=note)
+            else:
+                r = scan_file(self.config, path, investigate=self.investigate, lab_root=self.lab_root, source="WATCH",
+                              intake_wait=note)
         r["candidate_id"], r["watch_latency_ms"] = candidate.candidate_id, candidate.latency_ms
         self.results.append(r)
         if self.on_result:
             self.on_result(r)
+
+    def _start_thread(self) -> None:
+        if self._thread is None or not self._thread.is_alive():
+            self._thread = threading.Thread(target=self._retry_loop, name="dacn-busy-retry", daemon=True)
+            self._thread.start()
+
+    def _retry_loop(self) -> None:
+        while True:
+            try:
+                if self._retry_once():
+                    return
+            except Exception as exc:   # an unexpected error must not end the retries; close() still covers the list
+                self.errors += 1
+                import sys
+                print(f"dacn watch error: {type(exc).__name__}: {exc}", file=sys.stderr)
+                time.sleep(self.POLL_S)
+
+    def _retry_once(self) -> bool:
+        """One pass over the waiting list. Returns True when the sink is closed."""
+        with self._cv:
+            while not self._waiting and not self._closed:
+                self._cv.wait()
+            if self._closed:
+                return True
+            self._cv.wait(self.POLL_S)
+            if self._closed:
+                return True
+            items = list(self._waiting.items())
+        ready, expired = [], []
+        for path, w in items:
+            w["checks"] += 1
+            waited = time.monotonic() - w["since"]
+            if self.busy_probe(path):
+                w["stable"], w["last_size"] = 0, None
+            else:
+                try:
+                    size = os.stat(path).st_size
+                except OSError:
+                    size = None   # gone or renamed: let the normal scan record what happened
+                w["stable"] = w["stable"] + 1 if size is not None and size == w["last_size"] else 0
+                w["last_size"] = size
+                if size is None or w["stable"] >= self.STABLE_CHECKS - 1:
+                    ready.append((path, w, None))
+                    continue
+            if waited >= self.BUSY_WAIT_S:
+                expired.append((path, w, {"reason": "still_open_for_writing", "checks": w["checks"],
+                                          "waited_s": round(waited, 1)}))
+        for path, w, note in ready + expired:
+            with self._cv:
+                if self._waiting.pop(path, None) is None:
+                    continue
+            self._safe_scan(path, w["candidate"], note if note else
+                            {"reason": "waited_for_writer", "checks": w["checks"],
+                             "waited_s": round(time.monotonic() - w["since"], 1)})
+        return False
+
+    def _safe_scan(self, path, candidate, note) -> None:
+        """One failing file (record write, on_result, ...) must not stop the others from being scanned."""
+        with self._scan_lock:   # held across the check so the consumer thread cannot interleave
+            scans = _dir(self.config, "scans")
+            before = {p.name for p in scans.glob("SCAN-*.json")}
+            try:
+                self._scan(path, candidate, note)
+                return
+            except Exception as exc:
+                self.errors += 1
+                err = f"{type(exc).__name__}: {exc}"
+                import sys
+                print(f"dacn watch error: {err}", file=sys.stderr)
+            if not any(_record_path_is(p, path) for p in scans.glob("SCAN-*.json") if p.name not in before):
+                rec = {"scan_id": "SCAN-" + uuid.uuid4().hex[:16], "source": "WATCH", "path": str(path),
+                       "scanned_at": _now(), "scan_mode": SCAN_FAST if self.fast else SCAN_FULL, "case_id": None,
+                       "overall_status": "SCAN_ERROR", "error": err,
+                       "detector_verdict": None, "triage_status": "ERROR", "effective_action": None,
+                       "t0_missing": [], "lab_root": str(self.lab_root) if self.lab_root else None,
+                       "intake_wait": note, "policy": None}
+                try:
+                    _write_new(scans / f"{rec['scan_id']}.json", rec)
+                    self.results.append(rec)
+                except Exception:
+                    pass   # still counted in errors / sink_errors
+
+    def close(self) -> int:
+        """Stop retrying. Files still waiting get one SCAN_ERROR-capable scan now (counted as busy_at_stop)."""
+        with self._cv:
+            self._closed = True
+            self._cv.notify_all()
+            left = list(self._waiting.items())
+            self._waiting.clear()
+        if self._thread is not None:
+            self._thread.join(timeout=600)
+        for path, w in left:
+            waited = {"checks": w["checks"], "waited_s": round(time.monotonic() - w["since"], 1)}
+            try:
+                still_busy = self.busy_probe(path)
+            except Exception:
+                still_busy = True   # unknown: treat as not finished, so it is counted and gets a record
+            if still_busy:
+                self.busy_at_stop += 1
+                self._safe_scan(path, w["candidate"], {"reason": "watch_stopped", **waited})
+            else:   # the writer finished just before the stop: a normal scan, not a pending file
+                self._safe_scan(path, w["candidate"], {"reason": "waited_for_writer", **waited})
+        return self.busy_at_stop
+
+
+def _record_path_is(p: Path, path: str) -> bool:
+    try:
+        return json.loads(p.read_text(encoding="utf-8")).get("path") == str(path)
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def _busy(path: str) -> bool:
+    """True only when Node B's own Windows open reports another writer (no bytes are read)."""
+    import context_collector as cc
+    try:
+        fd = cc.open_stable_read(path, os.O_RDONLY | getattr(os, "O_BINARY", 0))
+    except cc.FileBusy:
+        return True
+    except OSError:
+        return False
+    os.close(fd)
+    return False
 
 
 # ----------------------------------------------------------------------------------------------- prevention

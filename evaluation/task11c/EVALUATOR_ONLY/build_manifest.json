@@ -1,0 +1,833 @@
+{
+ "compiler": {
+  "name": "zig cc",
+  "version": "0.13.0",
+  "sha256": "2e44af5bbf7a72ef8cbdae370284687c95d65a19affa469d2ad0364d905b8e84"
+ },
+ "target": "x86_64-windows-gnu",
+ "cflags": [
+  "-O1",
+  "-g0",
+  "-fno-inline",
+  "-ffunction-sections",
+  "-fdata-sections",
+  "-DNDEBUG",
+  "-w",
+  "-fno-sanitize=all",
+  "-fno-stack-protector",
+  "-fno-ident"
+ ],
+ "ldflags": [
+  "-OPT:REF,NOICF",
+  "-timestamp:0"
+ ],
+ "oss": {
+  "lua": {
+   "commit": "1ab3208a1fceb12fca8f24ba57d6e13c5bff15e3",
+   "url": "https://github.com/lua/lua",
+   "ref": "v5.4.7",
+   "license": "MIT"
+  },
+  "civetweb": {
+   "commit": "d7ba35bbb649209c66e582d5a0244ba988a15159",
+   "url": "https://github.com/civetweb/civetweb",
+   "ref": "v1.16",
+   "license": "MIT"
+  },
+  "libuv": {
+   "commit": "e1095c7a4373ce00cd8874d8e820de5afb25776e",
+   "url": "https://github.com/libuv/libuv",
+   "ref": "v1.49.2",
+   "license": "MIT"
+  },
+  "mbedtls": {
+   "commit": "5e146adef63b326b04282252639bebc2730939c6",
+   "url": "https://github.com/Mbed-TLS/mbedtls",
+   "ref": "v2.28.9",
+   "license": "Apache-2.0 OR GPL-2.0-or-later (used under Apache-2.0)"
+  },
+  "miniz": {
+   "commit": "293d4db1b7d0ffee9756d035b9ac6f7431ef8492",
+   "url": "https://github.com/richgel999/miniz",
+   "ref": "3.0.2",
+   "license": "MIT"
+  },
+  "putty": {
+   "commit": "b26077b1aee0d0ee5d0f20750f86cff047287ac1",
+   "url": "https://git.tartarus.org/simon/putty.git",
+   "ref": "0.82",
+   "license": "MIT"
+  },
+  "dyad": {
+   "commit": "915ae4939529b9aaaf6ebfd2f65c6cff45fc0eac",
+   "url": "https://github.com/rxi/dyad",
+   "ref": "master",
+   "license": "MIT"
+  },
+  "inih": {
+   "commit": "5cc5e2c24642513aaa5b19126aad42d0e4e0923e",
+   "url": "https://github.com/benhoyt/inih",
+   "ref": "r58",
+   "license": "BSD-3-Clause"
+  },
+  "jsmn": {
+   "commit": "25647e692c7906b96ffd2b05ca54c097948e879c",
+   "url": "https://github.com/zserge/jsmn",
+   "ref": "master",
+   "license": "MIT"
+  },
+  "tinyregex": {
+   "commit": "f2632c6d9ed25272987471cdb8b70395c2460bdb",
+   "url": "https://github.com/kokke/tiny-regex-c",
+   "ref": "master",
+   "license": "Unlicense"
+  },
+  "subprocess": {
+   "commit": "dd21826d00b680e4ca0565f447ae4ef313fc4560",
+   "url": "https://github.com/sheredom/subprocess.h",
+   "ref": "main",
+   "license": "Unlicense"
+  }
+ },
+ "programs": [
+  {
+   "id": "logship",
+   "binary_sha256": "0a882668eb7a4b84beb56b782e506a159da9d00bd2e1f2630948b465abc5399f",
+   "size_bytes": 24576,
+   "unstripped_sha256": "d54b178231d4cb06e76fa0e901c4f858acbfa8e7785785eda2989883f2e32ff3",
+   "image_base": 4194304,
+   "address_proof": {
+    "text_sha256": "0ee6485ea3759042862f56fb2bf5e1193692470b345d7e2108ff3069be2d5133",
+    "text_identical": true,
+    "image_base_identical": true,
+    "pdata_identical": true,
+    "stripped_has_symbols": false,
+    "stripped_has_debug_dir": false
+   },
+   "sources": {
+    "logship.c": "1fde0e8915f95baddef3ddfe591f19f021526e8db1cc609943a6b28046067843"
+   },
+   "opaque_id": "p007",
+   "split": "TEST",
+   "origin": "self",
+   "ghidra_functions": 65,
+   "program_functions": 17,
+   "runtime_functions": 48,
+   "labelled_functions": 9
+  },
+  {
+   "id": "backidx",
+   "binary_sha256": "a01471ad9f65d443385fdf6f804b682e09c6c6ea8f22b0bd99707445b922e214",
+   "size_bytes": 26112,
+   "unstripped_sha256": "11fdf5f7efeecc458a2eb0f6c2592afebae92866f3da45e4d7f2827ece052602",
+   "image_base": 4194304,
+   "address_proof": {
+    "text_sha256": "a200cc094e8dcd5547cdaee69d3a9b7586ce890b61974ee67da540b62f02027f",
+    "text_identical": true,
+    "image_base_identical": true,
+    "pdata_identical": true,
+    "stripped_has_symbols": false,
+    "stripped_has_debug_dir": false
+   },
+   "sources": {
+    "backidx.c": "af5323ae4e1d36eecf424eb20fa6d785d19c62bfe4d80a1a8d83d33cb56c1619"
+   },
+   "opaque_id": "p014",
+   "split": "TEST",
+   "origin": "self",
+   "ghidra_functions": 68,
+   "program_functions": 19,
+   "runtime_functions": 49,
+   "labelled_functions": 8
+  },
+  {
+   "id": "prefsync",
+   "binary_sha256": "033bf1fe46ec8f2ffdfcf7fc8170374998840fffd27b0aa4b7f2ee82a4b032f5",
+   "size_bytes": 25600,
+   "unstripped_sha256": "2cf2d58ae93610321b29ba60cafd800518fab7ea2b2b55ee068ba57cdccfa8aa",
+   "image_base": 4194304,
+   "address_proof": {
+    "text_sha256": "93404e2c665656fe300fcef2aff2d5871e114ad95b0c4dde159ad5c644bc5f26",
+    "text_identical": true,
+    "image_base_identical": true,
+    "pdata_identical": true,
+    "stripped_has_symbols": false,
+    "stripped_has_debug_dir": false
+   },
+   "sources": {
+    "prefsync.c": "49205712d7a202d443b1a3504add07f98d6643cf7fe6c3c5a1f380b5e313a702"
+   },
+   "opaque_id": "p005",
+   "split": "TEST",
+   "origin": "self",
+   "ghidra_functions": 68,
+   "program_functions": 21,
+   "runtime_functions": 47,
+   "labelled_functions": 9
+  },
+  {
+   "id": "taskrun",
+   "binary_sha256": "683fe2c630ec3069f8ef0761fb7581ad37581023b43640f9b9db8fe27e7935af",
+   "size_bytes": 26112,
+   "unstripped_sha256": "5c2de5abf06d1e3d6498bae8f1eaf89925b307cebcb8b5df59a498d15eb9b9c2",
+   "image_base": 4194304,
+   "address_proof": {
+    "text_sha256": "258c941f49ef5bb4a5bb659ae153b56a6b2cc94016d4ccafee3988d15f7a1df3",
+    "text_identical": true,
+    "image_base_identical": true,
+    "pdata_identical": true,
+    "stripped_has_symbols": false,
+    "stripped_has_debug_dir": false
+   },
+   "sources": {
+    "taskrun.c": "070e9bcea14137f5aeb98c3859f90291249a42fa5630737339a8d2ec3468e014"
+   },
+   "opaque_id": "p020",
+   "split": "TEST",
+   "origin": "self",
+   "ghidra_functions": 65,
+   "program_functions": 15,
+   "runtime_functions": 50,
+   "labelled_functions": 9
+  },
+  {
+   "id": "feedget",
+   "binary_sha256": "6970053e759dce41abc914b781e69e918acc6d960babce4323cf50b31f04f936",
+   "size_bytes": 26624,
+   "unstripped_sha256": "f2b9f344bbc95609a6bbe76afc2e651cb2257d8373e0530c67ed2c98bd5c0d13",
+   "image_base": 4194304,
+   "address_proof": {
+    "text_sha256": "473802b6af91f8f41a0ba058b10378d0ea9051383f6700d8da4fb2fd2c8fa835",
+    "text_identical": true,
+    "image_base_identical": true,
+    "pdata_identical": true,
+    "stripped_has_symbols": false,
+    "stripped_has_debug_dir": false
+   },
+   "sources": {
+    "feedget.c": "02e5d056c9901b2f9474aab40d96276b0bdb90fa1b5f7af0098718da838840cd"
+   },
+   "opaque_id": "p012",
+   "split": "TEST",
+   "origin": "self",
+   "ghidra_functions": 66,
+   "program_functions": 17,
+   "runtime_functions": 49,
+   "labelled_functions": 10
+  },
+  {
+   "id": "telem",
+   "binary_sha256": "2b71a763e12e19ff04ae60cbb7397979c336c979987f376e93b742e3333b3703",
+   "size_bytes": 25088,
+   "unstripped_sha256": "4aff4756622231ab8761bbdd9538a321f0821c7035d41a5ecb4ebf70c364037c",
+   "image_base": 4194304,
+   "address_proof": {
+    "text_sha256": "60e66b50c4769c9d205758ba5b0082cc05243f0b70e6bf1235b3274ef05caa29",
+    "text_identical": true,
+    "image_base_identical": true,
+    "pdata_identical": true,
+    "stripped_has_symbols": false,
+    "stripped_has_debug_dir": false
+   },
+   "sources": {
+    "telem.c": "9b452e078fe5cdece2320c26c8c2c0bedbc70d627c3f1bf771357fc15659a1ee"
+   },
+   "opaque_id": "p019",
+   "split": "TEST",
+   "origin": "self",
+   "ghidra_functions": 65,
+   "program_functions": 16,
+   "runtime_functions": 49,
+   "labelled_functions": 11
+  },
+  {
+   "id": "archview",
+   "binary_sha256": "cd1bfadf4ccb3899465dee8f59fe2e76b3bcd0b6997ed51fcd44c187ac426f42",
+   "size_bytes": 25600,
+   "unstripped_sha256": "ecf037afaef6c30fea0a1a84cb1ccd967e9a7a2708460d0aa60c17c0af935aba",
+   "image_base": 4194304,
+   "address_proof": {
+    "text_sha256": "62cc5008d7fc0f2db7d9a828bb741799d7405c1b936a98c1f77964032996a4ff",
+    "text_identical": true,
+    "image_base_identical": true,
+    "pdata_identical": true,
+    "stripped_has_symbols": false,
+    "stripped_has_debug_dir": false
+   },
+   "sources": {
+    "archview.c": "4c8f03dd067784c013ac19827565f893450814272ced58db1670e4807b0383bb"
+   },
+   "opaque_id": "p010",
+   "split": "TEST",
+   "origin": "self",
+   "ghidra_functions": 65,
+   "program_functions": 16,
+   "runtime_functions": 49,
+   "labelled_functions": 10
+  },
+  {
+   "id": "mailcat",
+   "binary_sha256": "62921d4e803f738e95c5b57acd13709b2a589dc86c6c6e371ab9cc0bdb16aa08",
+   "size_bytes": 27136,
+   "unstripped_sha256": "864c85cf92ef323a0ab87e3f2282257e336fc67ceefe985b5cf64e37968c0d1d",
+   "image_base": 4194304,
+   "address_proof": {
+    "text_sha256": "94a506d125021a469e5f4a8109e264d66c76973c181fe125c0cc5b73546be843",
+    "text_identical": true,
+    "image_base_identical": true,
+    "pdata_identical": true,
+    "stripped_has_symbols": false,
+    "stripped_has_debug_dir": false
+   },
+   "sources": {
+    "mailcat.c": "ead1f0dbb6e8a42945f7fb7e21c5fbdcc56611d899f5ba60d91891ca9666166c"
+   },
+   "opaque_id": "p013",
+   "split": "TEST",
+   "origin": "self",
+   "ghidra_functions": 67,
+   "program_functions": 17,
+   "runtime_functions": 50,
+   "labelled_functions": 12
+  },
+  {
+   "id": "hostinv",
+   "binary_sha256": "a14bc796ce596df306b1c6cd6fb41c414a5d0096a2b7c397f88110f3da5d69a8",
+   "size_bytes": 25600,
+   "unstripped_sha256": "30f6033d0421dc00ad463fb99d9cb7e3a0b9abc58e3079a913d0a7d9703d4015",
+   "image_base": 4194304,
+   "address_proof": {
+    "text_sha256": "68f44c402519cd1acd251cde924dec92cb7e4c2bf384c7346ccdf579a2a9155e",
+    "text_identical": true,
+    "image_base_identical": true,
+    "pdata_identical": true,
+    "stripped_has_symbols": false,
+    "stripped_has_debug_dir": false
+   },
+   "sources": {
+    "hostinv.c": "eb83923ff31be367bc6c2d7c0a5628555ac253d018514ffc7ef325ede14c6aa4"
+   },
+   "opaque_id": "p006",
+   "split": "TEST",
+   "origin": "self",
+   "ghidra_functions": 68,
+   "program_functions": 17,
+   "runtime_functions": 51,
+   "labelled_functions": 10
+  },
+  {
+   "id": "nameq",
+   "binary_sha256": "2d736ac77f7e639a5b33bcf925cefe6f5680ec8ce285b2b07498db4847807808",
+   "size_bytes": 27648,
+   "unstripped_sha256": "e1eddc41dbc68d67cedd2e1467d687846382f29a9a85106663f22c35a7c0f34d",
+   "image_base": 4194304,
+   "address_proof": {
+    "text_sha256": "7d984f3a486f9ef95ea55f367a5ca737f105aee019f5c10d2833bf9405445791",
+    "text_identical": true,
+    "image_base_identical": true,
+    "pdata_identical": true,
+    "stripped_has_symbols": false,
+    "stripped_has_debug_dir": false
+   },
+   "sources": {
+    "nameq.c": "3d910a3bfb84948a4d5d581019b9feb34dd9e2328f0c2f191428efde17fbe362"
+   },
+   "opaque_id": "p008",
+   "split": "TEST",
+   "origin": "self",
+   "ghidra_functions": 65,
+   "program_functions": 16,
+   "runtime_functions": 49,
+   "labelled_functions": 9
+  },
+  {
+   "id": "lua",
+   "binary_sha256": "083d89cb123a8161db5952ad661c607538fec9ed0a39e79087da2e2524b7d940",
+   "size_bytes": 275456,
+   "unstripped_sha256": "e550e0e03c01830a0f0e1ba4a43057c97ff06b50b1a1a950a8dffae6b89b6910",
+   "image_base": 4194304,
+   "address_proof": {
+    "text_sha256": "df5c4ee30ccf696fd241be4c52c2b3a91d9bbeb329a02ecf7c81c07da1281399",
+    "text_identical": true,
+    "image_base_identical": true,
+    "pdata_identical": true,
+    "stripped_has_symbols": false,
+    "stripped_has_debug_dir": false
+   },
+   "sources": {
+    "@lua/lapi.c": "31611303561f660701b03f75e090cf729103d9878bf7ac43b49234f17b4f02ba",
+    "@lua/lauxlib.c": "50ef12f21926fa3b80d1e9e611c5e4669012efe792b5a3515fd5a7ee1cc796e3",
+    "@lua/lbaselib.c": "5dc9a64468c1ac31e59066c7d3597eeb8ea4ac8fc19a257a74c431624300b487",
+    "@lua/lcode.c": "12d834467b3d6792621f148641e65ea938e442020b26f18c2649fe7e9f963f0f",
+    "@lua/lcorolib.c": "5408ccec737678d045d421f84a56e1ce03192a42c55440ffef07bec356aaec89",
+    "@lua/lctype.c": "3e21ae6a8faab3ed470ae0de19360da6b4e21a0a0f8572f502f7e13d590186f8",
+    "@lua/ldblib.c": "349afd63c8be2cb8a522e4a04e9f444b65ed1fc7f4dabba5b4b61fd8c11d0c42",
+    "@lua/ldebug.c": "a7e5abf6aadacbbe45e1d31f9ab3bae5cd9a4390086e18f3396dadca50658254",
+    "@lua/ldo.c": "bed5e9cb2da0bf4d47ffdd9d47c7065589caa3c1f7ac4b41d8e5659e59c63ceb",
+    "@lua/ldump.c": "3c05402c5e282e06c2218f2469b1f38e1b84c783b9387aec7740c60b287d82c9",
+    "@lua/lfunc.c": "38809428b76fafa79db9f65b7248cc0c02c9b696e7410fc4ab1699940768f1b2",
+    "@lua/lgc.c": "bf28b521954d66ba02a49569c0f7bf37ebdd4f0a62fde4312284e817fb1e42fe",
+    "@lua/linit.c": "3578568e27b9c1e2f4a7f9a53fdb4bc8ac095db75cc86e966bb1deec2792158e",
+    "@lua/liolib.c": "bd3176d1c5d30d61fdfc2aa17d7af0819f2da51694942a24b6c185ef797f0060",
+    "@lua/llex.c": "5cfbaabf3dc0d75835aaafc37fcd87a92f3dba451e002732747b602fda122958",
+    "@lua/lmathlib.c": "da5c7d74cffce22f0a9eb468e6e7e80b543ea6bec5c21aefb8cf285a3556722a",
+    "@lua/lmem.c": "6154c2865bec97e61a92d8284be7e8ba21818f6edc95f5d72adb5dcf3e9532ca",
+    "@lua/loadlib.c": "f21cafa3258669d6f8c4f09195c654a4a588ab402f5e976c731918658b747a5b",
+    "@lua/lobject.c": "7a9748e38c52e45bc468cae74ccea08b98f8c53a523c1b0f9a117e5cf162c921",
+    "@lua/lopcodes.c": "bdc9d39fd8bf1a350c0249f726c5f61bef64b122b93a0fbc172b0328dc01f594",
+    "@lua/loslib.c": "474f2a3ee7ca8083e4552177da426ea159be82b4b34f3bd2151239810b57bb0e",
+    "@lua/lparser.c": "bc3f7f5dbffd7f67228a455e8b280b2cfc36c6e604081687dc9ff923fcf1599e",
+    "@lua/lstate.c": "d7c9380de9388dcbafff6139b1bf1020eb99e3a62f41508a0c2cbe02e301ab44",
+    "@lua/lstring.c": "b6162f3a65735a902911ffafcafe1db0994c3b0df441581dcbb04dca6bc0b71d",
+    "@lua/lstrlib.c": "3257cd857653560773947d70b65c8b8bf8ef43f920ed449587fa662224d859e1",
+    "@lua/ltable.c": "27a711276b1e22aaea3b9182e2d17693f598cfe9bc7fd203c05d400df6673853",
+    "@lua/ltablib.c": "3d430a6f9cde66d0b791444c6164e7559ccf62b7cdc3a6325882408c6806e26c",
+    "@lua/ltm.c": "7cbe645ed7e1161d31eb32ea467d8220b592c0acfa6107f0194487f0ddbf954b",
+    "@lua/lua.c": "7fc8b5268a099730e4dae8eb6a2182e68b6dce041e60616c14703a8d781296c8",
+    "@lua/lundump.c": "7f7b078026e162161d402feba73a69cbe66a98558ec0745a445a595f42eac688",
+    "@lua/lutf8lib.c": "ed24c3faa8abda78ee6df53f011475ab9565a2e3ace64e714bd412c90160742c",
+    "@lua/lvm.c": "e72a783157291555290d2de9b4e8855c9bd00a4ea02dc367caf498daa25928b6",
+    "@lua/lzio.c": "fba61ceeeb257a3fe5f63310f21e14fc26c4be647583dcf8e74cbc7fb7e43e8a"
+   },
+   "opaque_id": "p001",
+   "split": "TEST",
+   "origin": "oss",
+   "ghidra_functions": 1186,
+   "program_functions": 1071,
+   "runtime_functions": 115,
+   "labelled_functions": 10
+  },
+  {
+   "id": "webshare",
+   "binary_sha256": "1332a6aca125d1b0abaf85387c7a32294ab6087f2d97047e034c26ca5651c83e",
+   "size_bytes": 122880,
+   "unstripped_sha256": "b87dedaa4ff6512df491b85cebbda87701de850ecf4fa1ff66235da528c73cf6",
+   "image_base": 4194304,
+   "address_proof": {
+    "text_sha256": "fc9a9c6deb3ac80fad3bda27634bef09d6e35b58552c2302908850ebbce8a80e",
+    "text_identical": true,
+    "image_base_identical": true,
+    "pdata_identical": true,
+    "stripped_has_symbols": false,
+    "stripped_has_debug_dir": false
+   },
+   "sources": {
+    "drivers/webshare_main.c": "3529422f4c946fa9558c73634027a031dac8ae66fffb46773dd6233a5be9429a",
+    "@civetweb/src/civetweb.c": "e572a29680c063b6202377131cee65f238fc801692a57ec7797fdad381fde786"
+   },
+   "opaque_id": "p002",
+   "split": "TEST",
+   "origin": "oss",
+   "ghidra_functions": 304,
+   "program_functions": 248,
+   "runtime_functions": 56,
+   "labelled_functions": 11
+  },
+  {
+   "id": "nodewatch",
+   "binary_sha256": "1a301299a69c14725f5b28c9303d1a627197a1ce66d5e8f5bb19feb38e984614",
+   "size_bytes": 135680,
+   "unstripped_sha256": "eaf9627c61f9eacb489c13c2d45a69c06e2da06308e8034e385d909e94edc8b1",
+   "image_base": 4194304,
+   "address_proof": {
+    "text_sha256": "2499b737275f4c17fc01b085193d6864e65b2930f096f2d5fd7b04d3ddf523cf",
+    "text_identical": true,
+    "image_base_identical": true,
+    "pdata_identical": true,
+    "stripped_has_symbols": false,
+    "stripped_has_debug_dir": false
+   },
+   "sources": {
+    "drivers/nodewatch_main.c": "b1ea5dd27b85a78f296eaf09ecee39012aa4f25dd041d66a33c1e3401063ce24",
+    "@libuv/src/fs-poll.c": "f2bb2abd07e59701b3340de489e645f25d614cf9e689110c7d58f10d4f0b0717",
+    "@libuv/src/idna.c": "d064e429df055d83ecba6eb9e071b948acd4fd95b64bafcbf506d54f9c000167",
+    "@libuv/src/inet.c": "ff244db2646274941af96691e085826fa041adff56326fe28c26ab5610a96e48",
+    "@libuv/src/random.c": "4cdc8899cb6aae59896f0d949d2efa8c5b128e9b3671c567a72497e2023a1679",
+    "@libuv/src/strscpy.c": "0058568b1a47d2a35ce3dd32d52463af5e066c1065fbb6dc28dd68107a978c1c",
+    "@libuv/src/strtok.c": "fdcd8971cef7aff15ed950c8d71521888eb57ab48b62196e1f4170b4cf522d2c",
+    "@libuv/src/thread-common.c": "0ce1ce99b53c1e453439fae0be62c417fca8a1850cd97be65ace5b36b306a7b9",
+    "@libuv/src/threadpool.c": "02b80069ab28d06259a3d69cdf3b8a4dc87b3186e4aa0700d0b9438f4f60aad5",
+    "@libuv/src/timer.c": "6c23b86920e312253888c0126611c9499e79e73c65e8d75975d5c3dbf87abec2",
+    "@libuv/src/uv-common.c": "c7747d3289fbeaf62c7c685dda62a9255c7ec3897a3902d519720233c459597f",
+    "@libuv/src/uv-data-getter-setters.c": "ce7fab84519adc0f9b63c268fcb5a73e643a4d9a22db125cf58db88a6acd38ee",
+    "@libuv/src/version.c": "53296d9934d952545064673758e3ed46c10ab52e34ce540fbab4c595a0b44bfa",
+    "@libuv/src/win/async.c": "1e5ada382b401de43aa64e31212bbdb2c6c33d576ae6f19959c7e216a99b3243",
+    "@libuv/src/win/core.c": "0ec52fe2b707e89b7ae5c73aba78dfea9cdcea19c59c196a9983e0c3a27e7597",
+    "@libuv/src/win/detect-wakeup.c": "914143627a1a97fafbf64a71564dce389a877b2e5aa9797f12dbc2811bd71d7a",
+    "@libuv/src/win/dl.c": "2b5c586518c6e3b02108e5a47c0ae481a5059dbd2af4031bcc5402b16b013048",
+    "@libuv/src/win/error.c": "c804f3da1436393d1170688cb9d0210638174c0f1af03013360a7d0a7eb945a8",
+    "@libuv/src/win/fs-event.c": "e258100146b92d6674f53ce16428c05d2586eb2d88f7c96aaff2bdc0b0f687ae",
+    "@libuv/src/win/fs.c": "744ca3739218390ce70c38d71e5d3f3c81b7bfb78bc5f16e5353da1113333fc9",
+    "@libuv/src/win/getaddrinfo.c": "dcef491fbb292b2fda6d7256c0f1222d79dd2507fd7875bd84aee95e558ab5db",
+    "@libuv/src/win/getnameinfo.c": "c002f8d434ea01952671117dcc4f36bcb74cebcaf4f16b60de997afecfdac39b",
+    "@libuv/src/win/handle.c": "36778077a3ad0fb0ee55ccdba904e7393f74601be72be989110be4ee26ff753d",
+    "@libuv/src/win/loop-watcher.c": "b349a8ebf8f330418f7d15739441fdbd648b96ae7c4161a3d1145494a0c46c3a",
+    "@libuv/src/win/pipe.c": "ee6839092bf4c6c881f45ce658e7f32a62dca860d3578aca2688f049af134ff2",
+    "@libuv/src/win/poll.c": "b58fcd1b028358f9ff9d2406de6b987aadca7a3c414e9a3b5aff9b12e0975235",
+    "@libuv/src/win/process-stdio.c": "7367280da2315b8cf16d42870a972164763b1967f8e39bd141b27726237872d8",
+    "@libuv/src/win/process.c": "fd8a42786bb2ff6e518698efa63625118cbc29937989affea1b94ce05aae91aa",
+    "@libuv/src/win/signal.c": "7cbe1ec895c1fa5c974e6d59e55e6a6d7180e9c83ffbffa12691c24c44fdf1f0",
+    "@libuv/src/win/snprintf.c": "2596b168ad64f54e94b95779f654326c107f43e0645efa11185f8e9b04ec2f6f",
+    "@libuv/src/win/stream.c": "c6bbfd9ae2948bfd4409d547f5f07b6c8495e4f0ae8e3f5d5c0117918e35b822",
+    "@libuv/src/win/tcp.c": "858d50be27eababdb8c17388b3b25d05da0bc8d0c390b8be76f1e8814705ea1d",
+    "@libuv/src/win/thread.c": "9aaea7fda755fd348ed31dd37d680f78a971325371835918b937fe4096c04cd6",
+    "@libuv/src/win/tty.c": "85e1332379ba90560b688f8d0a33d690bcfc766090dd4a202b59a4da2ec2c869",
+    "@libuv/src/win/udp.c": "d14d7b5bad0c40aaf94e68e5c4277ed327b51487e2874981a12eed6e7e8c2c3a",
+    "@libuv/src/win/util.c": "2579abf2ed39dcc7c10ae19337883ccb148deb56e8988b6d952715813c0e550d",
+    "@libuv/src/win/winapi.c": "a6c88ef9b2650ba173728bfc46a044a986de092905d0fbfea7a1f95d1ddd4f2c",
+    "@libuv/src/win/winsock.c": "f9621966b332d29926ac6471b0aa08ef4f46be0b58cde852155592dc4de88590"
+   },
+   "opaque_id": "p017",
+   "split": "TEST",
+   "origin": "oss",
+   "ghidra_functions": 493,
+   "program_functions": 443,
+   "runtime_functions": 50,
+   "labelled_functions": 9
+  },
+  {
+   "id": "certpeek",
+   "binary_sha256": "ff4b52f71d9f7dfaf8387ab6eb709094593601a88567b22629599b36a86737f4",
+   "size_bytes": 180224,
+   "unstripped_sha256": "05faeec71d0ddeed0a0c0398642ee0ee59f45774f00cc99b5d9be58d67341143",
+   "image_base": 4194304,
+   "address_proof": {
+    "text_sha256": "31dc45a2e2b084bc4fd5a3e55520e6e20b227fe49b6260c4502c4ff5f1ad76bc",
+    "text_identical": true,
+    "image_base_identical": true,
+    "pdata_identical": true,
+    "stripped_has_symbols": false,
+    "stripped_has_debug_dir": false
+   },
+   "sources": {
+    "drivers/certpeek_main.c": "c9409d10f7c561905ddaf01fc79acc34f93b3ba79a7727a7f2d8ad1a77ffd486",
+    "@mbedtls/library/aes.c": "6829d1306af2c6ffddec8f98196807605b3fb15d55dd72807cf2832a401b03d8",
+    "@mbedtls/library/aesni.c": "a698106ea002b342b8bc37dc6afb1df5766c0215eb107ae171fedc130bd5280d",
+    "@mbedtls/library/arc4.c": "5026b0893fe27239b71416d4bf710d0a3f36679ddab1c9e015f7180d017425e8",
+    "@mbedtls/library/aria.c": "621a39f700a429fcbd81eecc60e2290594d171bda62d495b634f53c67b869a93",
+    "@mbedtls/library/asn1parse.c": "18ab79ae0673348759cf114bc585aa11e42de2c880d4c8b53ece80250fc2887d",
+    "@mbedtls/library/asn1write.c": "24fc429d764b9882b1c5e5da91589c84703d7da306d7f62615a34c63fc0ba524",
+    "@mbedtls/library/base64.c": "01d1d7b0d853f7e9d27647fe21815e336030c1e437ee0f2bd80aadb38527db50",
+    "@mbedtls/library/bignum.c": "96031aae3b70683bb552257c8ffca35af4d4f7c13d4864ddda1e8372037240ad",
+    "@mbedtls/library/blowfish.c": "990b92268e8ee85bc3e179672d1fbb7389452241b86636a9a654501b8e1cc81f",
+    "@mbedtls/library/camellia.c": "e50c1186db722878bfba87226974dc08e61491899e0ca7738e655301d0ab3541",
+    "@mbedtls/library/ccm.c": "99a433fcb068bb7471a46adaf45fb36f3f2d597a82b9ee2670e4c89fc8e6e952",
+    "@mbedtls/library/certs.c": "a11c0dc43dea7addc8efa255bcfebedd2d5f33a78c83342a182598ab8b14f291",
+    "@mbedtls/library/chacha20.c": "02dd577461922b442735a55a549ae14b3a4d371c9627ebe92dfa11a67f31ecb2",
+    "@mbedtls/library/chachapoly.c": "f2c5f640b8dc6c75dd3d8c8df0fe12adeb1703eef75bd3c4d7c7b92021a793e3",
+    "@mbedtls/library/cipher.c": "3f0f225415f3cf16c712f379b417b9c70e0443b3b88254941d63bbfde8b00895",
+    "@mbedtls/library/cipher_wrap.c": "7bacbe82be07def8495582affce33698b68730bdafeac757a4182052801a21b2",
+    "@mbedtls/library/cmac.c": "7e18efa5e7bc6e769248ba087c204579a3e156e10c97d657cdb1a704f79a80a7",
+    "@mbedtls/library/constant_time.c": "112e5f666688082b3e53b1dbc6dc4f1aa46f87d82b1387471303d4b743e788f8",
+    "@mbedtls/library/ctr_drbg.c": "7a3c02a06f2b498a1a9ee6db123937ac8d750539ff3be874b80856d37eaa5e0c",
+    "@mbedtls/library/debug.c": "4ac74136fe9c15d691e14d84c335b56e01fac64c468dbc19ee7a7d7a2087a6cd",
+    "@mbedtls/library/des.c": "13ae8ec554aca255aa431680d6a1a6f015d52873159802638e322d3681d4b249",
+    "@mbedtls/library/dhm.c": "7948fc0e17eb4d65b01bd08ac3f0265f0ee42cdc441d23ca22095eee55a06f59",
+    "@mbedtls/library/ecdh.c": "f11458b0c265ab7e4191dc844ccd623699b403ea134dcf1dace1887b88716581",
+    "@mbedtls/library/ecdsa.c": "75ca12889befa286cbaa7c7c6b67eee0b2d9d057dfbc32a9ccbc5198043dad4e",
+    "@mbedtls/library/ecjpake.c": "579fbe2e8a86bac046c0e56831aa59a42a8427d95ddc384d65866a540e76ffeb",
+    "@mbedtls/library/ecp.c": "65bff5ecf2939d11718694a8a094e591c710878a0135d1bdc517c3d61e27b08b",
+    "@mbedtls/library/ecp_curves.c": "e3022a5e88dd16d9d9fc980c39e47d57d04dc76b2c56882262345c22b6da8dac",
+    "@mbedtls/library/entropy.c": "6fe5e774501075d4104019b5b3289f49580ca662dbf0c60749d07b3158981441",
+    "@mbedtls/library/entropy_poll.c": "6869b1bf05d7f0a8a44b127ad048725d14ee5af651e9e00b8418e30d7bbaf746",
+    "@mbedtls/library/error.c": "6bd67e058c1f0d34d228731e853683c513fcdd2d2d645b6c28a4ea8d86ccbf5b",
+    "@mbedtls/library/gcm.c": "2348ea12a44be90e4eeb821baa60e5580baa88a9dee5abb4ff10859a18ea0ddf",
+    "@mbedtls/library/havege.c": "d6444f104129dc013eacda33e3263345eef3460c765c74418cb1775939ce69fb",
+    "@mbedtls/library/hkdf.c": "c23ddf951e5037cf279a8974a6b228711ecdc0e7ada33b0eb3937f540079391c",
+    "@mbedtls/library/hmac_drbg.c": "6165252af8f7b852be893123e30bd3b8f959f81e51dfefb6140211702a3c3c44",
+    "@mbedtls/library/md.c": "68dd76ca177cc4235abe2be33c3a0964bb41bdc320c6a5f720fb4c77293b3b9f",
+    "@mbedtls/library/md2.c": "1eae2d1674039f253c8cd1e06718471cc5fe960b38cce7daac4da77ff912b303",
+    "@mbedtls/library/md4.c": "8b9b9b6500336bb018df5277d263643d3bbc69cb178760286f6e406c799418f4",
+    "@mbedtls/library/md5.c": "0ed84c7fc09d5225901bcebf4aa3f7a39e1e2067a7a87a3570f44cff1d3d42c0",
+    "@mbedtls/library/memory_buffer_alloc.c": "62207d93d9f70b6cc4d092041439957fbe2acc9988bd95b2c7677848964ab741",
+    "@mbedtls/library/mps_reader.c": "477106925d9eb4417d0fa593b90300c2856aef82ca12e65749f6754cdceea62e",
+    "@mbedtls/library/mps_trace.c": "3f83af053c7f7e3100b8670f8916a040b2034bda7870191fada367442a13334e",
+    "@mbedtls/library/net_sockets.c": "0f6bbadd020ee66b4cf06d1693f1477222e4e00b3453b196eb27e192909f6f51",
+    "@mbedtls/library/nist_kw.c": "578345688262c6434197aa2bfc9e3c4ecc01c7d63ef2dd57fa0404091cf28ff5",
+    "@mbedtls/library/oid.c": "c55a1989b8d14d37dbef8f33276f4a994e5b192ba3839a931a5871578d14232a",
+    "@mbedtls/library/padlock.c": "9b5abe700a2700e813e166e62bcdd047397501160cfa9882ff9838827de591be",
+    "@mbedtls/library/pem.c": "d80131e06b5f65bb5fa5cee8175f9f64105376008194251f83c720b1b8716d04",
+    "@mbedtls/library/pk.c": "35949720795b4c2466eee4df54d449a9b29f3859bad67a0998da54b9a12ca64d",
+    "@mbedtls/library/pk_wrap.c": "0d3aa1be6017c9ab2ea0a3f1a9a0a1512e65f18489d023735b40a86c376c9bd9",
+    "@mbedtls/library/pkcs11.c": "738d5e954d786965a9ddf15ca5081e8780d175f9ff0deb4c399464aaf7b5fc71",
+    "@mbedtls/library/pkcs12.c": "c596a6c28c18a48b4885ea6c904004b137d0c631e1cbc9665170db45b0daec48",
+    "@mbedtls/library/pkcs5.c": "954aefb0d0902ed81bd3cef458d762bf2b0d7a0b8fe7014c6d54b7cf1759e104",
+    "@mbedtls/library/pkparse.c": "dff2f1a1ff92dcdd430611ad9e24c00b14957d84ad6b57b67687a9ce4a3b3a0f",
+    "@mbedtls/library/pkwrite.c": "024df8962fa00a64872d823485de57b06b72aee3649277ed5bc317700097d5c9",
+    "@mbedtls/library/platform.c": "4d85fe95a92d53d3447cf220de93f414f6e26a006d6abeb15ac27430402d56b4",
+    "@mbedtls/library/platform_util.c": "9d13519e95e03051d7da96d8d32da2404d42e811fa81547b9f70aa8908554d6c",
+    "@mbedtls/library/poly1305.c": "a948edf300dfd96383b5633a13449ac3b86f535fabea09eb5f3df6fe96ccf5ea",
+    "@mbedtls/library/psa_crypto.c": "091922bda09656ba88245c329aa8df3e6b2f11e564d1897b9fe7482ddeae201c",
+    "@mbedtls/library/psa_crypto_aead.c": "59a53040a6ddd00824d7202ad3c759f5a276265123dd8291322df41b75eb13ff",
+    "@mbedtls/library/psa_crypto_cipher.c": "2456813a16f528b0c3fe3341c61fa3f3cb49ce3248d6d83356c03a98a1195f8e",
+    "@mbedtls/library/psa_crypto_client.c": "17b293e90e0df7b2ef671c0bdd3a0818da826075ad74d019979aa105a8a56c09",
+    "@mbedtls/library/psa_crypto_driver_wrappers.c": "d63f68ca5383f600b74f831dafe5706e41d90db69972d4f1445115d0c803abb2",
+    "@mbedtls/library/psa_crypto_ecp.c": "82d3f58fe6c0ad3065356503c41c268216180c715f3caa5347521c440badd3b6",
+    "@mbedtls/library/psa_crypto_hash.c": "d5f1842a73a633d51de072740867086b3d24dd86d1dac35ac3eaab465663aa81",
+    "@mbedtls/library/psa_crypto_mac.c": "d1657488d0680a0d2d076652d29210c07e892ba5df0efccdf51cf932b582fc15",
+    "@mbedtls/library/psa_crypto_rsa.c": "4a72b36ac282a5a82075e4a40c21287e0ea86b9550d5ee9ab89f60e6232d20b4",
+    "@mbedtls/library/psa_crypto_se.c": "7ed16a3c95b2339367e240bd1305ae88490a1c991425f96899b9ba3eebe68076",
+    "@mbedtls/library/psa_crypto_slot_management.c": "30806c87ba01505cb8afb22b524784cc384ed1c6323c8d6c1eb2002df0944346",
+    "@mbedtls/library/psa_crypto_storage.c": "a9f13f46b5efbf0d438fb069b726c2069827b2651656b1122aea71a324551435",
+    "@mbedtls/library/psa_its_file.c": "8d778080921d06b288d162cd9751832d9b29a7d015179134725a2cc39545a61c",
+    "@mbedtls/library/ripemd160.c": "393289530b236a1e59b17e1681497317baae88599164fb86e2483936165a9db7",
+    "@mbedtls/library/rsa.c": "6f158d9f7a6814dbf704da0bca11ebee4345c5ba8b3de67abcde16f8409e08a6",
+    "@mbedtls/library/rsa_internal.c": "b4a7b8f7f1d44649afbda3ef3be45cac3d3818e52f669801b43e940223094a87",
+    "@mbedtls/library/sha1.c": "d181e7fc43d625a7aa9159111e41ec231bd55954baddfe0419c9150c62b9157c",
+    "@mbedtls/library/sha256.c": "d9f4fc60ca752bfeb2f966aa91a0395a2412eb6df68670cb01c78e281248392a",
+    "@mbedtls/library/sha512.c": "f031e4397aab648361e82eb6d798ff620551c412136fa5f903e4d821677aa2dc",
+    "@mbedtls/library/ssl_cache.c": "ae9ffee5e76f09d461e3536c9301b08af6636f09db5c329d3502ad40af8946a4",
+    "@mbedtls/library/ssl_ciphersuites.c": "89b7cd5658da58afc4df5efd04647c81f3869e5574c35c5e5b32e64b332e9cd6",
+    "@mbedtls/library/ssl_cli.c": "122d8e8198091bee8be505987a2bfbc4ac387889a602d8cf0b4b78d64557cf1a",
+    "@mbedtls/library/ssl_cookie.c": "a1241351db2618078da95968809cf8cda9271a5aed60baa836cf039bb04d0d87",
+    "@mbedtls/library/ssl_msg.c": "f57a7f87b5e0743b2ef61a4f1326f0efd796f30162a0db0eafa5290550da493b",
+    "@mbedtls/library/ssl_srv.c": "c18b4f3bcd5af0e98f52b7768a1ebd7dcd66db9263c1c088d1176badd188cecf",
+    "@mbedtls/library/ssl_ticket.c": "6a74a69925b3d493174878a63f4cb902704b23c123bc1a3172dd3227815ad11e",
+    "@mbedtls/library/ssl_tls.c": "a2ecec4b507b694fadd7cb362eefe7cede7d4192bda415706c5862a4900f9d56",
+    "@mbedtls/library/ssl_tls13_keys.c": "67d21256cbda8f10203eae8d765fcc85df8b6e1ce44f0bd43eae54cc002b7ecd",
+    "@mbedtls/library/threading.c": "1f79e07a96116e5f74ea36163f349f727e09d2c24044e3cad8e230f9fcb8d1c7",
+    "@mbedtls/library/timing.c": "da59558ae49ff237a1753eb32f85f61edd61581f911a9b2a0a813d689098a701",
+    "@mbedtls/library/version.c": "8a76e2b4647b9d26eaa49a9f297f245c99b2a2f05a29e30227cfa9fc6a95cadc",
+    "@mbedtls/library/version_features.c": "38c0bc4fcd3210c17d80b9c5f4a6d46e48e385f32ed4062b619c6164c11063eb",
+    "@mbedtls/library/x509.c": "6621c6933be9448391c2935e1a868c96dcdb05841a0c22a59eb25302b2de7aaf",
+    "@mbedtls/library/x509_create.c": "92b8036c5c41d07451b21dd1b9fadf90c22b770d4f7f0c21f15cca0e490b746c",
+    "@mbedtls/library/x509_crl.c": "8e345e8d33d76ab5f2207e95e5507b75bd801b217945fc747e79d3a820b87469",
+    "@mbedtls/library/x509_crt.c": "be9bd168723cdb823f8d326d2079a36eb9637d47fcdb9742ee9cb3e4b0656342",
+    "@mbedtls/library/x509_csr.c": "8fe51440ef043f02e6aedee4ba06a3b4705aa8cac09ece6e8ae569c51ed34227",
+    "@mbedtls/library/x509write_crt.c": "8fbd7ff86258545aa2f7d9d96aeb8df39f4b7a33e3223f5ab7d778be1ee5cc00",
+    "@mbedtls/library/x509write_csr.c": "4149661e5b56972fd0d78aeb9162141fca4270d9c23a175ad72a4ef301e58589",
+    "@mbedtls/library/xtea.c": "486559a0fba1e481dca6ba3ca849212f83ebb3746ae9c42ec36f6215bb1cfcb8"
+   },
+   "opaque_id": "p011",
+   "split": "TEST",
+   "origin": "oss",
+   "ghidra_functions": 546,
+   "program_functions": 488,
+   "runtime_functions": 58,
+   "labelled_functions": 11
+  },
+  {
+   "id": "zipkeep",
+   "binary_sha256": "06a38c1c42ea534ca523bea8335bdb5c4617eee76b67beef06c5d29b2f433ff1",
+   "size_bytes": 71168,
+   "unstripped_sha256": "e9351f1f0071b1d98bb7f3313fd72e13341940bb11dd8d01c3d5e3bc1f41a1b3",
+   "image_base": 4194304,
+   "address_proof": {
+    "text_sha256": "4e8c59766358d237b05d2744d768b0a0d633ee8da300fe5c408dac9b78bf21d2",
+    "text_identical": true,
+    "image_base_identical": true,
+    "pdata_identical": true,
+    "stripped_has_symbols": false,
+    "stripped_has_debug_dir": false
+   },
+   "sources": {
+    "drivers/zipkeep_main.c": "ffdac58de0a0218a55e3fcbd85b3346dbea4af84555b12a75d7ed6f87b5a2166",
+    "@miniz/miniz.c": "d8b837863cc6536a270751893a9778c4241467d8906719ae6cb787a62fa797bc",
+    "@miniz/miniz_tdef.c": "69a1d22a01e698286a7d2a8df90884aa33b4f073e080749e1fce76c5117a5a29",
+    "@miniz/miniz_tinfl.c": "9b7edc1fab708166e10f5e90a618a91c95a91496c4692e38160fdae810c1149a",
+    "@miniz/miniz_zip.c": "7179062fdaa868d18e86ae9391fe47316ef4632c5a24fe3d3ce73d6535c7dd5c"
+   },
+   "opaque_id": "p018",
+   "split": "TEST",
+   "origin": "oss",
+   "ghidra_functions": 146,
+   "program_functions": 96,
+   "runtime_functions": 50,
+   "labelled_functions": 6
+  },
+  {
+   "id": "sesskeep",
+   "binary_sha256": "fbabc945c026226ee888d687f366e629858f7525865f37f1e083cba2a5fab2bb",
+   "size_bytes": 41984,
+   "unstripped_sha256": "ed8d41a825f305f6d65d1d34bd3bb3fdeb07d4c127d2741f9ebd3194ae3a8a9d",
+   "image_base": 4194304,
+   "address_proof": {
+    "text_sha256": "215eecc63e23cf27b89d8ac182698f7044d3be23d36385812b7987d4b1f84408",
+    "text_identical": true,
+    "image_base_identical": true,
+    "pdata_identical": true,
+    "stripped_has_symbols": false,
+    "stripped_has_debug_dir": false
+   },
+   "sources": {
+    "drivers/sesskeep_main.c": "217aee0c804dea8af4a983a11ad978c0566b0e7da103727aa9f6910fbbade08a",
+    "@putty/windows/storage.c": "afd8db86b7a03ef37eead34ee7c34855bb8a847fa3418a1907956189d59fa4b5",
+    "@putty/windows/utils/registry.c": "99522439e247dfccb501819f6f075dc8aadf68fd289e593f903f98eba019a021",
+    "@putty/windows/utils/escape_registry_key.c": "27fc8d2fef60ed2199232faa33dd4f5250fe88681cb733e50a3609c8606739af",
+    "@putty/windows/utils/filename.c": "4fbb7331b4281fa7c8a18125bc37fb28235f059d56a39ab8485b3c1bc3b5fdbb",
+    "@putty/windows/utils/fontspec.c": "1171108b2bc1d75b48a0c2e28ebcdad9b0ab004f0ee32be90af9383096386704",
+    "@putty/windows/utils/load_system32_dll.c": "9e2fe2514a1bf938dffa6658bca1db1b1690ee138ce5f65abe25d49948d297c8",
+    "@putty/windows/utils/get_system_dir.c": "3786e3b9e5d6f819546807ed00541762a2f7a9a7bcfb4db5966800db0f94b418",
+    "@putty/windows/utils/win_strerror.c": "33cbacca4f611795b9861eb820f45e586969837c183dae81f92e01c474f7e9c9",
+    "@putty/windows/unicode.c": "785aa6cead3a6956e45d260442edfdd09036995d2b2ca273621061c57abf3685",
+    "@putty/utils/wildcard.c": "2b7cf97eab1f390131ba7fbb96323c916c2f5c7c6a601259f967fe1a8f4f3395",
+    "@putty/utils/memory.c": "cfe7e1d5179035979e855f3a36ee4ffbf0dcb45b8f6bd8f83dbf0d419a9d2a4e",
+    "@putty/utils/dupstr.c": "e02f7030ee73f292d7ada902f33373823753858237b6b5408975ec7e6756b395",
+    "@putty/utils/dupcat.c": "5e82da0dd510fb0f005c1b91b2a39020abc25b2a81eb63558414e82afed5b6b0",
+    "@putty/utils/dupprintf.c": "aeb2307c2a7e87313fe327c08e887d73b435961f7e9cb359f9f3371aeea07081",
+    "@putty/utils/strbuf.c": "070f5061cf16e97e29ad5921877d05ca4e50b2d3c807f4264c2b4f4214549266",
+    "@putty/utils/smemclr.c": "9afdb43fe27c75fa7a905f1a7ab5e5cff3dadc1726d97307ff56bd9c19ef0163",
+    "@putty/utils/ptrlen.c": "92cb361829fdc30bde96ff081d1e8dfbc8840e0303c18c55c8a57d9917979587",
+    "@putty/utils/marshal.c": "0bd8108c7fc42410411b4d7c715602a13dfce1602ba4648aa55ee5ebedd85692",
+    "@putty/utils/host_ca_new_free.c": "6e9737ea35551243a1b34b7de333b4ff0d34acef7d2ed9b09b3e5f0c0a0c515d",
+    "@putty/utils/base64_encode.c": "1a9999f6ac671f9adade0df7912d93229b48287cea4a0c821c66f0e8c337d857",
+    "@putty/utils/base64_encode_atom.c": "13c8d8fa588d06af4f4c689b74cdb1e39ad9d57e00fef513a185b59273f5538a",
+    "@putty/utils/base64_decode.c": "81a4b37ef308aad9a3b49f4f216355b4f38a451e01dee739615fd70a613c7fea",
+    "@putty/utils/base64_decode_atom.c": "919a90772ff703edc38b48d2dc3ff3b04278b07a13a1e4df161a23236b5efcaa",
+    "@putty/utils/chomp.c": "ed25af036687d0f0c876d9d82297de90d76727b670212d674625ec2e2d6bf673",
+    "@putty/utils/fgetline.c": "375bb15bf5d74802c45289d3a854801e6094cf21d5e553ba7e50b1910740b4d0",
+    "@putty/utils/string_length_for_printf.c": "aaaeb7a670587a6eb8b48afe6812970e2346c4a87584e6aa72cdbd51308eaa7b",
+    "@putty/utils/percent_decode.c": "0f18b27b3bd7bc5882e74f5301200436776addb749e5c9cc483d49d07e89fbda",
+    "@putty/utils/percent_encode.c": "3883555c3696ee84ad78d3a1d76c4b5fec891a90aeffd451d77eb2533c03e836",
+    "@putty/utils/host_strduptrim.c": "00c6fd950f366a6e1d39c9d5f62f098cdc37e80505b9fe1a26a48b345fd9dd98",
+    "@putty/utils/host_strcspn.c": "5aa58ef1b7645f4291fba3ff688b6001bb7f531dacc8cb078c5b538c24aface9",
+    "@putty/utils/host_strchr_internal.c": "a5035d7003755eae55961e95828e15ad3725a493e114561f72302b37b7a8dab4",
+    "@putty/utils/tree234.c": "1f07e5794b1579e19d2e015197a19c11cc79337497172a9bf0d1762852387acd",
+    "@putty/utils/bufchain.c": "8ac7ed2d153f7bfb614b60a4c6dfd4ac02f1e798c3363f9217d35b5253f3058d",
+    "@putty/utils/cert-expr.c": "426a902e0a21a0d6419d2ef48d57971afa57a8bdecefff9f0193c6e1d9cbc204",
+    "@putty/utils/dup_mb_to_wc.c": "3103b09c1e3e0c18aeea626a3e9ee67212e97e69d277768e3b0a15f7057b1a62",
+    "@putty/utils/dup_wc_to_mb.c": "439bf93482fa79e2400652cd37c6aa4220127a7bba73f458a0d8d6bc1458135b",
+    "@putty/utils/encode_wide_string_as_utf8.c": "45a87b8e1fb0630a91d3f0ca52c63e87dd95d83ff9609252391184b6000b689f",
+    "@putty/utils/dupwcs.c": "adecd96c64aa1357922213443a8ffaad1bbd188107572464f3c144cc42715485",
+    "@putty/utils/decode_utf8_to_wide_string.c": "dd5082223cdf038a77ff6dab9d0364bb5de93a695a59d9a99df53c064a81944f",
+    "@putty/utils/decode_utf8.c": "3fab95e36bea51a46eadaac12a3918ffa86681097f8abac876b995b0c1bfc334",
+    "@putty/utils/decode_utf8_to_wchar.c": "29f9586b701eaf349d4c7aa46206d2df234c4af09da01866769c997f52638b13",
+    "@putty/utils/encode_utf8.c": "337708f5dec77ebdd0fa024ff08e6c58996435c0d357eba4981d30ea1a2b7418",
+    "@putty/utils/burnstr.c": "b6da0b1f23f059e5488a08459a761b189d6e588d205bf5106a4db92b44e302bb"
+   },
+   "opaque_id": "p004",
+   "split": "TEST",
+   "origin": "oss",
+   "ghidra_functions": 167,
+   "program_functions": 115,
+   "runtime_functions": 52,
+   "labelled_functions": 8
+  },
+  {
+   "id": "notekeep",
+   "binary_sha256": "70f5724e69e4125c1ca6d9ce2a474c5c51e080c923ac5c1b37d804222388e728",
+   "size_bytes": 26112,
+   "unstripped_sha256": "f20de4e1f5b1ea83e010402251954cc8febba29caa495bced783d557545e98a5",
+   "image_base": 4194304,
+   "address_proof": {
+    "text_sha256": "0ca6c0ee06804c0a8baeb8d245030d9ecc999154db9f7687435285d1f64cdf15",
+    "text_identical": true,
+    "image_base_identical": true,
+    "pdata_identical": true,
+    "stripped_has_symbols": false,
+    "stripped_has_debug_dir": false
+   },
+   "sources": {
+    "notekeep.c": "29495fac747aa0200d7e1e1826cf3f7bd81b6f90cbec51810bf4b83f13d954db"
+   },
+   "opaque_id": "p016",
+   "split": "DEV",
+   "origin": "self",
+   "ghidra_functions": 64,
+   "program_functions": 14,
+   "runtime_functions": 50,
+   "labelled_functions": 10
+  },
+  {
+   "id": "wxpoll",
+   "binary_sha256": "dbf6e40a2a996dc7e14d2c3f61ec122808b1fcc58aeb18bc0c7eff17debcff1f",
+   "size_bytes": 24064,
+   "unstripped_sha256": "8e05646c0961c5d75a9e098c3dec50db06a9fe2bcc7b0f2883747d7e0ab803f3",
+   "image_base": 4194304,
+   "address_proof": {
+    "text_sha256": "ca0493596476cccebe2a24fd53464547f70afd473dbd9d7b30c2c1df40533264",
+    "text_identical": true,
+    "image_base_identical": true,
+    "pdata_identical": true,
+    "stripped_has_symbols": false,
+    "stripped_has_debug_dir": false
+   },
+   "sources": {
+    "wxpoll.c": "c26126f08d2f054b599121b8dfa21aa3f789bf0ebe2f6ece9b9aec31f89837ba"
+   },
+   "opaque_id": "p015",
+   "split": "DEV",
+   "origin": "self",
+   "ghidra_functions": 61,
+   "program_functions": 12,
+   "runtime_functions": 49,
+   "labelled_functions": 8
+  },
+  {
+   "id": "relay",
+   "binary_sha256": "3d130268165da6fad63c983befc05c58f5188620c39713ffadf996d8356e2362",
+   "size_bytes": 32256,
+   "unstripped_sha256": "28dbf0d0bd8c8d48f64a1596893b3b5fcaf12b32df271b3bf386eb131af070bf",
+   "image_base": 4194304,
+   "address_proof": {
+    "text_sha256": "1aaaf4d90d3917cadabd9530b015ee219abe84270261ee4f3fb965c62d603592",
+    "text_identical": true,
+    "image_base_identical": true,
+    "pdata_identical": true,
+    "stripped_has_symbols": false,
+    "stripped_has_debug_dir": false
+   },
+   "sources": {
+    "drivers/relay_main.c": "38458b0b74f36860a1176848e9996c9edd6577876abc063e1734f0eae51e421c",
+    "@dyad/src/dyad.c": "e18636c8c35016049137f8985edcea287daa67d151cb1c5b2771ad4086b06a24",
+    "@inih/ini.c": "217fa78f0380669c91a565f3e414d0a8be0f7a7fdfd1e3839f213e86aa574a95"
+   },
+   "opaque_id": "p009",
+   "split": "DEV",
+   "origin": "oss",
+   "ghidra_functions": 103,
+   "program_functions": 51,
+   "runtime_functions": 52,
+   "labelled_functions": 4
+  },
+  {
+   "id": "jobpick",
+   "binary_sha256": "ccb6c096ff47ed515315db4c49af96b52686141239859787aa234b70df697746",
+   "size_bytes": 32768,
+   "unstripped_sha256": "e6773eab8371135eb6b8341d0d6c0f5d8cb23e1fbff1a3b4353c682b2fef09d1",
+   "image_base": 4194304,
+   "address_proof": {
+    "text_sha256": "1f8a08c3eb04e451a6f953b41c07c1a4e8ec913be914f1af1c2be65e91cfa882",
+    "text_identical": true,
+    "image_base_identical": true,
+    "pdata_identical": true,
+    "stripped_has_symbols": false,
+    "stripped_has_debug_dir": false
+   },
+   "sources": {
+    "drivers/jobpick_main.c": "0ec2fdfbb1c3a4fe7c803bdfa01831ea85baf470793f2c05b6d17334e35274c3",
+    "@tinyregex/re.c": "846f87cd2527d7e1cdacddbcfed973cf953e50ba5d3ef50b69f592ed8622a34e"
+   },
+   "opaque_id": "p003",
+   "split": "DEV",
+   "origin": "oss",
+   "ghidra_functions": 84,
+   "program_functions": 34,
+   "runtime_functions": 50,
+   "labelled_functions": 3
+  }
+ ],
+ "dropped": [
+  {
+   "program": "nameq",
+   "function": "remember",
+   "reason": [
+    "DECOMPILE_FAILED"
+   ]
+  },
+  {
+   "program": "webshare",
+   "function": "SHA1_Transform",
+   "reason": [
+    "NOT_IN_BINARY"
+   ]
+  },
+  {
+   "program": "jobpick",
+   "function": "subprocess_create_ex",
+   "reason": [
+    "TOO_LONG_27991"
+   ]
+  }
+ ]
+}

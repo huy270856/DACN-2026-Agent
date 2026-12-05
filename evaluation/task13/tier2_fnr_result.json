@@ -1,0 +1,41 @@
+{
+ "kind": "DEV diagnostic, single pre-registered run; data already used to report the detector",
+ "protocol": "evaluation/task13/TIER2_PROTOCOL.md",
+ "track": "FEATURE_RECORD_REPLAY",
+ "dataset": "D:\\datasets\\ember2018-v2\\test_features.jsonl",
+ "dataset_sha256": "8225d87aa4d2ec1c65583dc415c9058a126be9dc0e9292f59b779106f0da6ac9",
+ "model_sha256": "5db192ec1bda850d0e1873af705b57d05aad414aa35e8520c8315ece1c509609",
+ "model_file_sha256": "5db192ec1bda850d0e1873af705b57d05aad414aa35e8520c8315ece1c509609",
+ "threshold": 0.8321860386013389,
+ "script_sha256": "cb7b5b33835af4d16d3a1d61d8b5729c62dc806abd60eea386287dc7357bea33",
+ "size_field": "general.size",
+ "small_max_bytes": 8388608,
+ "large_max_bytes": 33554432,
+ "criterion": "wilson95_upper(FNR 8-32) <= FNR(<=8) + 0.02",
+ "min_large_malicious": 300,
+ "counts": {
+  "lines": 200000,
+  "labelled": 200000,
+  "unlabelled": 0,
+  "benign": 100000,
+  "malicious": 100000,
+  "malicious_over_32mib": 6,
+  "malicious_size_missing": 0,
+  "record_rejected": 0
+ },
+ "groups": {
+  "le_8mib": {
+   "malicious": 99794,
+   "fn": 8214,
+   "fnr": 0.082309557688839,
+   "wilson95_upper": 0.08403085419509443
+  },
+  "8_32mib": {
+   "malicious": 200,
+   "fn": 73,
+   "fnr": 0.365,
+   "wilson95_upper": 0.433682973472594
+  }
+ },
+ "verdict": "INSUFFICIENT_DATA"
+}

@@ -305,6 +305,7 @@ class ToolExecutor:
             'BUDGET_EXCEEDED': 'Combined stdout/stderr artifact cap exceeded',
             'CLEANUP_INCOMPLETE': 'Owned resources remain; executor quarantined',
             'PROVIDER_FAILED': 'Adapter exited with a nonzero status',
+            'MEMORY_LIMIT': 'Job-wide memory limit reached; whole process tree stopped',
             'ARTIFACT_INTEGRITY_FAILED': 'Captured artifact size or digest disagrees with the execution record',
         }.get(error_code, 'Adapter execution unavailable or failed')}
         (run_dir / 'execution_receipt.json').write_bytes(canonical_json_bytes(receipt))

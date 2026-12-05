@@ -40,6 +40,17 @@ class SmokeUnsupportedError(ApplicationError):
 # --------------------------------------------------------------------------- #
 # intake
 # --------------------------------------------------------------------------- #
+
+def _adapter_interpreter():
+    """Lazy, so intake/inspect stay independent of the orchestrator (execution-control-v1.1)."""
+    from orchestrator.execution_control import adapter_interpreter
+    return adapter_interpreter()
+
+
+def _interpreter_pins():
+    from orchestrator.execution_control import interpreter_pins
+    return interpreter_pins()
+
 def _summarize_context(ctx: Dict[str, Any]) -> Dict[str, Any]:
     facets = ctx.get("facets", {})
     tref = ctx.get("target_ref") or {}
@@ -218,9 +229,9 @@ def smoke(config: AppConfig) -> Dict[str, Any]:
     case_id = state["case_id"]
 
     # 3. Node D assembled from real public APIs; FIXED provider binding + TEST key.
-    interpreter = str(Path(getattr(sys, "_base_executable", sys.executable)).resolve())
+    interpreter = str(_adapter_interpreter())
     script = str(adapter_script.resolve())
-    pins = [[p, hashlib.sha256(Path(p).read_bytes()).hexdigest()] for p in (interpreter, script)]
+    pins = [[p, hashlib.sha256(Path(p).read_bytes()).hexdigest()] for p in (*map(str, _interpreter_pins()), script)]
     adapter = PinnedAdapter("ember_mock", "0.1.0", "ember_mock_adapter",
                             (interpreter, "-I", script), tuple((p, s) for p, s in pins))
     spec = _smoke_tool_spec(adapter.provider())
@@ -281,9 +292,9 @@ def build_investigation_backend(config: AppConfig):
     config.ensure_dirs()
     repo_root = Path(__file__).resolve().parents[1]
     adapter_script = repo_root / "tests" / "fixtures" / "ember_mock_adapter.py"
-    interpreter = str(Path(getattr(sys, "_base_executable", sys.executable)).resolve())
+    interpreter = str(_adapter_interpreter())
     script = str(adapter_script.resolve())
-    pins = [[p, hashlib.sha256(Path(p).read_bytes()).hexdigest()] for p in (interpreter, script)]
+    pins = [[p, hashlib.sha256(Path(p).read_bytes()).hexdigest()] for p in (*map(str, _interpreter_pins()), script)]
     adapter = PinnedAdapter("ember_mock", "0.1.0", "ember_mock_adapter",
                             (interpreter, "-I", script), tuple((p, s) for p, s in pins))
     registry = ToolRegistry()
@@ -301,6 +312,9 @@ def build_investigation_backend(config: AppConfig):
                         installation=installation, bridge=CaseBridge(audit_ledger_root=config.ledgers_dir),
                         artifact_root=config.artifacts_dir, run_ledger_path=config.run_ledger_path)
     return registry, orch
+
+
+LEGACY_MAX_BYTES = 8 * 1024 * 1024   # TASK 13A-1 (1b): same analyzer budget as investigation_v4
 
 
 def investigate_real(config: AppConfig, *, file: Optional[str] = None,
@@ -341,8 +355,15 @@ def investigate_real(config: AppConfig, *, file: Optional[str] = None,
     if not case_file.exists():
         raise CaseNotFoundError(f"Case not found: {case_id}")
 
-    registry, orch = inv.build_detector_backend(config, manifest)
     state = cm.validate_case(cm.read_json(case_file))
+    # TASK 13A-1 (1b): the legacy path had no size gate, so the detector read any file whole. Same 8 MiB budget as
+    # the v4.3/v5 paths; the case and SHA-256 from Node B stay available. Unknown size is refused (fail-closed).
+    size = ((state.get("target_ref") or {}).get("snapshot") or {}).get("size_bytes")
+    if not isinstance(size, int) or size > LEGACY_MAX_BYTES:
+        return {"supported": True, "overall_status": "NOT_ANALYZED_TOO_LARGE", "case_id": case_id,
+                "size_bytes": size, "limit_bytes": LEGACY_MAX_BYTES,
+                "note": "File larger than the 8 MiB analyzer budget (or size unknown): detector and agent not run."}
+    registry, orch = inv.build_detector_backend(config, manifest)
 
     # 3. Deterministic real static prediction through D1-D9 -> Node C.
     prediction_record = inv.run_static_prediction(config, orch, case_file, state)

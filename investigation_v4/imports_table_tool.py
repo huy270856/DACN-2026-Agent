@@ -13,6 +13,7 @@ from orchestrator.execution_adapter import make_artifact_reader, _read_stdout_pa
 from orchestrator.result_validator import ResultValidationError, validate_tool_result
 
 from . import imports_table_adapter as adapter_mod
+from orchestrator.execution_control import adapter_interpreter as _adapter_interpreter, interpreter_pins as _interpreter_pins
 
 TOOL_ID = "static.pe_imports_table"
 FACET = "static.pe_imports_table"
@@ -42,8 +43,8 @@ def install(registry, installation):
     import lief
     from orchestrator.executor import PinnedAdapter
     script = Path(adapter_mod.__file__).resolve()
-    interpreter = Path(getattr(sys, "_base_executable", sys.executable)).resolve()
-    paths = (interpreter, script, Path(lief.__file__).resolve(), Path(lief._lief.__file__).resolve(),
+    interpreter = _adapter_interpreter()
+    paths = (*_interpreter_pins(), script, Path(lief.__file__).resolve(), Path(lief._lief.__file__).resolve(),
              adapter_mod.TABLE_PATH.resolve())
     adapter = PinnedAdapter(PROVIDER, VERSION, ADAPTER_ID, (str(interpreter), "-I", str(script)),
                             tuple((str(p), file_sha(p)) for p in paths))
@@ -178,8 +179,8 @@ def install_record(registry, installation):
     from orchestrator.executor import PinnedAdapter
     here = Path(__file__).resolve().parent
     script = here / "imports_table_record_adapter.py"
-    interpreter = Path(getattr(sys, "_base_executable", sys.executable)).resolve()
-    paths = (interpreter, script, Path(adapter_mod.__file__).resolve(), here / "feature_record.py",
+    interpreter = _adapter_interpreter()
+    paths = (*_interpreter_pins(), script, Path(adapter_mod.__file__).resolve(), here / "feature_record.py",
              adapter_mod.TABLE_PATH.resolve())
     adapter = PinnedAdapter(RECORD_PROVIDER, VERSION, RECORD_PROVIDER + "_adapter", (str(interpreter), "-I", str(script)),
                             tuple((str(p), file_sha(p)) for p in paths))

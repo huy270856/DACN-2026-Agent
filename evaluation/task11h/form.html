@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>Phiếu xem cảnh báo</title>
+<style>
+  :root{--bg:#f6f7f9;--card:#fff;--fg:#1a1e26;--mut:#566070;--acc:#1d5fd0;--line:#d9dde4;--soft:#eef1f6}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,Segoe UI,Roboto,sans-serif}
+  header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  header b{font-size:16px} header .sp{flex:1}
+  main{max-width:980px;margin:0 auto;padding:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+  h2{font-size:18px;margin:0 0 8px} h3{font-size:15px;margin:14px 0 4px}
+  .mut{color:var(--mut)} .small{font-size:13px}
+  ul{margin:4px 0;padding-left:20px} li{margin:5px 0;overflow-wrap:anywhere}
+  code{background:var(--soft);border-radius:4px;padding:0 4px;font-size:13px;overflow-wrap:anywhere}
+  details{border:1px solid var(--line);border-radius:8px;margin:8px 0;padding:8px 12px} summary{cursor:pointer;font-weight:600}
+  table{border-collapse:collapse;width:100%;font-size:14px} td{border-bottom:1px solid var(--line);padding:3px 6px;vertical-align:top;overflow-wrap:anywhere}
+  button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:8px;padding:8px 14px;cursor:pointer}
+  button.go{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600} button:disabled{opacity:.45;cursor:default}
+  .opt label{display:inline-block;border:1px solid var(--line);border-radius:8px;padding:7px 12px;margin:4px 8px 4px 0;cursor:pointer}
+  .q{border-top:1px solid var(--line);padding:10px 0} .warn{color:#a33;font-weight:600}
+</style>
+</head>
+<body>
+<header><b>Phiếu <span id="form"></span></b><span id="where" class="mut"></span><span class="sp"></span>
+  <button id="pause" hidden>Tạm dừng</button><button id="export">Xuất JSON</button></header>
+<main id="main"></main>
+<script>
+"use strict";
+const DATA=/*DATA*/null;
+const KEY="task11h:"+DATA.form+":"+DATA.pack, TAB=Math.random().toString(36).slice(2), TICK=250, GAP=5000;
+const TRUTH=[["correct","Đúng"],["wrong","Sai"],["cannot_verify","Không kiểm được"]], USE=[["yes","Có ích"],["no","Không có ích"]];
+const DECISION=[["malware","Malware thật"],["false_alarm","Báo nhầm"]], CONF=[["1","1: đoán"],["2","2: khá chắc"],["3","3: rất chắc"]];
+const $=id=>document.getElementById(id), main=$("main");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const now=()=>performance.now(), iso=()=>new Date().toISOString();
+let S=null, running=false, last=0, lastSave=0, dead=false;
+
+/* ---------- storage: every second, at every answer, and when the page is hidden or closed */
+function blank(){return {schema:"task11h-responses-v1",version:DATA.version,form:DATA.form,pack:DATA.pack,synthetic:DATA.synthetic,started_at:iso(),finished_at:null,done:[],cur:null,grades:{},grade_at:0,tab:TAB};}
+function stop(msg){ dead=true;running=false;$("pause").hidden=true;main.innerHTML='<div class="card"><h2 class="warn">Đã dừng</h2><p>'+esc(msg)+'</p></div>'; }
+function save(take){
+  if(dead||!S)return;
+  try{
+    const old=localStorage.getItem(KEY);
+    if(!take&&old&&JSON.parse(old).tab!==TAB)return stop("Phiếu này đang mở ở một tab khác. Hãy dùng tab đó và đóng tab này.");
+    localStorage.setItem(KEY,JSON.stringify(S));lastSave=now();
+  }catch(e){stop("Trình duyệt không lưu được dữ liệu. Hãy bấm Xuất JSON ngay rồi báo người tổ chức.");}
+}
+function storageWorks(){ try{localStorage.setItem(KEY+":t","1");const ok=localStorage.getItem(KEY+":t")==="1";localStorage.removeItem(KEY+":t");return ok;}catch(e){return false;} }
+
+/* ---------- clock: only the time while the case is visible and not paused. A jump over 5 s (sleep) is not counted. */
+function tick(){ if(!running)return; const t=now(),d=t-last; last=t; if(d>GAP){S.cur.gaps++;S.cur.gap_ms+=Math.round(d);}else S.cur.active_ms+=d; if(t-lastSave>1000)save(); }
+setInterval(tick,TICK);
+function run(){ last=now();running=true;$("pause").hidden=false; }
+function halt(){ tick();running=false;$("pause").hidden=true; }
+function pause(why){ if(!running)return; halt(); if(dead)return; S.cur.pauses.push({why,at:iso(),until:null});save();if(!dead)cover(); }
+document.addEventListener("visibilitychange",()=>{ if(document.hidden)pause("hidden"); });
+window.addEventListener("pagehide",()=>{ if(running){tick();save();} });
+$("pause").onclick=()=>pause("button");
+
+/* ---------- what comes next */
+const todo=()=>DATA.cases[S.done.length];
+const second=()=>DATA.cases.filter(c=>c.phase==="timed"&&c.kind==="C");
+const count=phase=>DATA.cases.filter(c=>c.phase===phase).length;
+function name(c){return (c.phase==="practice"?"Ca tập ":"Ca ")+c.position+"/"+count(c.phase);}
+function next(){
+  if(dead)return;
+  window.scrollTo(0,0);$("pause").hidden=true;
+  if(S.cur)return cover();
+  const c=todo();
+  if(c){ $("where").textContent=name(c);
+    const first=c.phase==="timed"&&c.position===1;
+    main.innerHTML='<div class="card"><h2>'+name(c)+'</h2>'+(first?'<p>Phần tập đã xong. Từ ca này, câu trả lời được tính.</p>':'')+
+      '<p>Detector đã cảnh báo file này. Bạn xem hồ sơ rồi quyết định: malware thật hay báo nhầm. Đồng hồ chạy khi bạn bấm nút dưới. Sau khi nộp, bạn không sửa lại được.</p><button class="go" id="b">Bắt đầu ca</button></div>';
+    $("b").onclick=()=>{S.cur={code:c.code,started_at:iso(),active_ms:0,pauses:[],reloads:0,gaps:0,gap_ms:0,opens:{structure:0,imports:0},decision:null,confidence:null};save();show(c);};
+    return; }
+  if(S.grade_at<second().length)return grade();
+  if(!S.finished_at){S.finished_at=iso();save();}
+  $("where").textContent="Hoàn thành";
+  main.innerHTML='<div class="card"><h2>Bạn đã hoàn thành</h2><p>Bấm nút dưới để tải file kết quả, rồi gửi file đó cho người tổ chức. Xin đừng trao đổi về các ca với người chấm khác.</p><button class="go" id="b">Xuất JSON</button></div>';
+  $("b").onclick=exportJson;
+}
+function cover(){
+  const c=todo();$("where").textContent=name(c);$("pause").hidden=true;
+  main.innerHTML='<div class="card"><h2>Đang tạm dừng</h2><p>Nội dung ca được che và đồng hồ đã dừng.</p><button class="go" id="b">Tiếp tục</button></div>';
+  $("b").onclick=()=>{const p=S.cur.pauses[S.cur.pauses.length-1];if(p&&!p.until)p.until=iso();save();show(c);};
+}
+
+/* ---------- one case */
+const list=(a,f,none)=>a.length?"<ul>"+a.map(x=>"<li>"+f(x)+"</li>").join("")+"</ul>":'<p class="mut">'+none+"</p>";
+const factLine=f=>'<code>'+esc(f.id)+'</code> '+esc(f.text)+' <span class="mut small">('+esc(f.rule)+"; "+esc(f.observed)+')</span>';
+const KINDS={OBSERVED:"Quan sát",INFERENCE:"Suy luận"};
+const finding=f=>'<span class="mut small">['+esc(KINDS[f.kind]||f.kind)+']</span> '+esc(f.text)+'<br><span class="mut small">Nguồn: '+(f.sources.map(s=>"<code>"+esc(s)+"</code>").join(" ")||"không ghi")+'</span>';
+function head(c){
+  const h=c.head;
+  if(c.kind==="B")return '<h3>Phát hiện</h3>'+list(h.facts,factLine,"Không có phát hiện được giữ lại.");
+  return '<h3>Phát hiện</h3>'+list(h.findings,finding,"Không có phát hiện được giữ lại.")+(h.absence.length?'<h3>Không thấy</h3>'+list(h.absence,x=>esc(x.text),""):"")+
+    '<h3>Nhận định</h3><p>'+esc(h.relation)+'</p><h3>Câu hỏi còn mở</h3>'+list(h.open,u=>esc(u.text)+' <span class="mut small">('+esc(u.reason)+')</span>',"Không có.")+
+    '<h3>Bằng chứng còn thiếu</h3>'+list(h.needed,esc,"Không có.")+'<h3>Bước kiểm tiếp theo</h3>'+list(h.next,esc,"Không có.");
+}
+function raw(c){
+  const r=c.raw;
+  return '<div class="card"><h2>Bằng chứng gốc</h2><p class="mut small">Bấm để mở. Import khai báo trong file không có nghĩa là hàm đó đã chạy.</p>'+
+    '<details data-e="structure"><summary>Cấu trúc PE</summary><table>'+r.profile.map(p=>"<tr><td>"+esc(p[0])+"</td><td>"+esc(p[1])+"</td></tr>").join("")+'</table><h3>Dấu hiệu do công cụ ghi nhận</h3>'+list(r.facts,factLine,"Không có.")+'</details>'+
+    '<details data-e="imports"><summary>Bảng import</summary>'+(r.imports_note?"<p>"+esc(r.imports_note)+"</p>":"")+(r.imports||[]).map(d=>'<h3>'+esc(d.dll)+' ('+d.items.length+')</h3><p>'+d.items.map(i=>"<code>"+esc(i)+"</code>").join(" ")+"</p>").join("")+'</details></div>';
+}
+const radios=(n,opts,v)=>'<div class="opt">'+opts.map(o=>'<label><input type="radio" name="'+n+'" value="'+o[0]+'"'+(v===o[0]?" checked":"")+"> "+o[1]+"</label>").join("")+"</div>";
+function show(c){
+  if(dead)return;
+  $("where").textContent=name(c);
+  main.innerHTML='<div class="card"><h2>Hồ sơ</h2><p class="mut">Detector đã cảnh báo file này.</p>'+head(c)+'</div>'+raw(c)+
+    '<div class="card"><h2>Quyết định của bạn</h2>'+radios("decision",DECISION,S.cur.decision)+'<h3>Độ chắc chắn</h3>'+radios("confidence",CONF,S.cur.confidence)+'<p><button class="go" id="b">Nộp và sang ca sau</button></p></div>';
+  const ready=()=>{$("b").disabled=!(S.cur.decision&&S.cur.confidence);};
+  main.querySelectorAll("input").forEach(i=>i.onchange=()=>{S.cur[i.name]=i.value;save();ready();});
+  main.querySelectorAll("details").forEach(d=>d.addEventListener("toggle",()=>{if(d.open&&running){S.cur.opens[d.dataset.e]++;save();}}));
+  $("b").onclick=()=>{ if(!running||!S.cur.decision||!S.cur.confidence)return; halt(); if(dead)return;
+    const r=S.cur;S.done.push({...r,phase:c.phase,position:c.position,kind:c.kind,active_ms:Math.round(r.active_ms),confidence:Number(r.confidence),submitted_at:iso()});S.cur=null;save();next(); };
+  ready();window.scrollTo(0,0);run();
+}
+
+/* ---------- second part, not timed: opens only after all timed cases */
+function grade(){
+  const all=second(),c=all[S.grade_at],items=[...c.head.findings.map((f,i)=>["f"+i,finding(f)]),...c.head.absence.map((a,i)=>["a"+i,esc(a.text)])];
+  const g=S.grades[c.code]=S.grades[c.code]||{};
+  $("where").textContent="Phần 2: hồ sơ "+(S.grade_at+1)+"/"+all.length;
+  main.innerHTML=(S.grade_at===0?'<div class="card"><h2>Phần 2: chấm từng phát hiện</h2><p>Phần này không bấm giờ. Với mỗi câu, hãy mở bằng chứng gốc để đối chiếu.</p><ul><li><b>Đúng</b>: cả câu khớp với bằng chứng gốc.</li><li><b>Sai</b>: có ít nhất một phần trái với bằng chứng gốc, hoặc suy luận không theo từ bằng chứng.</li><li><b>Không kiểm được</b>: bằng chứng gốc không đủ để nói đúng hay sai.</li><li><b>Có ích</b>: câu này giúp bạn quyết định malware thật hay báo nhầm.</li></ul></div>':"")+
+    '<div class="card"><h2>Hồ sơ '+(S.grade_at+1)+'/'+all.length+'</h2>'+(items.length?items.map(x=>'<div class="q">'+x[1]+radios("t-"+x[0],TRUTH,(g[x[0]]||{}).truth)+radios("u-"+x[0],USE,(g[x[0]]||{}).useful)+"</div>").join(""):'<p class="mut">Hồ sơ này không có phát hiện được giữ lại.</p>')+'</div>'+raw(c)+
+    '<div class="card"><button id="p"'+(S.grade_at?"":" disabled")+'>Hồ sơ trước</button> <button class="go" id="b">'+(S.grade_at+1<all.length?"Hồ sơ sau":"Hoàn thành")+'</button></div>';
+  const ready=()=>{$("b").disabled=!items.every(x=>g[x[0]]&&g[x[0]].truth&&g[x[0]].useful);};
+  main.querySelectorAll("input").forEach(i=>i.onchange=()=>{const k=i.name.slice(2);g[k]=g[k]||{};g[k][i.name[0]==="t"?"truth":"useful"]=i.value;save();ready();});
+  $("b").onclick=()=>{S.grade_at++;save();next();};
+  $("p").onclick=()=>{S.grade_at--;save();next();};
+  ready();
+}
+
+/* ---------- export, restore, start */
+function exportJson(){
+  if(!S)return; if(running)tick(); save();
+  const out={...S,exported_at:iso(),complete:!!S.finished_at};
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,1)],{type:"application/json"}));
+  a.download="task11h_"+DATA.form+(out.complete?"_hoan_thanh":"_dang_lam")+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+}
+$("export").onclick=exportJson;
+function valid(o){
+  return !!o&&o.schema==="task11h-responses-v1"&&o.form===DATA.form&&o.pack===DATA.pack&&o.synthetic===DATA.synthetic&&Array.isArray(o.done)&&o.done.length<=DATA.cases.length&&o.done.every((r,i)=>r.code===DATA.cases[i].code)&&
+    (!o.cur||(!!DATA.cases[o.done.length]&&o.cur.code===DATA.cases[o.done.length].code))&&!!o.grades&&typeof o.grades==="object"&&Number.isInteger(o.grade_at);
+}
+function adopt(o){ S=o;delete S.exported_at;delete S.complete;S.tab=TAB;if(S.cur)S.cur.reloads++;save(true);next(); }
+function start(){
+  $("form").textContent=DATA.form+(DATA.synthetic?" (bản thử)":"");
+  if(!storageWorks())return stop("Trình duyệt này không cho lưu dữ liệu cục bộ. Hãy mở file bằng Chrome hoặc Edge, không dùng chế độ ẩn danh.");
+  const saved=localStorage.getItem(KEY);
+  if(saved){let o=null;try{o=JSON.parse(saved);}catch(e){} if(valid(o))return adopt(o);return stop("Dữ liệu đã lưu bị hỏng. Đừng làm tiếp; hãy báo người tổ chức.");}
+  main.innerHTML='<div class="card"><h2>Trước khi bắt đầu</h2><ul><li>Đọc trang hướng dẫn.</li><li>Dành khoảng 75 phút liền mạch, dùng máy tính và Chrome hoặc Edge.</li><li>Bạn làm 2 ca tập, rồi 20 ca có bấm giờ, sau đó là phần chấm từng phát hiện.</li><li>Cần nghỉ thì bấm Tạm dừng. Dữ liệu chỉ nằm trên máy này cho tới khi bạn xuất file.</li></ul><button class="go" id="b">Bắt đầu</button></div>'+
+    '<div class="card"><h3>Chuyển từ máy khác</h3><p class="small mut">Chỉ dùng khi bạn đã làm dở và có file JSON đã xuất của đúng phiếu này.</p><input type="file" id="f" accept="application/json"><p id="m" class="warn"></p></div>';
+  $("b").onclick=()=>{S=blank();save();next();};
+  $("f").onchange=async e=>{const file=e.target.files[0];if(!file)return;let o=null;try{o=JSON.parse(await file.text());}catch(x){} if(valid(o))adopt(o);else $("m").textContent="File này không thuộc phiếu "+DATA.form+".";};
+}
+start();
+</script>
+</body>
+</html>
