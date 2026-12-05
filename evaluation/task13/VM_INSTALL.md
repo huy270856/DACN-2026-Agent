@@ -11,7 +11,7 @@ Mọi số liệu trong file này là **VM, CPU only, not comparable with the ho
 - Bundle `feat/task13-finalize` ở HEAD `7740bef`; script ở `d216be7` và `b71a497`.
 - `SHA256SUMS.txt` khớp ở cả hai pha.
 
-Log nằm ở `vm_logs/`, đã che tên. Hai điều cần biết khi đọc:
+Log đã che tên. Trong Git chỉ có 3 file JSON ở `vm_logs/`: `summary_precheck.json`, `summary_full.json` và `ram_measure_vm.json`. Các file `*.log` bị `.gitignore` nên chỉ nằm ở máy local (`D:\dacn_task13m_share\out`); trích đoạn cần thiết chép ở mục 1 và 2. Hai điều cần biết khi đọc:
 - Username trên máy ảo là `test`, mà script lúc đó che theo chuỗi con. Vì vậy trong log, `unittest` và `test_…` hiện thành `unit<user>` và `<user>_…`. Nội dung không mất, chỉ khó đọc. Script đã sửa để chỉ che theo dạng đường dẫn và theo ranh giới từ.
 - Log case/context JSON không được chép.
 
@@ -23,7 +23,7 @@ Log nằm ở `vm_logs/`, đã che tên. Hai điều cần biết khi đọc:
 | clone từ bundle, `core.autocrlf=true` | PASS. HEAD khớp `7740bef`; replay pin exit 0 |
 | `setup.cmd <model>` | **FAIL** (exit 1, 456 s). Model được cài đúng SHA, nhưng self-test fail 1 test, xem mục 1 |
 | `setup.cmd <model sửa 1 byte>` | PASS. Bị từ chối (exit 1); model đã cài giữ nguyên |
-| unittest | exit 0 (24 s) |
+| unittest | exit 0 (24 s). Đây là lần chạy riêng, sau khi self-test trong `setup.cmd` đã fail: test_08 không bị lỗi ở lần này, đúng với giả thuyết phụ thuộc thời gian |
 | `scan --fast`, 20 file System32 (bản chép, chỉ đọc) | PASS. 20/20 benign, MONITOR; 418,6 s, tức 20,9 s/file (host: 6,5 s/file) |
 | dashboard / `--demo-replay` | PASS. `/` và `/api/v1/files` đều 200; sẵn sàng sau 1,1 s và 0,6 s; chỉ nghe 127.0.0.1 |
 | RAM theo 1a, bộ `--worst`, mức 640 MiB | Đỉnh: detector 303, structure 302, imports 209, evidence 190 MiB. Breakaway 0; không có MEMORY_LIMIT. Một lần TIMEOUT, xem mục 3 |
@@ -33,7 +33,7 @@ Log nằm ở `vm_logs/`, đã che tên. Hai điều cần biết khi đọc:
 ## 1. Self-test fail trên VM: `test_08_process_exits_while_collecting`
 
 - Test cũ chạy một tiến trình con `sleep(0.4)`, rồi cha chờ 0,7 s và giả định con đã thoát.
-- Trên máy ảo, Python khởi động chậm hơn 0,3 s, nên lúc collect con vẫn còn sống. Kết quả là `'SUCCESS' != 'FAILED'`.
+- Trên máy ảo, Python khởi động chậm hơn 0,3 s, nên lúc collect con vẫn còn sống. Kết quả là `'SUCCESS' != 'FAILED'`. Trích log setup (đã che tên): `FAIL: test_08_process_exits_while_collecting ... AssertionError: 'SUCCESS' != 'FAILED'`, rồi `FAILED (failures=1, skipped=3)` trên 130 test.
 - Đây là lỗi của test, phụ thuộc tốc độ máy, không phải lỗi sản phẩm. Nhưng nó khiến người cài mới thấy "Cài đặt CHƯA xong".
 - Đã sửa:
   - con chạy `pass`;
@@ -43,7 +43,7 @@ Log nằm ở `vm_logs/`, đã che tên. Hai điều cần biết khi đọc:
 
 ## 2. Agent trên CPU: hết giờ, fail-closed
 
-- `Ollama inference failed: TimeoutError` sau 105 s.
+- `Ollama inference failed: TimeoutError` sau 105 s. Trích log: `overall_status: INVESTIGATION_INCOMPLETE`, `recommendation_action: MANUAL_REVIEW`, `trusted_collection` gồm 6 tool, tất cả `outcome: SUCCESS`.
 - 6 tool thu thập tin cậy đều SUCCESS. Detector ra benign, raw score 0,005086 (không phải xác suất).
 - Không có final hợp lệ, nên hệ thống đề xuất MANUAL_REVIEW. Đây là fail-closed, đúng thiết kế.
 - KHÔNG nới timeout. Kết luận: trên máy chỉ có CPU (6 lõi ảo), Agent v5 với qwen3.5:4b không chạy xong trong budget hiện tại. Phần `scan --fast`, tức detector và các tool, vẫn dùng được.

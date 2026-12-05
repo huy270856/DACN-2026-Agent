@@ -66,9 +66,14 @@ function Hide-Names([string]$t) {
     # Only path forms of the user name (\Users\<name>\, also JSON-escaped) and the machine name on word
     # boundaries: a short name such as "test" must not turn "unittest" into "unit<user>".
     if (-not $t) { return $t }
+    if ($env:USERPROFILE) {   # the profile folder first (may differ from USERNAME), plain and JSON-escaped
+        $prof = $env:USERPROFILE.TrimEnd('\')
+        foreach ($form in @($prof, $prof.Replace('\', '\\'), $prof.Replace('\', '/'))) {
+            $t = [regex]::Replace($t, '(?i)' + [regex]::Escape($form) + '(?![\w.-])', '<home>')
+        }
+    }
     $u = [regex]::Escape($env:USERNAME)
-    $t = [regex]::Replace($t, '(?i)(\\+Users\\+)' + $u + '(?=\\|/|"|$)', '$1<user>')
-    $t = [regex]::Replace($t, '(?i)(/Users/)' + $u + '(?=/|"|$)', '$1<user>')
+    $t = [regex]::Replace($t, '(?i)([\\/]+Users[\\/]+)' + $u + '(?![\w.-])', '$1<user>')
     if ($env:COMPUTERNAME) { $t = [regex]::Replace($t, '(?i)\b' + [regex]::Escape($env:COMPUTERNAME) + '\b', '<host>') }
     return $t
 }
