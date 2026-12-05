@@ -80,10 +80,10 @@ Các kết quả âm được giữ nguyên:
 ```powershell
 .\setup.cmd C:\duong\dan\model_lightgbm.txt   # tạo .venv, cài thư viện, cài model, chạy self-test
 .\.venv\Scripts\Activate.ps1
-python -m dacn --home .\dacn_data scan --dir C:\path	oolder --fast        # quét nhanh, chưa gọi AI
+python -m dacn --home .\dacn_data scan --dir C:\path\to\folder --fast        # quét nhanh, chưa gọi AI
 python -m dacn --home .\dacn_data watch --dir .\lab --lab-root .\lab --fast --duration 600
 python -m dacn --home .\dacn_data dashboard                                  # mở http://127.0.0.1:8765/
-python -m dacn --home .\dacn_data investigate --file C:\path	oile.exe     # có Agent, mặc định v5.2
+python -m dacn --home .\dacn_data investigate --file C:\path\to\file.exe     # có Agent, mặc định v5.2
 python -m dacn --home .\dacn_data prevention list                            # duyệt chặn chỉ qua CLI
 ```
 
