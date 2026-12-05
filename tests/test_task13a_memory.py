@@ -97,7 +97,7 @@ def test_job_has_the_limit_and_no_breakaway(tmp_path):
         from evaluation.task13.ram_measure import _Ext
         ext = _Ext()
         assert job.api.QueryInformationJobObject(job.handle, 9, ctypes.byref(ext), ctypes.sizeof(ext), None)
-        assert ext.basic.flags & 0x200 and ext.job_memory == EC.JOB_MEMORY_LIMIT_BYTES == 384 * 1024 * 1024
+        assert ext.basic.flags & 0x200 and ext.job_memory == EC.JOB_MEMORY_LIMIT_BYTES == 640 * 1024 * 1024
         assert ext.basic.flags & (0x800 | 0x1000) == 0   # BREAKAWAY_OK / SILENT_BREAKAWAY_OK never set
     finally:
         job.close()
@@ -133,3 +133,29 @@ def test_detector_stopped_by_memory_shows_scan_error_never_no_alert(tmp_path, mo
     assert inv.read_prediction_evidence(state) is None   # D7/D9 committed no detector evidence
     runs = [r for r in state["tool_runs"] if r["tool"] != "context_collector"]
     assert runs and all(r.get("status") != "SUCCESS" for r in runs)
+
+
+# Review L1: the completion-port message is not guaranteed. Simulate a lost message: a tool that grows step by step
+# until the limit, then exits non-zero, must still be MEMORY_LIMIT (from PeakJobMemoryUsed), not a generic failure.
+def test_lost_port_message_still_reports_memory_limit_from_the_peak(tmp_path, monkeypatch):
+    monkeypatch.setattr(EC, "JOB_MEMORY_LIMIT_BYTES", LIMIT, raising=False)
+    monkeypatch.setattr(EC.WindowsJob, "memory_limit_hit", lambda self: False, raising=False)
+    tool = _script(tmp_path, "tool.py", """
+        import sys
+        keep = []
+        try:
+            while True:
+                keep.append(bytearray(1024 * 1024))
+        except MemoryError:
+            sys.exit(3)
+        """)
+    res = _run(tmp_path, [PY, "-I", tool])
+    assert (res.outcome, res.error_code) == ("FAILED", "MEMORY_LIMIT") and res.cleanup_status == "COMPLETE"
+
+
+def test_control_ordinary_failure_far_below_the_limit_stays_provider_failed(tmp_path, monkeypatch):
+    """Control: a non-zero exit with low memory is not relabelled."""
+    monkeypatch.setattr(EC, "JOB_MEMORY_LIMIT_BYTES", LIMIT, raising=False)
+    tool = _script(tmp_path, "tool.py", "import sys\nsys.exit(4)\n")
+    res = _run(tmp_path, [PY, "-I", tool])
+    assert (res.outcome, res.error_code) == ("FAILED", "PROVIDER_FAILED")

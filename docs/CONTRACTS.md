@@ -32,12 +32,13 @@ Giới hạn 8 MiB (TASK 13A-1, Bậc 1b/1c, 2026-12-05):
 
 ## 13A-1 Bậc 1a. `execution-control-v1.1` (D6, 2026-12-05, Owner duyệt)
 
-- Mỗi lần D6 chạy một tool, cả nhóm tiến trình (gated worker, adapter, conhost và mọi tiến trình con, cháu) nằm trong một Job có `JOB_OBJECT_LIMIT_JOB_MEMORY` = **384 MiB**. Không cấp quyền breakaway.
+- Mỗi lần D6 chạy một tool, cả nhóm tiến trình (gated worker, adapter, conhost và mọi tiến trình con, cháu) nằm trong một Job có `JOB_OBJECT_LIMIT_JOB_MEMORY` = **640 MiB**. Không cấp quyền breakaway.
 - Khi chạm giới hạn: Windows làm lệnh cấp phát thất bại và báo qua completion port của Job. D6 dừng cả cây tiến trình và ghi receipt `FAILED`, lỗi `MEMORY_LIMIT` (wire: `memory_limit`), kể cả khi tool vẫn thoát mã 0. Không có evidence nào được commit.
 - Nếu detector bị dừng vì RAM, file hiện "Lỗi quét" kèm câu dễ hiểu, không bao giờ là "Chưa thấy cảnh báo".
 - Môi trường analyzer (`clean_environment`) thêm `OPENBLAS_NUM_THREADS`, `OMP_NUM_THREADS`, `MKL_NUM_THREADS` = 1.
   - Đỉnh RAM của detector giảm từ 1147 xuống 182 MiB.
   - Raw score giống hệt từng bit trên 19 file DEV và 1000 bản ghi EMBER (`evaluation/task13/threads_equivalence.json`).
-- Mức 384 MiB bằng 2 lần đỉnh đo được (182 MiB), làm tròn lên bội số của 128 MiB. Đây là mức TẠM, mới đo trên một máy DEV và chưa đo trong venv; phải đo lại ở 13B.
+- Mức 640 MiB bằng 2 lần đỉnh lớn nhất đo được (303 MiB, trên bộ ca xấu nhất ≤ 8 MiB), làm tròn lên bội số của 128 MiB. Trước review là 384 MiB, khi đó chỉ dựa trên file System32 thường (182 MiB). Đây là mức TẠM, mới đo trên một máy DEV và chưa đo trong venv; phải đo lại ở 13B.
 - Schema tool, D4 và D7 không đổi.
-- Review: đỉnh tới 303 MiB trên file 8 MiB nhiều chuỗi (79 % giới hạn), nên phải đo lại nhóm file này ở 13B. Giới hạn đã biết: thông báo qua completion port không bảo đảm sẽ tới; nếu mất, và tool nuốt lỗi cấp phát rồi thoát mã 0, kết quả có thể là SUCCESS.
+- Không chỉ dựa vào thông báo của completion port, vì Windows không bảo đảm thông báo sẽ tới. Khi tool thoát mã khác 0 mà `PeakJobMemoryUsed` đã nằm trong khoảng 8 MiB dưới giới hạn, D6 vẫn ghi `MEMORY_LIMIT`.
+- Còn lại một hạn chế: nếu mất thông báo, tool nuốt lỗi cấp phát rồi thoát mã 0, và đỉnh bộ nhớ còn xa giới hạn (một lần cấp phát lớn bị từ chối), D6 có thể ghi SUCCESS.

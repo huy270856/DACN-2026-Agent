@@ -77,7 +77,7 @@ Bước 1: xác minh nguyên nhân phần cố định khoảng 1,1 GiB.
   - Biến chưa xác định: chưa tách xem biến nào trong ba biến gây ra mức giảm.
 
 Bước 2–3:
-- `JOB_OBJECT_LIMIT_JOB_MEMORY` = 384 MiB, tức 2 × 182 MiB làm tròn lên bội số của 128 MiB.
+- `JOB_OBJECT_LIMIT_JOB_MEMORY` = 640 MiB, tức 2 × 303 MiB (đỉnh trên bộ ca xấu nhất) làm tròn lên bội số của 128 MiB. Bản đầu của 1a đặt 384 MiB, chỉ dựa trên file thường; mức này đã được sửa sau review M1, xem bên dưới.
 - Completion port được gắn trước khi tiến trình nào vào Job. D6 kiểm port trong vòng chờ và một lần nữa lúc dọn: nếu đã chạm giới hạn thì dừng cả Job và ghi `FAILED`/`MEMORY_LIMIT`.
 - `prepare_t0` nay ghi mã lỗi của tool vào `error` (trước đây là `None` với tool chạy xong nhưng FAILED). Dashboard có câu riêng: "Hệ thống chưa quét xong file này vì bước kiểm tra cần nhiều bộ nhớ hơn mức cho phép."
 
@@ -92,10 +92,27 @@ Bước 4, test (`tests/test_task13a_memory.py`, 6 test). 5 test fail trên c7c1
 Thời gian: sau khi cố định số luồng, detector và structure nhanh hơn, không chậm đi (bảng ở mục "Thời gian detector và structure" bên dưới).
 
 Ghi nhận từ review 1a (PASS, không chặn):
-- M1: đỉnh 182 MiB đo trên file System32 thường. Review đo thêm 6 bản notepad đệm đến 8 MiB, chứa nhiều chuỗi, đặt giới hạn tạm 4 GiB: detector và structure đạt đỉnh tới **303 MiB**, tức 79 % mức 384 MiB. Biên thực vì vậy hẹp hơn "2 lần". Không file nào vượt giới hạn; nếu vượt thì kết quả là fail-closed ("Lỗi quét"). Lần đo lại ở 13B phải có nhóm file nhiều chuỗi này, nhất là khi chạy trong venv.
-- L1 (giới hạn đã biết): theo tài liệu Windows, thông báo qua completion port không được bảo đảm sẽ tới. Nếu thông báo bị mất, và tool nuốt lỗi cấp phát rồi thoát mã 0, D6 sẽ ghi SUCCESS thay vì MEMORY_LIMIT.
+- M1: mức 384 MiB được đặt theo file System32 thường (đỉnh 182 MiB). Trên file 8 MiB nhiều chuỗi, đỉnh lên tới 303 MiB, tức 79 % giới hạn, nên biên không phải 2 lần. **Đã sửa:**
+  - đo lại trên bộ ca xấu nhất ≤ 8 MiB (`ram_measure.py --worst`), đặt giới hạn tạm 4 GiB, ra `ram_measure_worst.json`; bộ này gồm cả 25 file cũ;
+  - đặt lại mức là 640 MiB;
+  - chạy lại ở mức 640 MiB, ra `ram_measure_worst_640.json`: mọi kết quả trùng với lần chạy 4 GiB, không có lần nào `MEMORY_LIMIT`.
 
-**Mức 384 MiB là TẠM.** Mới đo trên một máy (16 CPU logic, Python gốc, không có venv). Ở 13B phải đo lại trên máy sạch và trong venv thật trước khi coi là cố định.
+  Bộ ca xấu nhất, tự tạo từ notepad.exe và chỉ cho phân tích, không bao giờ chạy. Số trong ngoặc là đỉnh RAM cả Job lớn nhất trong các tool chạy trên file đó:
+  - 4 file đệm đến 8 MiB nhiều chuỗi: chuỗi ngắn "abcde\0" (303 MiB), URL (263 MiB), ASCII ngẫu nhiên (252 MiB), một chuỗi dài (252 MiB);
+  - file entropy cao 8 MiB và file khai `SizeOfImage` vượt EOF: có sẵn từ bộ cũ;
+  - `NumberOfSections` = 65535: LIEF chỉ đọc 1000 section đầu, đó là mức tối đa parser cho phép (273 MiB);
+  - bảng import 100 DLL × 1000 hàm = 100 000 import: LIEF đọc đủ, detector 163 MiB. `imports_table_adapter` từ chối do vượt ngân sách số mục, ra FAILED, đúng thiết kế fail-closed;
+  - resource lồng sâu 3000 tầng: LIEF đọc được (134 MiB). Ở 20 000 tầng, LIEF làm tiến trình detector crash. Kết quả là FAILED (fail-closed, "Lỗi quét") ở 103 MiB, không liên quan giới hạn RAM.
+
+  | Công cụ | Đỉnh lớn nhất (MiB), giới hạn 4 GiB |
+  |---|---|
+  | detector | 303 |
+  | structure | 303 |
+  | imports | 208 |
+  | evidence | 189 |
+- L1: Windows không bảo đảm thông báo qua completion port sẽ tới. **Đã sửa một phần:** khi tool thoát mã khác 0, D6 đọc `PeakJobMemoryUsed`; nếu đỉnh nằm trong khoảng 8 MiB dưới giới hạn thì vẫn ghi `MEMORY_LIMIT`. Có test giả lập mất thông báo, và test đối chứng cho lỗi thường vẫn ra `PROVIDER_FAILED`. Hạn chế còn lại: nếu mất thông báo, tool nuốt lỗi rồi thoát mã 0, và đỉnh còn xa giới hạn, D6 có thể ghi SUCCESS.
+
+**Mức 640 MiB là TẠM.** Mới đo trên một máy (16 CPU logic, Python gốc, không có venv). Ở 13B phải đo lại trên máy sạch và trong venv thật trước khi coi là cố định.
 
 ## Thời gian detector và structure trước và sau khi cố định số luồng = 1 (19 file DEV, DEV)
 

@@ -22,7 +22,8 @@ import time
 # and every descendant), and native thread pools pinned to 1 in the analyzer environment. TEMPORARY value: measured on
 # one DEV machine only (evaluation/task13/RAM_PROPOSAL.md); re-measure on a clean machine and in a real venv (13B).
 EXECUTION_CONTROL_VERSION = 'execution-control-v1.1'
-JOB_MEMORY_LIMIT_BYTES = 384 * 1024 * 1024
+JOB_MEMORY_LIMIT_BYTES = 640 * 1024 * 1024   # 2 x 303 MiB worst-case peak (review M1), rounded up to 128 MiB
+PEAK_MARGIN_BYTES = 8 * 1024 * 1024   # review L1: peak this close to the limit counts as a hit
 NATIVE_THREAD_VARS = {'OPENBLAS_NUM_THREADS': '1', 'OMP_NUM_THREADS': '1', 'MKL_NUM_THREADS': '1'}
 _JOB_OBJECT_MSG_JOB_MEMORY_LIMIT = 10
 
@@ -86,6 +87,8 @@ class WindowsJob:
 
         self.port = None
         self.memory_limit_seen = False
+        self.memory_limit_bytes = memory_limit_bytes
+        self._extended = ExtendedLimits
         self.handle = self.api.CreateJobObjectW(None, None)
         if not self.handle:
             raise ctypes.WinError(ctypes.get_last_error())
@@ -109,6 +112,16 @@ class WindowsJob:
             error = ctypes.WinError(ctypes.get_last_error())
             self.close()
             raise error
+
+    def peak_job_memory(self):
+        """PeakJobMemoryUsed from JOBOBJECT_EXTENDED_LIMIT_INFORMATION (does not depend on port delivery)."""
+        info = self._extended()
+        if not self.api.QueryInformationJobObject(self.handle, 9, ctypes.byref(info), ctypes.sizeof(info), None):
+            raise ctypes.WinError(ctypes.get_last_error())
+        return info.peak_job
+
+    def peak_near_limit(self):
+        return bool(self.memory_limit_bytes) and             self.peak_job_memory() >= self.memory_limit_bytes - PEAK_MARGIN_BYTES
 
     def memory_limit_hit(self):
         """Drain the completion port without waiting; True once the job-wide memory limit was reached."""
@@ -159,7 +172,7 @@ def clean_environment(workdir: Path):
 
     v1.1: native thread pools (OpenBLAS/OpenMP/MKL) pinned to 1. Set here, the one place every adapter's environment
     is built, so it reaches the adapter before any native library loads and never changes the parent process.
-    Measured: peak job memory of the detector 1147 -> 182 MiB, raw score bit-identical (threads_equivalence.json).
+    Measured: peak job memory of the detector 1147 -> 182 MiB on ordinary files (303 MiB worst case <= 8 MiB), raw score bit-identical (threads_equivalence.json).
     """
     env = {k: os.environ[k] for k in ('SystemRoot', 'WINDIR') if k in os.environ}
     env.update(TEMP=str(workdir), TMP=str(workdir), PYTHONIOENCODING='utf-8', **NATIVE_THREAD_VARS)
@@ -271,6 +284,9 @@ class ExecutionControl:
                 cleanup = 'COMPLETE'
                 try:   # a limit hit just before exit still counts: the output may be incomplete
                     if job is not None and job.memory_limit_hit() and outcome not in ('CANCELLED',):
+                        outcome, error = 'FAILED', 'MEMORY_LIMIT'
+                    # The port message is not guaranteed: an abnormal end with the peak at the limit is a hit too.
+                    elif job is not None and error == 'PROVIDER_FAILED' and job.peak_near_limit():
                         outcome, error = 'FAILED', 'MEMORY_LIMIT'
                 except OSError:
                     pass
