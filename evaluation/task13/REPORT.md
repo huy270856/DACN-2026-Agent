@@ -9,7 +9,7 @@ Nguyên nhân gốc: `_in_scope` của v1.1 chỉ coi claim là tên module khi 
 Quy tắc v1.2, xem thêm docs/CONTRACTS.md:
 - Tên có đuôi module được so nguyên tên.
 - Tên không đuôi trùng gốc tên của module đã khai báo thì bị bác.
-- Dạng qualified (`\ / ! ::`, và `module.API`) cần phạm vi phủ đúng module đó. Dạng mơ hồ bị loại `UNPARSEABLE`.
+- Claim phải khớp ngữ pháp allowlist: API hoặc tiền tố API, có thể có một `*` ở cuối; tên module; `module` + `! \ ::` + API; hoặc `module.API`. Dạng qualified cần phạm vi phủ đúng module đó. Mọi chuỗi khác là `UNPARSEABLE`. Riêng dạng `x*`: v1.1 so `startswith("x*")` nên không bao giờ khớp, và claim luôn được chấp nhận. Đây là lỗi thật. Ở v1.2, `*` được bỏ đi rồi kiểm như tiền tố. Trong dữ liệu TASK 11 có 0 claim chứa `*`.
 - Bảng bị cắt thì loại `TABLE_TRUNCATED`.
 
 Lệch so với câu "hành vi với tên API thuần không đổi": khi bảng import bị cắt, tên API thuần cũng bị loại. Planner đã chấp nhận điểm này vì nó chặt hơn (fail-closed). Như vậy câu đó chỉ đúng khi bảng import đầy đủ.
@@ -22,6 +22,7 @@ Chẩn đoán DEV (chỉ đọc trace `D:\dacn_task11\runs`; trace không bị s
 |---|---|---|---|---|---|---|
 | `absence_v12_diag.json` (88a625d) | 259 | 61 | 31 | 31/31 | 11 → 10 | 3 |
 | `absence_v12_diag_r2.json` (sau review) | 259 | 61 | 31 | 31/31 | 11 → 10 | 6 |
+| `absence_v12_diag_r3.json` (ngữ pháp allowlist) | 259 | 61 | 31 | 31/31 | 11 → 10 | 6 (giống r2) |
 
 - Chỉ 1 claim đổi từ chấp nhận sang loại: `kernel32.dll\CreateRemoteThread` ở E1-042 seed 7, phạm vi VCRUNTIME140.dll. Các claim đổi còn lại chỉ đổi lý do loại, từ OUT_OF_SCOPE sang UNPARSEABLE; cả hai version đều loại.
 - 30 claim không chấm lại được, vì chúng bị loại trước bước xét phạm vi (UNKNOWN_SCOPE_REF, SCOPE_NOT_EXHAUSTED). v1.2 không đổi các claim này.

@@ -41,7 +41,7 @@ CHANGED = [
     # qualified module + API
     ("kernel32.dll\\CreateRemoteThread", DLL_SCOPE, False, "OUT_OF_SCOPE"),   # the TASK 11 trace case
     ("kernel32.dll!CreateRemoteThread", DLL_SCOPE, False, "OUT_OF_SCOPE"),
-    ("kernel32/VirtualAllocEx", DLL_SCOPE, False, "OUT_OF_SCOPE"),
+    ("kernel32/VirtualAllocEx", DLL_SCOPE, False, "UNPARSEABLE"),   # "/" is not in the allowlist grammar
     ("ws2_32\\WSAStartup", DLL_SCOPE, False, "CONTRADICTED"),
     ("WS2_32.dll!WSAStartup", DLL_SCOPE, False, "CONTRADICTED"),
     # malformed
@@ -122,5 +122,31 @@ def test_truncated_table_rejects_bare_claims(claim, entry):
 
 @pytest.mark.parametrize("claim", ["ws2_32.connect", "ws2_32.dll::connect", "WS2_32.dll.connect"])
 def test_true_qualified_spellings_are_still_accepted(claim):
+    ab = _judge(claim, DLL_SCOPE, _payload())
+    assert ab["accepted"] and not ab["rejected"]
+
+
+# Review of 0afa464 (Low): allowlist grammar instead of a list of bad separators; one trailing * is a prefix mark.
+CHANGED_GRAMMAR = [
+    ("kernel32:CreateRemoteThread", DLL_SCOPE, "UNPARSEABLE"),
+    ("kernel32->CreateRemoteThread", DLL_SCOPE, "UNPARSEABLE"),
+    ("kernel32#CreateRemoteThread", DLL_SCOPE, "UNPARSEABLE"),
+    ("kernel32*", DLL_SCOPE, "CONTRADICTED"),
+    ("WSA*", DLL_SCOPE, "CONTRADICTED"),          # v1.1 compared startswith("wsa*"): never matched, so accepted
+    ("ws2_32.dll!WSA*", DLL_SCOPE, "CONTRADICTED"),
+    ("W*SA", DLL_SCOPE, "UNPARSEABLE"),
+    ("WSA**", DLL_SCOPE, "UNPARSEABLE"),
+    ("Create(Remote)Thread", DLL_SCOPE, "UNPARSEABLE"),
+]
+
+
+@pytest.mark.parametrize("claim, entry, reason", CHANGED_GRAMMAR)
+def test_allowlist_grammar(claim, entry, reason):
+    ab = _judge(claim, entry, _payload())
+    assert not ab["accepted"] and ab["rejected"][0]["reason"].startswith(reason)
+
+
+@pytest.mark.parametrize("claim", ["send*", "ws2_32.dll!send*", "Get@4", "?send@@YAXXZ", "send$"])
+def test_allowlist_grammar_controls(claim):
     ab = _judge(claim, DLL_SCOPE, _payload())
     assert ab["accepted"] and not ab["rejected"]
