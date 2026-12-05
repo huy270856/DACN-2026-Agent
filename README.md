@@ -27,8 +27,8 @@ flowchart LR
 
 ## Tuần này (TASK 11 → 12)
 
-- TASK 11 đo AI trên file lành tính: AI làm tăng số file phải xem lại so với chỉ dùng detector (31–32 so với 0 trên 100 file). Thử cho SLM đọc mã dịch ngược (11C) cũng FAIL ở cổng 1A, và nghiên cứu phụ 11C-R dừng ở INSUFFICIENT_DATA. Pilot chấm của người (11H) dừng ở NOT_RUN vì file trả về không dùng được.
-- Vì vậy TASK 12 đổi cách dùng AI: quét nhanh `--fast` chỉ dùng detector và công cụ tĩnh, khoảng 6,5 s mỗi file; AI chỉ chạy khi người dùng bấm "Nhờ AI điều tra".
+- TASK 11 đo AI trên file lành tính: AI làm tăng số file phải xem lại so với chỉ dùng detector (31–32 so với 0 trên 100 file), và E2 về ngữ cảnh vị trí không đạt. Thử cho SLM đọc mã dịch ngược (11C) cũng FAIL ở cổng 1A, và nghiên cứu phụ 11C-R dừng ở INSUFFICIENT_DATA. Pilot chấm của người (11H) dừng ở NOT_RUN vì file trả về không dùng được.
+- Vì vậy TASK 12 đổi cách dùng AI: quét nhanh `--fast` chỉ dùng detector và công cụ tĩnh, trung vị khoảng 6,3 s mỗi file (6,6 s nếu tính cả khởi động CLI; DEV, 20 file lành tính System32, đo 1 lần); AI chỉ chạy khi người dùng bấm "Nhờ AI điều tra".
 - Có dashboard local tiếng Việt (danh sách, chi tiết file, nhật ký) và `watch` tự quét lại file sau khi chép xong nên không bỏ sót file đang được ghi.
 - Toàn bộ test: 1407 passed, 0 failed, 4 skipped.
 
@@ -55,11 +55,12 @@ Detector LightGBM trên EMBER2018 test (200k feature record, ngưỡng chọn tr
 Các kết quả âm được giữ nguyên:
 - TASK 08: khi có fact cấu trúc, Agent không hơn rule tất định, chênh lệch nằm trong nhiễu ([REPORT](evaluation/task08/REPORT.md)).
 - TASK 11: trên 100 file lành tính, số file cần xem lại là detector 0, rule 96, Agent 31/32 (hai seed); 66/100 file đổi hành động giữa hai seed ([REPORT](evaluation/task11/REPORT.md)).
+- TASK 11 E2 (nhạy với ngữ cảnh vị trí): KHÔNG ĐẠT. Đối chứng bị nâng mức 9/10 trong khi ngưỡng là ≤ 1/10, và có 1 ca đề xuất BLOCK trên file lành tính đặt dưới tên file hệ thống.
 - TASK 11C cổng 1A: FAIL. Số hàm đúng hoàn toàn trên 120: rule 105, SLM có mã 92 ([REPORT](evaluation/task11c/REPORT.md)). 11C-R: INSUFFICIENT_DATA. 11H: NOT_RUN.
 
 Đến nay chưa có bằng chứng SLM 4B cộng thêm giá trị phát hiện so với rule hay detector. Trong sản phẩm nó được giữ ở vai trò đọc lại và viết nhận xét khi người dùng yêu cầu.
 
-Đo vận hành (DEV, 20 file lành tính System32, 1 lần): `scan --fast` khoảng 6,5 s mỗi file; một lần điều tra v5.2 mất khoảng 40–80 s trên RTX 3070 8 GB ([fast_timing.json](evaluation/task12/fast_timing.json)).
+Đo vận hành: `scan --fast` trung vị khoảng 6,3 s mỗi file (6,6 s nếu tính cả khởi động CLI; DEV, 20 file lành tính System32, đo 1 lần; [fast_timing.json](evaluation/task12/fast_timing.json)). `scan` đầy đủ với Agent v5.2 (không phải bấm từ dashboard) có p50/p95 là 41,1/56,8 s (seed 42) và 43,4/61,6 s (seed 7) trên 100 file lành tính, RTX 3070 8 GB ([TASK 11 REPORT](evaluation/task11/REPORT.md)).
 
 ## Cài đặt và sử dụng
 
@@ -69,7 +70,7 @@ Cần Windows, Python 3.12 và Ollama chạy trên loopback với model `qwen3.5
 pip install -r requirements.txt
 python -m dacn --home .\dacn_data scan --dir C:\path\to\folder --fast        # quét nhanh, chưa gọi AI
 python -m dacn --home .\dacn_data watch --dir .\lab --lab-root .\lab --fast --duration 600
-python -m dacn --home .\dacn_data dashboard                                  # mở http://127.0.0.1
+python -m dacn --home .\dacn_data dashboard                                  # mở http://127.0.0.1:8765/
 python -m dacn --home .\dacn_data investigate --file C:\path\to\file.exe     # mặc định v5.2
 python -m dacn --home .\dacn_data prevention list                            # duyệt chặn chỉ qua CLI
 python -m pytest -q
@@ -85,7 +86,7 @@ File lớn hơn 8 MiB hiện bị báo lỗi quét thay vì được định dan
 
 ## Lộ trình
 
-TASK 13 là task cuối: sửa câu "không thấy module" bị chấm sai, đọc file có giới hạn và cho file trên 8 MiB một trạng thái riêng thay vì lỗi, chuẩn bị đề xuất giới hạn RAM cho analyzer để Owner duyệt. Sau đó dự án đóng về mặt kỹ thuật. Chi tiết ở [`docs/ROADMAP.md`](docs/ROADMAP.md).
+TASK 13 là task cuối: sửa câu "không thấy module" bị chấm sai, đọc file có giới hạn và cho file trên 8 MiB một trạng thái riêng thay vì lỗi, chuẩn bị đề xuất giới hạn RAM cho analyzer để nhóm duyệt. Sau đó dự án đóng về mặt kỹ thuật. Chi tiết ở [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Tài liệu
 
