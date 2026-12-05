@@ -27,20 +27,28 @@ def install(source, target: Path = None, manifest: Path = None) -> str:
     target = Path(target or inv.MODEL_PATH)
     manifest = Path(manifest or inv.MANIFEST_PATH)
     want = json.loads(manifest.read_text(encoding="utf-8"))["model_sha256"].lower()
-    source = Path(source)
+    source = Path(source).resolve()   # a relative path means the caller's current folder
     if not source.is_file():
         raise ValueError(f"Không tìm thấy file model: {source}")
     tmp = target.with_name(target.name + ".installing")
-    shutil.copyfile(source, tmp)
-    got = _sha256(tmp)   # check the copy, not the source: what is installed is what was checked
-    if got != want:
-        tmp.unlink()
-        raise ValueError(f"SHA-256 của model không khớp manifest, KHÔNG cài. Cần {want}, file này là {got}.")
-    os.replace(tmp, target)
+    try:
+        shutil.copyfile(source, tmp)
+        got = _sha256(tmp)   # check the copy, not the source: what is installed is what was checked
+        if got != want:
+            raise ValueError(f"SHA-256 của model không khớp manifest, KHÔNG cài. Cần {want}, file này là {got}.")
+        os.replace(tmp, target)
+    finally:
+        if tmp.exists():   # never leave a partial or rejected copy behind
+            tmp.unlink()
     return got
 
 
 def main(argv=None):
+    for stream in (sys.stdout, sys.stderr):   # review M1: a redirected cp1252 stream must not turn success into exit 1
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
     argv = sys.argv[1:] if argv is None else argv
     if len(argv) != 1:
         print("Cách dùng: python -m dacn.install_model <đường dẫn tới model_lightgbm.txt do nhóm chia sẻ>",

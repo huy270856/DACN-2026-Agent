@@ -65,3 +65,50 @@ def test_wrong_source_is_refused_even_when_a_good_model_is_already_installed(tmp
     with pytest.raises(ValueError):
         IM.install(src, target, manifest)
     assert target.read_bytes() == b"locked model bytes"   # the good model stays
+
+
+@pytest.mark.parametrize("encoding", ["cp1252", "cp437"])
+def test_cli_success_survives_a_redirected_legacy_codepage(tmp_path, encoding):
+    """Review M1: the model is installed, so the exit code must be 0 even when the message cannot be encoded."""
+    import os
+    import subprocess
+    import sys
+    src, target, manifest = _setup(tmp_path)
+    target.parent.mkdir()
+    code = ("import sys; from pathlib import Path; from dacn import install_model as IM, investigation as inv; "
+            f"inv.MODEL_PATH = Path(r'{target}'); inv.MANIFEST_PATH = Path(r'{manifest}'); "
+            f"sys.exit(IM.main([r'{src}']))")
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONUTF8", "PYTHONIOENCODING")}
+    env["PYTHONIOENCODING"] = encoding
+    r = subprocess.run([sys.executable, "-c", code], cwd=REPO, env=env, capture_output=True)
+    assert r.returncode == 0, r.stderr
+    assert target.read_bytes() == b"locked model bytes"
+
+
+def test_failed_copy_leaves_no_partial_file(tmp_path, monkeypatch):
+    src, target, manifest = _setup(tmp_path)
+    target.parent.mkdir()
+
+    def broken(a, b):
+        Path(b).write_bytes(b"half")
+        raise OSError("disk full")
+    monkeypatch.setattr(IM.shutil, "copyfile", broken)
+    with pytest.raises(OSError):
+        IM.install(src, target, manifest)
+    assert list(target.parent.iterdir()) == []
+
+
+def test_relative_source_is_resolved_from_the_current_folder(tmp_path, monkeypatch):
+    src, target, manifest = _setup(tmp_path)
+    target.parent.mkdir()
+    monkeypatch.chdir(src.parent)
+    IM.install("model_lightgbm.txt", target, manifest)
+    assert target.read_bytes() == b"locked model bytes"
+    assert "%~f1" in (REPO / "setup.cmd").read_text(encoding="ascii")
+
+
+def test_installing_copy_and_model_are_git_ignored():
+    import subprocess
+    for rel in ("research/independent_static_ml/artifacts/model_lightgbm.txt",
+                "research/independent_static_ml/artifacts/model_lightgbm.txt.installing"):
+        assert subprocess.run(["git", "check-ignore", "-q", rel], cwd=REPO).returncode == 0, rel

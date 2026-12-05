@@ -2,7 +2,8 @@
 rem TASK 13B: setup for a new machine. Usage: setup.cmd [path\to\model_lightgbm.txt]
 setlocal
 pushd "%~dp0"
-set "MODEL_SRC=%~1"
+set "MODEL_SRC=%~f1"
+set "PYTHONIOENCODING=utf-8"
 where py >nul 2>nul
 if errorlevel 1 goto python_fallback
 py -3.12 -c "import sys" >nul 2>nul
@@ -17,7 +18,7 @@ python -m venv .venv
 if errorlevel 1 goto no_venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 if errorlevel 1 goto no_packages
-if "%MODEL_SRC%"=="" goto check_model
+if "%~1"=="" goto check_model
 .venv\Scripts\python.exe -m dacn.install_model "%MODEL_SRC%"
 if errorlevel 1 goto bad_model
 :check_model
