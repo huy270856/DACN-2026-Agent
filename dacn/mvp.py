@@ -251,11 +251,13 @@ class InvestigateSink:
         self._closed = False
         self._thread: Optional[threading.Thread] = None
         self.busy_at_stop = 0
+        self.errors = 0   # scans that raised in the retry thread or at close (also added to sink_errors)
 
     def submit_candidate(self, candidate) -> None:
         path = (candidate.target_ref or {}).get("observed", {}).get("path")
         if candidate.target_kind != "FILE" or not path:
             return
+        note = None
         with self._cv:
             if path in self._waiting:
                 return   # already waiting for the writer to finish
@@ -267,8 +269,7 @@ class InvestigateSink:
                     self._cv.notify_all()
                     return
                 note = {"reason": "too_many_busy_files", "checks": 0, "waited_s": 0.0}
-                return self._scan(path, candidate, note)
-        self._scan(path, candidate, None)
+        self._scan(path, candidate, note)   # never while holding _cv
 
     def _scan(self, path, candidate, note) -> None:
         with self._scan_lock:
@@ -289,14 +290,26 @@ class InvestigateSink:
 
     def _retry_loop(self) -> None:
         while True:
+            try:
+                if self._retry_once():
+                    return
+            except Exception as exc:   # an unexpected error must not end the retries; close() still covers the list
+                self.errors += 1
+                import sys
+                print(f"dacn watch error: {type(exc).__name__}: {exc}", file=sys.stderr)
+                time.sleep(self.POLL_S)
+
+    def _retry_once(self) -> bool:
+        """One pass over the waiting list. Returns True when the sink is closed."""
+        if True:
             with self._cv:
                 while not self._waiting and not self._closed:
                     self._cv.wait()
                 if self._closed:
-                    return
+                    return True
                 self._cv.wait(self.POLL_S)
                 if self._closed:
-                    return
+                    return True
                 items = list(self._waiting.items())
             ready, expired = [], []
             for path, w in items:
@@ -321,9 +334,32 @@ class InvestigateSink:
                 with self._cv:
                     if self._waiting.pop(path, None) is None:
                         continue
-                self._scan(path, w["candidate"], note if note else
-                           {"reason": "waited_for_writer", "checks": w["checks"],
-                            "waited_s": round(time.monotonic() - w["since"], 1)})
+                self._safe_scan(path, w["candidate"], note if note else
+                                {"reason": "waited_for_writer", "checks": w["checks"],
+                                 "waited_s": round(time.monotonic() - w["since"], 1)})
+        return False
+
+    def _safe_scan(self, path, candidate, note) -> None:
+        """One failing file (record write, on_result, ...) must not stop the others from being scanned."""
+        before = len(self.results)
+        try:
+            self._scan(path, candidate, note)
+        except Exception as exc:
+            self.errors += 1
+            import sys
+            print(f"dacn watch error: {type(exc).__name__}: {exc}", file=sys.stderr)
+            if len(self.results) == before:   # no record yet: write an error record for this file only
+                rec = {"scan_id": "SCAN-" + uuid.uuid4().hex[:16], "source": "WATCH", "path": str(path),
+                       "scanned_at": _now(), "scan_mode": SCAN_FAST if self.fast else SCAN_FULL, "case_id": None,
+                       "overall_status": "SCAN_ERROR", "error": f"{type(exc).__name__}: {exc}",
+                       "detector_verdict": None, "triage_status": "ERROR", "effective_action": None,
+                       "t0_missing": [], "lab_root": str(self.lab_root) if self.lab_root else None,
+                       "intake_wait": note, "policy": None}
+                try:
+                    _write_new(_dir(self.config, "scans") / f"{rec['scan_id']}.json", rec)
+                    self.results.append(rec)
+                except Exception:
+                    pass   # still counted in errors / sink_errors
 
     def close(self) -> int:
         """Stop retrying. Files still waiting get one SCAN_ERROR-capable scan now (counted as busy_at_stop)."""
@@ -335,9 +371,12 @@ class InvestigateSink:
         if self._thread is not None:
             self._thread.join(timeout=600)
         for path, w in left:
-            self.busy_at_stop += 1
-            self._scan(path, w["candidate"], {"reason": "watch_stopped", "checks": w["checks"],
-                                              "waited_s": round(time.monotonic() - w["since"], 1)})
+            waited = {"checks": w["checks"], "waited_s": round(time.monotonic() - w["since"], 1)}
+            if self.busy_probe(path):
+                self.busy_at_stop += 1
+                self._safe_scan(path, w["candidate"], {"reason": "watch_stopped", **waited})
+            else:   # the writer finished just before the stop: a normal scan, not a pending file
+                self._safe_scan(path, w["candidate"], {"reason": "waited_for_writer", **waited})
         return self.busy_at_stop
 
 

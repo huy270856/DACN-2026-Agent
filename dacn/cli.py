@@ -245,6 +245,7 @@ def _mvp(args, config) -> int:
                 busy = sink.close()   # files still open for writing get a SCAN_ERROR record now
                 metrics["pending_at_stop"] = metrics.get("pending_at_stop", 0) + busy
                 metrics["busy_at_stop"] = busy
+                metrics["sink_errors"] = metrics.get("sink_errors", 0) + sink.errors
             _print({"scanned": len(sink.results), "metrics": metrics})
             return 0
         if args.pcmd == "list":

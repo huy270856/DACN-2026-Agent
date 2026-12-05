@@ -145,3 +145,75 @@ def test_one_shot_scan_does_not_retry(cfg, tmp_path):
         t0 = time.monotonic()
         rec = mvp.scan_file(cfg, str(p))
     assert time.monotonic() - t0 < 10 and rec["overall_status"] == "SCAN_ERROR" and "intake_wait" not in rec
+
+
+def test_one_failing_scan_does_not_stop_the_others(cfg, tmp_path):
+    busy = {str(tmp_path / f"f{i}.exe") for i in range(3)}
+    seen = []
+
+    def boom(r):
+        seen.append(r["path"])
+        if len(seen) == 1:
+            raise RuntimeError("on_result failed")
+    sink = _sink(cfg, investigate=Spy(), busy_probe=lambda p: p in busy, on_result=boom)
+    for p in sorted(busy):
+        sink.submit_candidate(_cand(p))
+    busy.clear()   # all writers finish
+    end = time.monotonic() + 10
+    while len(seen) < 3 and time.monotonic() < end:
+        time.sleep(0.05)
+    sink.close()
+    assert len(seen) == 3 and sink.errors == 1 and len(_records(cfg)) == 3
+
+
+def test_close_scans_a_just_finished_file_normally(cfg, tmp_path):
+    busy = {str(tmp_path / "a.exe")}
+    spy = Spy()
+    sink = _sink(cfg, investigate=spy, busy_probe=lambda p: p in busy)
+    sink.BUSY_WAIT_S = 60
+    sink.submit_candidate(_cand(tmp_path / "a.exe"))
+    busy.clear()
+    assert sink.close() == 0
+    rec, = _records(cfg)
+    assert rec["intake_wait"]["reason"] == "waited_for_writer"
+
+
+def test_first_waiting_file_raising_gets_its_own_error_record(cfg, tmp_path, monkeypatch):
+    busy = {str(tmp_path / f"f{i}.exe") for i in range(3)}
+    real, calls = mvp._write_new, []
+
+    def flaky(p, rec):
+        calls.append(rec["path"])
+        if len(calls) == 1:
+            raise OSError("disk full")   # the normal record of the first file cannot be written
+        return real(p, rec)
+    monkeypatch.setattr(mvp, "_write_new", flaky)
+    sink = _sink(cfg, investigate=Spy(), busy_probe=lambda p: p in busy)
+    for p in sorted(busy):
+        sink.submit_candidate(_cand(p))
+    busy.clear()
+    end = time.monotonic() + 10
+    while len(_records(cfg)) < 3 and time.monotonic() < end:
+        time.sleep(0.05)
+    sink.close()
+    recs = {r["path"]: r for r in _records(cfg)}
+    assert len(recs) == 3 and sink.errors == 1
+    assert recs[calls[0]]["overall_status"] == "SCAN_ERROR" and "disk full" in recs[calls[0]]["error"]
+
+
+def test_retry_thread_error_midway_loses_no_file(cfg, tmp_path):
+    busy = {str(tmp_path / f"f{i}.exe") for i in range(3)}
+    n = [0]
+
+    def probe(p):
+        n[0] += 1
+        if n[0] == 4:   # first probe inside the retry thread
+            raise RuntimeError("unexpected")
+        return p in busy
+    sink = _sink(cfg, investigate=Spy(), busy_probe=probe)
+    sink.BUSY_WAIT_S = 60
+    for p in sorted(busy):
+        sink.submit_candidate(_cand(p))
+    time.sleep(1.0)
+    stuck = sink.close()
+    assert len(_records(cfg)) == 3 and stuck == 3 and sink.errors >= 1
