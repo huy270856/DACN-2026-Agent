@@ -144,7 +144,12 @@ def verify(obj: Dict[str, Any], *, shown_handles: Iterable[str], handles, table_
 #   - a bare token whose stem equals the stem of ANY declared module is CONTRADICTED; otherwise it must pass both
 #     readings: as a module name (needs a complete table) and as an API name/prefix (exactly as in v1.1);
 #   - "module<sep>api" needs a scope that covers that module (DLL query) or the API (prefix query);
-#   - a truncated table cannot support "module not seen" (TABLE_TRUNCATED); malformed claims are UNPARSEABLE.
+#   - separators are \ / ! :: and "module.API" when the part before the last dot names a declared or the queried
+#     module; a trailing dot is dropped; any other dotted or spaced token is UNPARSEABLE (never accepted);
+#   - a truncated table supports no module claim and no qualified claim, and, because a bare token cannot be told
+#     apart from a module stem, no bare API name either (TABLE_TRUNCATED). So pure API names keep the v1.1
+#     behaviour only when the import table is complete;
+#   - malformed claims are UNPARSEABLE.
 #   Frozen traces are not re-judged.
 ABSENCE_RULES_VERSION = "absence-rules-v1.2"
 MODULE_EXTS = (".dll", ".exe", ".sys", ".drv", ".ocx", ".cpl")
@@ -179,16 +184,30 @@ def _api_in_scope(c: str, entry: Dict[str, Any], table_value: Dict[str, Any]) ->
 
 def _in_scope(claim: str, entry: Dict[str, Any], table_value: Dict[str, Any]) -> Optional[str]:
     """None if `claim` lies inside the scope of ledger `entry` and is consistent with the full table; else reason."""
-    c = str(claim).strip().lower()
-    parts = [x.strip() for x in _CLAIM_SEP.split(c)]
-    if not c or len(parts) > 2 or not all(parts):
+    c = str(claim).strip().lower().rstrip(".")   # "kernel32." is judged as the bare name "kernel32"
+    if not c or any(ch.isspace() for ch in c):
+        return "UNPARSEABLE: expected one name, or module and API joined by one separator"
+    parts = _CLAIM_SEP.split(c.replace("::", "!"))
+    if len(parts) > 2 or not all(parts):
         return "UNPARSEABLE: expected one name, or module and API joined by one separator"
     if entry["kind"] not in ("DLL", "SYMBOL_PREFIX", "INDEX"):
         return "OUT_OF_SCOPE: unknown ledger kind"
     declared = {d["dll"].lower() for d in query.dll_summary(table_value)}
     truncated = bool(table_value.get("truncated"))
+    if len(parts) == 1 and "." in c and not c.endswith(MODULE_EXTS):
+        # "module.API" only if the part before the last dot names a declared or the queried module; any other
+        # dotted token is ambiguous and is never accepted.
+        head, tail = c.rsplit(".", 1)
+        known = {_stem(d) for d in declared}
+        if entry["kind"] == "DLL":
+            known.add(_stem(entry["value"].lower()))
+        if _stem(head) not in known:
+            return "UNPARSEABLE: a dotted name that is neither a module file name nor module.API"
+        parts = [head, tail]
     if len(parts) == 2:
         mod, api = parts
+        if truncated:
+            return "TABLE_TRUNCATED: the import table is incomplete"
         same = (lambda n: n == mod) if mod.endswith(MODULE_EXTS) else (lambda n: _stem(n) == mod)
         if entry["kind"] == "INDEX":
             return "OUT_OF_SCOPE: the import index only covers DLL names"

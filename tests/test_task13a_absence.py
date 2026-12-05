@@ -85,3 +85,42 @@ def test_controls_unchanged_from_v11(claim, entry, ok, reason):
         assert ab["accepted"] and not ab["rejected"]
     else:
         assert not ab["accepted"] and ab["rejected"][0]["reason"].startswith(reason)
+
+
+# Review of 88a625d (Medium 1 and 2): other module+API spellings, and qualified claims on a truncated table.
+CHANGED_REVIEW = [
+    ("kernel32.dll.CreateRemoteThread", DLL_SCOPE, "OUT_OF_SCOPE"),
+    ("kernel32.CreateRemoteThread", DLL_SCOPE, "OUT_OF_SCOPE"),
+    ("kernel32.dll::CreateRemoteThread", DLL_SCOPE, "OUT_OF_SCOPE"),
+    ("kernel32.dll CreateRemoteThread", DLL_SCOPE, "UNPARSEABLE"),
+    ("kernel32.", DLL_SCOPE, "CONTRADICTED"),
+    ("kernel32.dll.", DLL_SCOPE, "CONTRADICTED"),
+    ("ws2_32.WSAStartup", DLL_SCOPE, "CONTRADICTED"),
+    ("foo.bar", DLL_SCOPE, "UNPARSEABLE"),
+]
+
+
+@pytest.mark.parametrize("claim, entry, reason", CHANGED_REVIEW)
+def test_other_qualified_spellings_are_never_accepted(claim, entry, reason):
+    ab = _judge(claim, entry, _payload())
+    assert not ab["accepted"] and ab["rejected"][0]["reason"].startswith(reason)
+
+
+@pytest.mark.parametrize("claim, entry", [("wininet.dll!InternetOpenA", EMPTY_DLL), ("ws2_32.dll\\connect", DLL_SCOPE)])
+def test_truncated_table_rejects_qualified_claims(claim, entry):
+    ab = _judge(claim, entry, _truncated())
+    assert not ab["accepted"] and ab["rejected"][0]["reason"].startswith("TABLE_TRUNCATED")
+
+
+# Control (already so in 88a625d): a bare token on a truncated table, including a pure API name. Pure API names keep
+# the v1.1 behaviour only when the import table is complete (Planner decision 2026-12-05).
+@pytest.mark.parametrize("claim, entry", [("ws2_32.connect", DLL_SCOPE), ("send", DLL_SCOPE)])
+def test_truncated_table_rejects_bare_claims(claim, entry):
+    ab = _judge(claim, entry, _truncated())
+    assert not ab["accepted"] and ab["rejected"][0]["reason"].startswith("TABLE_TRUNCATED")
+
+
+@pytest.mark.parametrize("claim", ["ws2_32.connect", "ws2_32.dll::connect", "WS2_32.dll.connect"])
+def test_true_qualified_spellings_are_still_accepted(claim):
+    ab = _judge(claim, DLL_SCOPE, _payload())
+    assert ab["accepted"] and not ab["rejected"]
