@@ -137,20 +137,26 @@ def verify(obj: Dict[str, Any], *, shown_handles: Iterable[str], handles, table_
 #   "kernel32.dll not seen" was accepted although the table declares that DLL (6/22 accepted claims in TASK 08 s42).
 # absence-rules-v1.1 (TASK 11H, 2026-12-04): a claim that is a DLL name is compared with the DLL names of the table.
 #   Claims that are API names or prefixes are judged exactly as in v1.0. Frozen traces are not re-judged.
-ABSENCE_RULES_VERSION = "absence-rules-v1.1"
+# absence-rules-v1.2 (TASK 13A-2, 2026-12-05): module names other than "x.dll" were judged as API prefixes, so
+#   "kernel32" (no extension), "x.exe/.sys/.drv/.ocx/.cpl" and "dll\API" / "dll!API" slipped past a declared module or
+#   a scope that does not cover that module. Now:
+#   - a claim with a module extension is compared by its FULL name (foo.dll and foo.exe are never merged);
+#   - a bare token whose stem equals the stem of ANY declared module is CONTRADICTED; otherwise it must pass both
+#     readings: as a module name (needs a complete table) and as an API name/prefix (exactly as in v1.1);
+#   - "module<sep>api" needs a scope that covers that module (DLL query) or the API (prefix query);
+#   - a truncated table cannot support "module not seen" (TABLE_TRUNCATED); malformed claims are UNPARSEABLE.
+#   Frozen traces are not re-judged.
+ABSENCE_RULES_VERSION = "absence-rules-v1.2"
+MODULE_EXTS = (".dll", ".exe", ".sys", ".drv", ".ocx", ".cpl")
+_CLAIM_SEP = re.compile(r"[\\/!]")
 
 
-def _in_scope(claim: str, entry: Dict[str, Any], table_value: Dict[str, Any]) -> Optional[str]:
-    """None if `claim` lies inside the scope of ledger `entry` and is consistent with the full table; else reason."""
-    c = claim.strip().lower()
-    if entry["kind"] in ("DLL", "SYMBOL_PREFIX"):
-        declared = {d["dll"].lower() for d in query.dll_summary(table_value)}
-        if c in declared:
-            return "CONTRADICTED: the DLL is in the import table"
-        if c.endswith(".dll"):
-            if entry["kind"] == "DLL" and c == entry["value"].lower():
-                return None   # exactly this DLL was queried and the table does not declare it
-            return "OUT_OF_SCOPE: this query does not cover the claimed DLL name"
+def _stem(name: str) -> str:
+    return name.rsplit(".", 1)[0] if "." in name else name
+
+
+def _api_in_scope(c: str, entry: Dict[str, Any], table_value: Dict[str, Any]) -> Optional[str]:
+    """v1.1 rule for an API name or prefix (unchanged)."""
     if entry["kind"] == "SYMBOL_PREFIX":
         if not c.startswith(entry["value"].lower()):
             return "OUT_OF_SCOPE: api_or_prefix does not start with the query prefix"
@@ -167,12 +173,41 @@ def _in_scope(claim: str, entry: Dict[str, Any], table_value: Dict[str, Any]) ->
             return "CONTRADICTED: an entry of this DLL starts with api_or_prefix"
         return None
     if entry["kind"] == "INDEX":
-        if not c.endswith(".dll"):
-            return "OUT_OF_SCOPE: the import index only covers DLL names"
-        if c in {d["dll"].lower() for d in query.dll_summary(table_value)}:
-            return "CONTRADICTED: the DLL is in the import index"
-        return None
+        return "OUT_OF_SCOPE: the import index only covers DLL names"
     return "OUT_OF_SCOPE: unknown ledger kind"
+
+
+def _in_scope(claim: str, entry: Dict[str, Any], table_value: Dict[str, Any]) -> Optional[str]:
+    """None if `claim` lies inside the scope of ledger `entry` and is consistent with the full table; else reason."""
+    c = str(claim).strip().lower()
+    parts = [x.strip() for x in _CLAIM_SEP.split(c)]
+    if not c or len(parts) > 2 or not all(parts):
+        return "UNPARSEABLE: expected one name, or module and API joined by one separator"
+    if entry["kind"] not in ("DLL", "SYMBOL_PREFIX", "INDEX"):
+        return "OUT_OF_SCOPE: unknown ledger kind"
+    declared = {d["dll"].lower() for d in query.dll_summary(table_value)}
+    truncated = bool(table_value.get("truncated"))
+    if len(parts) == 2:
+        mod, api = parts
+        same = (lambda n: n == mod) if mod.endswith(MODULE_EXTS) else (lambda n: _stem(n) == mod)
+        if entry["kind"] == "INDEX":
+            return "OUT_OF_SCOPE: the import index only covers DLL names"
+        if entry["kind"] == "DLL" and not same(entry["value"].lower()):
+            return "OUT_OF_SCOPE: this query does not cover the claimed module"
+        return _api_in_scope(api, entry, table_value)
+    if c.endswith(MODULE_EXTS):
+        if c in declared:
+            return "CONTRADICTED: the module is in the import table"
+        if truncated:
+            return "TABLE_TRUNCATED: the module list is incomplete"
+        if entry["kind"] == "INDEX" or (entry["kind"] == "DLL" and c == entry["value"].lower()):
+            return None
+        return "OUT_OF_SCOPE: this query does not cover the claimed module name"
+    if c in {_stem(d) for d in declared}:
+        return "CONTRADICTED: a declared module has this name"
+    if truncated:
+        return "TABLE_TRUNCATED: the module list is incomplete"
+    return _api_in_scope(c, entry, table_value)
 
 
 def check_absence_claims(obj: Dict[str, Any], ledger_entries: List[Dict[str, Any]],

@@ -82,7 +82,7 @@ def test_dll_name_claims_are_compared_with_dll_names(claim, entry, reason):
     """absence-rules-v1.1 (TASK 11H)."""
     obj = dict(_final(["I21"], text="Declared imports are listed."), absence_claims=[{"api_or_prefix": claim, "scope_ref": "Q1"}])
     ab = V.check_absence_claims(obj, [entry], _payload())
-    assert ab["rules_version"] == "absence-rules-v1.1"
+    assert ab["rules_version"] == "absence-rules-v1.2"   # v1.1 cases still hold under v1.2
     if reason is None:
         assert ab["accepted"] and not ab["rejected"]
     else:

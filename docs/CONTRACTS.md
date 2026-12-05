@@ -19,3 +19,5 @@ Cache kết quả `scan` (TASK 10) có khóa gồm SHA-256 target, model, rules/
 Rules `pe-structure-rules-v1.3` (RAW_PE): thời điểm phân tích không nằm trong fact; chỉ khôi phục được từ timestamp lần chạy tool ở D-layer (D1–D9).
 
 Dashboard (TASK 12): API `dashboard-api-v1`, xem [`DASHBOARD_API_V1.md`](DASHBOARD_API_V1.md). Lớp này chỉ hiển thị, không phải contract điều tra.
+
+Verifier `absence-rules-v1.2` (TASK 13A-2, 2026-12-05) thay `absence-rules-v1.1`. Tên module có đuôi (`.dll`, `.exe`, `.sys`, `.drv`, `.ocx`, `.cpl`) được so nguyên tên. Tên không đuôi trùng gốc tên của bất kỳ module đã khai báo nào thì bị bác (CONTRADICTED); còn lại phải qua cả cách hiểu là module lẫn cách hiểu là API như v1.1. Dạng `module\API` hoặc `module!API` cần phạm vi phủ đúng module đó. Bảng import bị cắt thì không chấp nhận claim "không thấy module" (`TABLE_TRUNCATED`). Claim sai dạng thì `UNPARSEABLE`. Contract v5.2 và v4.3 không đổi. Version này nằm trong khóa scan cache, nên cache cũ tự hết hiệu lực. Trace đã đóng băng không chấm lại.
