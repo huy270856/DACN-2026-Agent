@@ -64,6 +64,9 @@ def status_of(r: Dict[str, Any]) -> str:
 
 
 def conclusion(r: Dict[str, Any], status: str, codes=()):
+    if status == ERROR and "file_open_for_writing" in str(r.get("error") or ""):
+        return ("File đang được chương trình khác ghi, nên hệ thống chưa quét.",
+                "Chờ file chép hoặc tải xong rồi quét lại. Chưa có kết luận nào về file này.")
     if status == ERROR:
         return ("Hệ thống chưa quét được file này.",
                 "Chưa có kết luận nào về file, nên đừng coi là file không có vấn đề. Hãy quét lại. Nếu vẫn lỗi, "

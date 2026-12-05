@@ -34,6 +34,10 @@ TASK 12 là việc kỹ thuật và demo. Không có đánh giá nghiên cứu m
 - Job của dashboard chỉ nằm trong bộ nhớ; khởi động lại thì mất job đã lỗi.
 - Nhận xét của AI vẫn là tiếng Anh nguyên văn (đã gói vào mục đóng).
 - Node B: trên POSIX vẫn chỉ dựa vào stat.
+- Do review 12C phát hiện, **chưa sửa**:
+  - Ca minh họa sẽ **không hiện trên bản clone sạch**. Repo có `core.autocrlf=true` và `.gitattributes` không đánh `-text` cho trace TASK 08, nên checkout mới đổi xuống dòng và SHA-256 lệch với giá trị pin. Khi đó `dashboard --demo-replay` dừng với lỗi "missing or changed" (fail-closed). TASK 13 cần thêm `-text` cho file này hoặc pin theo blob Git.
+  - Nếu writer đóng file trong vòng TTL dedup 2 s của `watch`, sự kiện đóng bị gộp và file không được quét lại. Scan record lỗi vẫn còn; người dùng phải quét lại bằng tay. Lỗi này có từ trước 12C.
+- Sửa sau review 12C (High H1, commit riêng): file còn bị ghi lúc tiếp nhận nay luôn có scan record `SCAN_ERROR` ở cả `scan`, `watch`, `--fast` và chế độ đầy đủ, với câu "File đang được chương trình khác ghi, nên hệ thống chưa quét". Trước đó chế độ đầy đủ không ghi record nào.
 - Do review 12B phát hiện, **chưa sửa** (theo chỉ thị chỉ sửa lỗi core):
   1. JSON lồng rất sâu (RecursionError không nằm trong BROKEN) làm trang danh sách, request và journal trả 500. Chỉ xảy ra khi có người cố ý phá file.
   2. `total_latency_s` là số nguyên quá lớn (OverflowError), hoặc `value` của evidence trong case sai kiểu, làm trang chi tiết hoặc nhật ký trả 500.

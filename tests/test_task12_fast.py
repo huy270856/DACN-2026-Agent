@@ -138,3 +138,20 @@ def test_watch_sink_fast_uses_triage(cfg, monkeypatch):
                                         target_ref=build_target_ref("FILE", "C:\\x.exe"),
                                         pe_probe={"status": "VALID_PE"}, reason="test"))
     assert sink.results[0]["scan_mode"] == "FAST_T0" and sink.results[0]["source"] == "WATCH"
+
+
+@needs_pe
+@pytest.mark.parametrize("fast", [False, True])
+def test_file_still_open_for_writing_is_recorded_as_error(cfg, tmp_path, fast):
+    """TASK 12C review H1: Node B 1.2.1 refuses a file that a writer still holds; the scan must leave an error
+    record (never drop the file, never look clean) in both the full and the fast path."""
+    target = tmp_path / "busy.exe"
+    target.write_bytes(NOTEPAD.read_bytes())
+    with open(target, "r+b"):
+        rec = mvp.scan_file_fast(cfg, str(target)) if fast else mvp.scan_file(cfg, str(target))
+    assert rec["overall_status"] != "COMPLETED" and rec["effective_action"] is None
+    assert [r["scan_id"] for r in _scan_files(cfg)] == [rec["scan_id"]]
+    from dacn.web.views import status_of
+    assert status_of(rec) == "ERROR" and "file_open_for_writing" in rec["error"]
+    from dacn.web.views import conclusion
+    assert "đang được chương trình khác ghi" in conclusion(rec, "ERROR")[0]

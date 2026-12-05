@@ -477,4 +477,6 @@ def source_format_of(state: Mapping[str, Any]) -> str:
         return "RAW_PE"
     if value.get("format") == "EMBER_FEATURE_RECORD":
         return "EMBER_FEATURE_RECORD"
-    raise ValueError(f"UNSUPPORTED_TARGET_FORMAT: {value.get('format')!r}")
+    readable = next((e for e in state.get("evidence", []) if e.get("facet") == "readable"), None) or {}
+    why = f" (file not readable: {readable.get('reason')})" if readable.get("status") == "UNAVAILABLE" else ""
+    raise ValueError(f"UNSUPPORTED_TARGET_FORMAT: {value.get('format')!r}{why}")

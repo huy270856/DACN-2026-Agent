@@ -171,12 +171,15 @@ def scan_file(config, path: str, *, investigate: Optional[Callable] = None, lab_
                "latency_s": round(time.monotonic() - t0, 2)}
     else:
         from investigation_v4 import application_v5 as v5
-        res = (investigate or v5.investigate)(config, file=str(path))
+        try:
+            res = (investigate or v5.investigate)(config, file=str(path))
+        except Exception as exc:   # TASK 12C: a file that could not be scanned is recorded, never dropped
+            res = {"overall_status": "SCAN_ERROR", "error": f"{type(exc).__name__}: {exc}"}
         rec = {"scan_id": "SCAN-" + uuid.uuid4().hex[:16], "source": source, "path": str(path), "scanned_at": _now(),
                "case_id": res.get("case_id"), "overall_status": res.get("overall_status"),
                "detector_verdict": res.get("detector_verdict"), "agent_proposed_action": res.get("agent_proposed_action"),
                "effective_action": res.get("recommendation_action"), "risk_assessment": res.get("risk_assessment"),
-               "group_labels": res.get("group_labels"), "report_paths": res.get("report_paths"),
+               "group_labels": res.get("group_labels"), "report_paths": res.get("report_paths"), "error": res.get("error"),
                "latency_s": round(time.monotonic() - t0, 2)}
         if use_cache:
             rec["cache_hit"] = False
