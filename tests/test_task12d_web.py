@@ -156,3 +156,17 @@ def test_child_dies_when_dashboard_process_is_killed(tmp_path):
     for pid in left:
         os.system(f"taskkill /F /PID {pid} >NUL 2>&1")
     assert left == []
+
+
+def test_step_texts_count_flags_once_and_name_the_real_source():
+    from dacn.web.views import report_view
+    base = {"case_id": "CASE-x", "final": {"findings": []}, "trusted_collection": [], "turns": []}
+
+    def steps(rec):
+        return [s["text"] for s in report_view("r", "t", dict(base, effective_recommendation=rec))["steps"]][-2:]
+    both = steps({"action": "MANUAL_REVIEW", "agent_proposed_action": "MANUAL_REVIEW",
+                  "flag_classes": {"blocking": ["a"], "unknown_as_blocking": ["a"]}})
+    assert "có 1 lỗi" in both[0]
+    assert "AI" in both[1] and "đến từ lỗi ở bước kiểm lại" not in both[1]
+    forced = steps({"action": "MANUAL_REVIEW", "agent_proposed_action": "MONITOR", "flag_classes": {"blocking": ["a"]}})
+    assert "lỗi ở bước kiểm lại" in forced[1]

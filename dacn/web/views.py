@@ -180,6 +180,8 @@ def _why(action, proposed, blocking, rec) -> str:
     """Step 6 reason, only from action, agent_proposed_action, flag_classes and grounded_suspicious_groups."""
     if action in ("MONITOR", "ALLOW") or action not in ACTION_VI:
         return ""
+    if blocking and proposed == action:
+        return "AI cũng đề xuất như vậy, và bước kiểm lại thấy lỗi nên dù sao cũng cần người xem lại."
     if blocking:
         return "Đề xuất này đến từ lỗi ở bước kiểm lại."
     groups = [GROUP_VI.get(g, clean(g)).lower() for g in _l(rec.get("grounded_suspicious_groups")) if isinstance(g, str)]
@@ -199,7 +201,7 @@ def report_view(stem: str, created_at: str, r: Dict[str, Any]) -> Dict[str, Any]
     col = _l(r.get("trusted_collection"))
     ok = sum(_d(c).get("outcome") == "SUCCESS" for c in col)
     fc = _d(rec.get("flag_classes"))
-    blocking = _l(fc.get("blocking")) + _l(fc.get("unknown_as_blocking"))
+    blocking = sorted({str(x) for x in _l(fc.get("blocking")) + _l(fc.get("unknown_as_blocking"))})   # unknown ⊆ blocking
     advisory = _l(fc.get("advisory"))
     action, proposed = rec.get("action"), rec.get("agent_proposed_action")
     steps = [

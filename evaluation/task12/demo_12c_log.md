@@ -1,6 +1,6 @@
 # Log demo 12C (chạy thật, 2026-12-05)
 
-Máy DEV Windows 11, Python 3.12, Ollama 0.40.16 trên 127.0.0.1, model qwen3.5:4b. File thử: bản sao `notepad.exe` của Windows, đổi tên `ghi-chu.exe`, đặt trong lab. Đường dẫn home/lab ngoài repo được thay bằng `<home>` và `<lab>`. Chặn là mock: SHA-256 của file trước và sau bằng nhau (2d0b3948c1edc5c6…).
+Máy DEV Windows 11, Python 3.12, Ollama 0.40.16 trên 127.0.0.1, model qwen3.5:4b. File thử: bản sao `notepad.exe` của Windows, đổi tên `ghi-chu.exe`, đặt trong lab. Tên tài khoản Windows được thay bằng `<user>`. Đường dẫn home/lab ngoài repo được thay bằng `<home>` và `<lab>`. Chặn là mock: SHA-256 của file trước và sau bằng nhau (2d0b3948c1edc5c6…).
 
 ## 1. watch --fast (CLI)
 ```
@@ -63,7 +63,7 @@ Báo cáo: reports/CASE-5fc55106309848deafc7105592af8000-v5-f7d28126.json; đề
 ```json
 {
   "request_id": "APR-b29795adda3d0da58f9d2f69330302a3",
-  "approver": "Admin",
+  "approver": "<user>",
   "same_subject_approval": true,
   "mode": "mock",
   "results": [
@@ -173,7 +173,7 @@ Báo cáo: reports/CASE-5fc55106309848deafc7105592af8000-v5-f7d28126.json; đề
 ```json
 {
   "request_id": "APR-b29795adda3d0da58f9d2f69330302a3",
-  "by": "Admin",
+  "by": "<user>",
   "result": {
     "request_id": "APR-b29795adda3d0da58f9d2f69330302a3",
     "status": "MOCK_ROLLED_BACK",
