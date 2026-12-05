@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import threading
 import time
 import uuid
 from datetime import datetime, timezone
@@ -130,7 +131,7 @@ _CACHED_FIELDS = ("case_id", "overall_status", "detector_verdict", "agent_propos
 
 # ----------------------------------------------------------------------------------------------- scan
 def scan_file_fast(config, path: str, *, triage: Optional[Callable] = None, lab_root: Optional[str] = None,
-                   source: str = "CLI") -> Dict[str, Any]:
+                   source: str = "CLI", intake_wait: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """TASK 12 K1 (opt-in): Node B + detector + T0 (same code as v5), triage-policy-v1, Agent deferred.
 
     No scan cache (its key describes the v5.2 contract) and no prevention request. Every failure is persisted as
@@ -151,12 +152,14 @@ def scan_file_fast(config, path: str, *, triage: Optional[Callable] = None, lab_
            "agent_proposed_action": None, "risk_assessment": None, "t0_missing": res.get("t0_missing") or [],
            "report_paths": res.get("report_paths") or {}, "lab_root": str(lab_root) if lab_root else None,
            "latency_s": round(time.monotonic() - t0, 2)}
+    if intake_wait:
+        rec["intake_wait"] = intake_wait   # TASK 12D: the file was busy before this scan
     _write_new(_dir(config, "scans") / f"{rec['scan_id']}.json", rec)
     return rec
 
 
 def scan_file(config, path: str, *, investigate: Optional[Callable] = None, lab_root: Optional[str] = None,
-              source: str = "CLI", use_cache: bool = False) -> Dict[str, Any]:
+              source: str = "CLI", use_cache: bool = False, intake_wait: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Node B intake + Agent v5.2 on one PE; persists a scan record; AGENT request only from TRUSTED policy output.
 
     use_cache (opt-in, TASK 10): reuse a COMPLETED result whose key (target SHA-256 + path + MOTW + SLM model +
@@ -192,6 +195,8 @@ def scan_file(config, path: str, *, investigate: Optional[Callable] = None, lab_
         rec["policy"] = action_policy.POLICY_V21
     else:
         rec["policy"] = None
+    if intake_wait:
+        rec["intake_wait"] = intake_wait   # TASK 12D: the file was busy before this scan
     _write_new(_dir(config, "scans") / f"{rec['scan_id']}.json", rec)
     if rec["effective_action"] == "BLOCK_EXECUTION_PROPOSED" and rec["case_id"]:
         try:
@@ -226,25 +231,127 @@ def scan_dir(config, folder: str, *, investigate=None, lab_root=None, max_files:
 
 
 class InvestigateSink:
-    """monitoring NodeBSink adapter: a ScanCandidate path goes to the REAL Node B intake + Agent v5.2."""
+    """monitoring NodeBSink adapter: a ScanCandidate path goes to the REAL Node B intake + Agent v5.2.
 
-    def __init__(self, config, *, investigate=None, lab_root=None, on_result=None, fast=False):
+    TASK 12D: a file that another process still holds open for writing (e.g. a copy in progress) is not scanned
+    yet. It waits in a bounded list; a background thread re-checks it about once a second and scans it through
+    the same path once it opens and its size has been stable for STABLE_CHECKS checks in a row. If it is still
+    busy after BUSY_WAIT_S, or when the watch stops, one SCAN_ERROR record is written (never dropped silently)."""
+
+    BUSY_WAIT_S, POLL_S, STABLE_CHECKS, MAX_WAITING = 120.0, 1.0, 2, 64
+
+    def __init__(self, config, *, investigate=None, lab_root=None, on_result=None, fast=False, busy_probe=None):
         self.config, self.investigate, self.lab_root, self.on_result = config, investigate, lab_root, on_result
         self.fast = fast
         self.results: List[Dict[str, Any]] = []
+        self.busy_probe = busy_probe or _busy
+        self._waiting: Dict[str, Dict[str, Any]] = {}   # path -> {since, last_size, stable, checks, candidate}
+        self._cv = threading.Condition()
+        self._scan_lock = threading.Lock()              # one scan at a time, as before
+        self._closed = False
+        self._thread: Optional[threading.Thread] = None
+        self.busy_at_stop = 0
 
     def submit_candidate(self, candidate) -> None:
         path = (candidate.target_ref or {}).get("observed", {}).get("path")
         if candidate.target_kind != "FILE" or not path:
             return
-        if self.fast:
-            r = scan_file_fast(self.config, path, lab_root=self.lab_root, source="WATCH")
-        else:
-            r = scan_file(self.config, path, investigate=self.investigate, lab_root=self.lab_root, source="WATCH")
+        with self._cv:
+            if path in self._waiting:
+                return   # already waiting for the writer to finish
+            if not self._closed and self.busy_probe(path):
+                if len(self._waiting) < self.MAX_WAITING:
+                    self._waiting[path] = {"since": time.monotonic(), "last_size": None, "stable": 0, "checks": 0,
+                                           "candidate": candidate}
+                    self._start_thread()
+                    self._cv.notify_all()
+                    return
+                note = {"reason": "too_many_busy_files", "checks": 0, "waited_s": 0.0}
+                return self._scan(path, candidate, note)
+        self._scan(path, candidate, None)
+
+    def _scan(self, path, candidate, note) -> None:
+        with self._scan_lock:
+            if self.fast:
+                r = scan_file_fast(self.config, path, lab_root=self.lab_root, source="WATCH", intake_wait=note)
+            else:
+                r = scan_file(self.config, path, investigate=self.investigate, lab_root=self.lab_root, source="WATCH",
+                              intake_wait=note)
         r["candidate_id"], r["watch_latency_ms"] = candidate.candidate_id, candidate.latency_ms
         self.results.append(r)
         if self.on_result:
             self.on_result(r)
+
+    def _start_thread(self) -> None:
+        if self._thread is None or not self._thread.is_alive():
+            self._thread = threading.Thread(target=self._retry_loop, name="dacn-busy-retry", daemon=True)
+            self._thread.start()
+
+    def _retry_loop(self) -> None:
+        while True:
+            with self._cv:
+                while not self._waiting and not self._closed:
+                    self._cv.wait()
+                if self._closed:
+                    return
+                self._cv.wait(self.POLL_S)
+                if self._closed:
+                    return
+                items = list(self._waiting.items())
+            ready, expired = [], []
+            for path, w in items:
+                w["checks"] += 1
+                waited = time.monotonic() - w["since"]
+                if self.busy_probe(path):
+                    w["stable"], w["last_size"] = 0, None
+                else:
+                    try:
+                        size = os.stat(path).st_size
+                    except OSError:
+                        size = None   # gone or renamed: let the normal scan record what happened
+                    w["stable"] = w["stable"] + 1 if size is not None and size == w["last_size"] else 0
+                    w["last_size"] = size
+                    if size is None or w["stable"] >= self.STABLE_CHECKS - 1:
+                        ready.append((path, w, None))
+                        continue
+                if waited >= self.BUSY_WAIT_S:
+                    expired.append((path, w, {"reason": "still_open_for_writing", "checks": w["checks"],
+                                              "waited_s": round(waited, 1)}))
+            for path, w, note in ready + expired:
+                with self._cv:
+                    if self._waiting.pop(path, None) is None:
+                        continue
+                self._scan(path, w["candidate"], note if note else
+                           {"reason": "waited_for_writer", "checks": w["checks"],
+                            "waited_s": round(time.monotonic() - w["since"], 1)})
+
+    def close(self) -> int:
+        """Stop retrying. Files still waiting get one SCAN_ERROR-capable scan now (counted as busy_at_stop)."""
+        with self._cv:
+            self._closed = True
+            self._cv.notify_all()
+            left = list(self._waiting.items())
+            self._waiting.clear()
+        if self._thread is not None:
+            self._thread.join(timeout=600)
+        for path, w in left:
+            self.busy_at_stop += 1
+            self._scan(path, w["candidate"], {"reason": "watch_stopped", "checks": w["checks"],
+                                              "waited_s": round(time.monotonic() - w["since"], 1)})
+        return self.busy_at_stop
+
+
+def _busy(path: str) -> bool:
+    """True only when Node B's own Windows open reports another writer (no bytes are read)."""
+    import context_collector as cc
+    try:
+        fd = cc.open_stable_read(path, os.O_RDONLY | getattr(os, "O_BINARY", 0))
+    except cc.FileBusy:
+        return True
+    except OSError:
+        return False
+    os.close(fd)
+    return False
 
 
 # ----------------------------------------------------------------------------------------------- prevention
