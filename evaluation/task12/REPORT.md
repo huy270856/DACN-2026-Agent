@@ -63,7 +63,7 @@ Owner quyết ngày 2026-12-05: giữ Node B 1.2.1; sửa mọi lỗi sửa đư
 | — | Verifier chấp nhận tên DLL thiếu đuôi `.dll` | `absence-rules-v1.1` | Câu "không thấy" sai có thể được nhận | Đổi contract, ảnh hưởng khóa cache | **NGOÀI TASK 12**, Planner trình Owner |
 
 ### Test chập chờn sau 12D (đã tìm ra và sửa)
-- **Hiện tượng:** 1 test fail trong full suite, không giữ được tên. Chạy lại 5 lượt có ghi tên (`-rfE`, junit ở `D:\dacn_task12egress`): lượt 1 fail `test_task12_web.py::test_post_needs_token_origin_and_takes_no_parameters`, lượt 2 fail `test_task12d_web.py::test_get_with_body_is_rejected`, lượt 3–5 xanh. Cả hai lỗi đều là `ConnectionAbortedError [WinError 10053]` phía client.
+- **Hiện tượng:** 1 test fail trong full suite, không giữ được tên. Chạy lại 5 lượt có ghi tên (`-rfE`, junit ở `D:/dacn_task12/regress`): lượt 1 fail `test_task12_web.py::test_post_needs_token_origin_and_takes_no_parameters`, lượt 2 fail `test_task12d_web.py::test_get_with_body_is_rejected`, lượt 3–5 xanh. Cả hai lỗi đều là `ConnectionAbortedError [WinError 10053]` phía client.
 - **Nguyên nhân gốc:** lỗi của server dashboard, không phải lỗi viết test, và không liên quan luồng retry hay Job Object. Khi trả 4xx, server đóng socket mà chưa đọc hết body. Trên Windows, đóng socket còn dữ liệu chưa đọc sẽ gửi RST, và client có thể mất phản hồi lỗi. Lỗi này có từ 12B (POST body sai) và lộ thêm khi 12D từ chối GET có body.
 - **Sửa (`da6342b`):** sau phản hồi lỗi, server flush, đóng chiều ghi, đọc bỏ phần body còn lại (tối đa 1 MiB, 1 s), rồi mới đóng. Test mới lặp 100 lần với body 200 KB: trước sửa 2/10 lượt pass, sau sửa 10/10.
 - **Xác nhận:** 5 lượt full suite sau sửa (lượt 6–10): đều 1407 passed, 0 failed, 4 skipped.
