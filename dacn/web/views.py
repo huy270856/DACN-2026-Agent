@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from typing import Any, Dict, List, Optional
 
 from . import explain_vi as X
@@ -24,7 +25,16 @@ UNRESOLVED_VI = {"NOT_STATIC_DETERMINABLE": "quét tĩnh không trả lời đư
 FINDING_VI = {"KEPT": "Có dẫn nguồn. Hệ thống không kiểm được câu này đúng hay sai.",
               "BAD_SOURCE": "Không dẫn nguồn, hoặc dẫn nguồn mà AI chưa từng xem.",
               "REJECTED": "Bị loại: AI nói \"không có\" mà không chỉ ra phạm vi đã xem."}
-_HIDDEN = re.compile("[\x00-\x1f\x7f-\x9f­؜​-‏ -‮⁠-⁯﻿\ud800-\udfff]")
+
+
+# TASK 12D: decided by Unicode category, not a hand list: control, format (bidi, zero-width, tags), private use,
+# surrogates, line/paragraph separators, plus characters that render as blank although they are letters.
+_HIDDEN_CATS = {"Cc", "Cf", "Co", "Cs", "Cn", "Zl", "Zp"}
+_BLANK_LETTERS = {0x115F, 0x1160, 0x3164, 0xFFA0, 0x180E, 0x2800}
+
+
+def _hidden(ch: str) -> bool:
+    return unicodedata.category(ch) in _HIDDEN_CATS or ord(ch) in _BLANK_LETTERS or (ch.isspace() and ch != " ")
 
 
 def clean(v: Any, limit: int = 400) -> Optional[str]:
@@ -33,7 +43,7 @@ def clean(v: Any, limit: int = 400) -> Optional[str]:
         return None
     s = str(v)
     cut = len(s) > limit
-    return _HIDDEN.sub(lambda m: f"\\u{ord(m.group()):04x}", s[:limit]) + ("…" if cut else "")
+    return "".join(f"\\u{ord(c):04x}" if _hidden(c) else c for c in s[:limit]) + ("…" if cut else "")
 
 
 def as_dict(v: Any) -> Dict[str, Any]:

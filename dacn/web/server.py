@@ -106,6 +106,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _get(self):
         path, api = self._guard(write=False), self.server.api
+        if self.headers.get("Transfer-Encoding") or self.headers.get("Content-Length", "0").strip() not in ("", "0"):
+            raise ApiError(400, "BAD_BODY", "Yêu cầu không hợp lệ.")   # a GET body must never become the next request
         plain = {"/api/v1/files": api.files, "/api/v1/activity": api.activity, "/api/v1/prevention": api.prevention,
                  "/api/v1/health": api.health, "/api/v1/session": lambda: {"token": self.server.token}}
         if path in plain:

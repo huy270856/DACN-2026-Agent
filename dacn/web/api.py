@@ -31,7 +31,7 @@ CONFIRM = re.compile(r"[0-9a-f]{8}")
 MAX_SMALL_JSON = 1024 * 1024
 _TEXT_FIELDS = ("detector_verdict", "effective_action", "triage_status", "scan_mode", "case_id", "lab_root")
 MAX_REPORTS, MAX_EVENTS = 10, 500
-BROKEN = (OSError, ValueError, KeyError, TypeError, AttributeError)
+BROKEN = (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError, OverflowError)
 TOOL_VI = {"static.pe_structure": "cấu trúc file", "static.pe_imports_table": "danh sách chức năng khai báo",
            "static.pe_strings": "chữ trong file", "static.signature": "chữ ký số",
            "static.version_info": "thông tin phiên bản", "context.file_location": "vị trí file và dấu tải từ Internet"}
@@ -210,7 +210,12 @@ class Api:
                     raise ValueError("scan record and case describe different files")
             except BROKEN:
                 state, case_error = None, "Không đọc được hồ sơ của file này, nên thiếu phần giải thích."
-        sg = X.signs(state) if state else {"items": [], "rest": [], "unexplained": []}
+        sg = {"items": [], "rest": [], "unexplained": []}
+        if state:
+            try:
+                sg = X.signs(state)
+            except BROKEN:   # one damaged evidence entry only loses the explanation, not the page
+                case_error = "Một phần hồ sơ của file này bị hỏng, nên thiếu phần giải thích."
         head, step = conclusion(r, row["status"], [s["code"] for s in sg["items"]])
         for it in sg["items"] + sg["rest"]:
             it["values"] = [clean(v, 160) for v in it["values"]]
@@ -242,7 +247,13 @@ class Api:
         def norm(p):   # lexical only: the target itself is never touched
             return ntpath.normcase(ntpath.abspath(p))
         if clean(lab, 4000) != lab:   # control / hidden characters never reach a command the user pastes
+            out["no_command_reason"] = "Đường dẫn thư mục thử nghiệm có ký tự lạ, nên không tạo lệnh để chép."
             return out
+        if '"' in lab:   # PowerShell 5.1 re-quotes native arguments and would split this one
+            out["no_command_reason"] = "Đường dẫn thư mục thử nghiệm có dấu nháy kép, nên không tạo lệnh để chép."
+            return out
+        if len(lab) > 3 or not lab.endswith(":\\"):
+            lab = lab.rstrip("\\/")   # a trailing \ would escape PowerShell's closing quote
         if norm(state["target"]["path"]).startswith(norm(lab).rstrip("\\") + "\\"):
             out["request_command"] = {"label": "Yêu cầu chặn file này (mô phỏng)", "command":
                                       f"{self._cli()} prevention request --case {row['case_id']} --lab-root {_ps(lab)}"}
