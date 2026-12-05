@@ -45,7 +45,7 @@ def _describe(py):
     code = ("import importlib.metadata as m, json, sys; print(json.dumps({'python': sys.version.split()[0], "
             "**{p: m.version(p) for p in ('numpy', 'scipy', 'lightgbm', 'lief', 'scikit-learn')}}))")
     info = json.loads(subprocess.run([py, "-I", "-c", code], capture_output=True, text=True, timeout=60).stdout)
-    return dict(info, path=str(py).replace(str(Path.home()), "~"))
+    return dict(info, path=str(Path(py).absolute()).replace(str(Path.home().absolute()), "~"))
 
 
 def score_batch(list_file, model, out_file):
