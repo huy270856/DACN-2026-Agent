@@ -62,3 +62,11 @@ Mỗi mục: Task · Vấn đề · Nguyên nhân · Cách xử lý · Bài họ
 - **Còn lại (nhỏ):** tên DLL viết thiếu đuôi `.dll`, ví dụ "msvcrt", vẫn được xử lý như tên hàm. Chưa thấy ca nào trong các trace đã quét.
 - **Bài học:** nhãn "đã kiểm" phải có test cho mọi loại tên mà schema cho phép SLM điền, không chỉ loại mà truy vấn trả về.
 - **Trạng thái:** RESOLVED.
+
+## T9. Node B không thấy file bị ghi đè cùng kích thước trong lúc băm (Windows)
+- **Task:** 12C (lỗi có từ Node B 1.2.0)
+- **Vấn đề:** `test_04_mutation_during_hash_deterministic` thỉnh thoảng fail ở full suite, chạy riêng thì pass. Nếu file bị ghi đè cùng kích thước ngay sau khi băm, Node B vẫn ghi SHA-256 như file chưa đổi, trong khi analyzer có thể đọc nội dung khác.
+- **Nguyên nhân:** Node B chỉ so `(dev, inode, size, mtime)` trước và sau khi băm (trên Windows không so ctime). NTFS chỉ cập nhật mtime theo nhịp đồng hồ hệ thống (đo được 0,5–1 ms trên máy DEV lúc có trình duyệt mở; mặc định Windows là 15,6 ms). Thử 2.000 lần ghi đè 4 byte liên tiếp: 1.902 lần stat giống hệt nhau. Băm 8 MB chỉ mất vài ms, nên test rơi vào cùng nhịp khi máy rảnh.
+- **Cách xử lý:** Node B 1.2.1 mở file trên Windows bằng `CreateFileW` không có `FILE_SHARE_WRITE` (vẫn cho xóa/đổi tên, đã có kiểm identity). Tiến trình khác không ghi được trong lúc Node B đọc. File đang bị ghi (ví dụ đang chép dở) trả `readable=UNAVAILABLE`, lý do `file_open_for_writing`, không có SHA-256. POSIX giữ nguyên `os.open` và kiểm stat. Test `test_04` trên Windows nay kiểm lần ghi bị từ chối và SHA-256 đúng với nội dung trên đĩa; thêm `test_04b`.
+- **Bài học:** dấu thời gian file không phải bằng chứng nội dung không đổi; cần khóa ở mức hệ điều hành nếu muốn gắn hash với nội dung đã đọc.
+- **Trạng thái:** RESOLVED trên Windows. POSIX vẫn chỉ dựa vào stat (không có khóa bắt buộc).

@@ -155,6 +155,27 @@ def _groups(r) -> List[Dict[str, Any]]:
     return out
 
 
+def _check_text(blocking, advisory) -> str:
+    """Step 5, only from effective_recommendation.flag_classes (v5-flag-classes-1)."""
+    if blocking:
+        return f"Bài viết của AI có {len(blocking)} lỗi, nên bắt buộc phải có người xem lại."
+    return "Không có lỗi nào bắt buộc phải xem lại." + (
+        f" Có {len(advisory)} lưu ý nhỏ, loại không bắt buộc xem lại." if advisory else "")
+
+
+def _why(action, proposed, blocking, rec) -> str:
+    """Step 6 reason, only from action, agent_proposed_action, flag_classes and grounded_suspicious_groups."""
+    if action in ("MONITOR", "ALLOW") or action not in ACTION_VI:
+        return ""
+    if blocking:
+        return "Đề xuất này đến từ lỗi ở bước kiểm lại."
+    groups = [GROUP_VI.get(g, clean(g)).lower() for g in _l(rec.get("grounded_suspicious_groups")) if isinstance(g, str)]
+    where = f" AI thấy đáng ngờ và có dẫn chứng ở: {', '.join(groups)}." if groups else ""
+    if proposed == action:
+        return "Đề xuất này đến từ AI và được quy tắc hệ thống giữ nguyên." + where
+    return f"Quy tắc hệ thống đổi đề xuất của AI ({ACTION_VI.get(proposed, 'không hợp lệ').lower()})." + where
+
+
 def report_view(stem: str, created_at: str, r: Dict[str, Any]) -> Dict[str, Any]:
     """v5 report -> plain view. Model text stays verbatim; the UI marks it as a draft that can be wrong."""
     final, ver, rec = _d(r.get("final")), _d(r.get("verification")), _d(r.get("effective_recommendation"))
@@ -164,18 +185,19 @@ def report_view(stem: str, created_at: str, r: Dict[str, Any]) -> Dict[str, Any]
                   ("QUERY_IMPORTS", "QUERY_STRINGS", "LIST_IMPORT_INDEX") for t in _l(r.get("turns")))
     col = _l(r.get("trusted_collection"))
     ok = sum(_d(c).get("outcome") == "SUCCESS" for c in col)
-    blocking = _l(_d(rec.get("flag_classes")).get("blocking"))
+    fc = _d(rec.get("flag_classes"))
+    blocking = _l(fc.get("blocking")) + _l(fc.get("unknown_as_blocking"))
+    advisory = _l(fc.get("advisory"))
     action, proposed = rec.get("action"), rec.get("agent_proposed_action")
     steps = [
-        ("Thu thập bằng chứng", f"{ok}/{len(col)} công cụ đọc file chạy xong. File không được mở hay chạy."),
+        ("Thu thập bằng chứng", f"{ok}/{len(col)} công cụ đọc file chạy xong. File chỉ được đọc, không bao giờ được chạy."),
         ("AI tra cứu thêm", f"AI đọc thêm bằng chứng đã lưu {queries} lần." if queries
          else "AI không tra cứu thêm, chỉ dùng phần tóm tắt."),
         ("AI đánh giá từng nhóm dấu hiệu", "Mỗi nhóm được hỏi nhiều lần rồi lấy ý kiến đa số." if groups
          else "AI chưa đánh giá được nhóm nào."),
         ("AI viết nhận xét", f"AI viết {len(findings)} nhận xét." if final else "AI không viết được kết luận hợp lệ."),
-        ("Hệ thống kiểm lại", "Bài viết của AI có vấn đề, nên bắt buộc phải có người xem lại." if blocking
-         else "Không có vấn đề nào buộc phải có người xem lại."),
-        ("Hệ thống ra đề xuất", ACTION_VI.get(action, "Không rõ") + ".")]
+        ("Hệ thống kiểm lại", _check_text(blocking, advisory)),
+        ("Hệ thống ra đề xuất", (ACTION_VI.get(action, "Không rõ") + ". " + _why(action, proposed, blocking, rec)).strip())]
     return {"id": stem, "case_id": r["case_id"], "created_at": created_at, "contract": clean(r.get("schema_version")),
             "completed": bool(final), "action": clean(action), "action_text": ACTION_VI.get(action, "Không rõ"),
             "needs_review": action not in ("MONITOR", "ALLOW"), "policy": clean(rec.get("policy")),

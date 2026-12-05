@@ -74,7 +74,8 @@ def ollama_state() -> Dict[str, Any]:
 
 
 class Api:
-    def __init__(self, config, jobs: Optional[JobManager] = None, *, ollama=ollama_state):
+    def __init__(self, config, jobs: Optional[JobManager] = None, *, ollama=ollama_state, replay=None):
+        self.replay = replay   # TASK 12C: opt-in illustrative case (dict from replay.load) or None
         self.config, self.home = config, Path(config.home)
         self.jobs = jobs or JobManager(self.home)
         self._ollama = ollama
@@ -186,12 +187,17 @@ class Api:
         recs, bad = self._records()
         inv = self._investigated()
         rows = [self._file_row(r, inv) for r in recs]
+        if self.replay:
+            rows.append({k: self.replay[k] for k in ("id", "name", "status", "status_text", "scanned_at", "mode", "source",
+                                                     "case_id", "partial", "investigated", "replay")})
         return {"api_version": API_VERSION, "files": rows, "unreadable": bad,
                 "scan_command": {"label": "Quét nhanh một file (thay bằng đường dẫn file của bạn)",
                                  "command": f"{self._cli()} scan --fast --file 'C:\\duong-dan\\file.exe'"},
                 "counts": {s: sum(x["status"] == s for x in rows) for s in STATUS_VI}}
 
     def file(self, file_id: str) -> Dict[str, Any]:
+        if self.replay and file_id == self.replay["id"]:
+            return {"api_version": API_VERSION, **self.replay}
         r = next((x for x in self._records()[0] if x["scan_id"] == file_id), None) if SCAN_ID.fullmatch(file_id) else None
         if r is None:
             raise ApiError(404, "NOT_FOUND", "Không tìm thấy lần quét này.")

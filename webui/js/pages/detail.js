@@ -47,16 +47,28 @@ function report(r) {
       h("dl", { class: "kv" }, r.groups.flatMap((g) => [h("dt", null, g.name),
         h("dd", null, g.label_text, g.votes ? h("span", { class: "muted" }, ` (${g.agree}/${g.votes} lần trả lời giống nhau)`) : null,
           g.sources.length > 0 && h("ul", null, g.sources.map(source)))]))],
+    (r.findings.length > 0 || r.absences.length > 0 || r.unresolved.length > 0) && h("details", { class: "inner" },
+      h("summary", null, "Xem nhận xét nguyên văn của AI (tiếng Anh)"), h("div", { class: "body stack" },
+      notice("Bản nháp của AI, có thể sai. Giữ nguyên văn tiếng Anh, hệ thống không sửa và không dịch.", "warn"),
     r.findings.length > 0 && [h("h3", null, "AI viết gì"),
-      h("p", { class: "muted small" }, "Giữ nguyên văn tiếng Anh của AI. Hệ thống không sửa và không dịch."),
       r.findings.map((x) => h("div", null, h("p", { class: "quote", lang: "en" }, x.text),
         h("p", { class: "small muted" }, x.status_text), x.sources.length > 0 && h("ul", null, x.sources.map(source))))],
     r.absences.length > 0 && [h("h3", null, "AI không thấy trong phạm vi đã đọc hết"), h("p", null, r.absences.flatMap((a) => [raw(a), " "]))],
     r.unresolved.length > 0 && [h("h3", null, "Điều chưa trả lời được"),
       h("ul", { class: "stack" }, r.unresolved.map((u) => h("li", { class: "quote" }, h("span", { lang: "en" }, u.text),
-        h("span", { class: "muted" }, ` (${u.reason})`))))],
+        h("span", { class: "muted" }, ` (${u.reason})`))))])),
     h("details", { class: "inner" }, h("summary", null, "Cách hệ thống ra đề xuất (kỹ thuật)"),
       h("ul", { class: "body stack" }, r.derivation.map((d) => h("li", null, raw(d))))));
+}
+
+function replayCard(f) {
+  const v = f.replay_view;
+  return card("Bản ghi phát lại", notice(v.label, "warn"),
+    h("p", null, "Đề xuất trong bản ghi: ", h("strong", null, v.action_text), "."),
+    h("details", { class: "inner" }, h("summary", null, "Xem nhận xét nguyên văn của AI (tiếng Anh)"),
+      h("div", { class: "body stack" }, notice("Bản nháp của AI, có thể sai. Giữ nguyên văn tiếng Anh, hệ thống không sửa và không dịch.", "warn"),
+        v.findings.map((t) => h("p", { class: "quote", lang: "en" }, t)))),
+    h("p", { class: "muted small" }, "Nguồn: ", raw(v.source)));
 }
 
 function reports(f) {
@@ -127,7 +139,7 @@ export function detailPage(root, id) {
       idle(notice(job.message, job.state === "DONE" ? "" : job.state === "INCOMPLETE" ? "warn" : "error"),
         job.state !== "DONE" && job.detail && h("p", { class: "small" }, raw(job.detail)));
     }
-    return card("Nhờ AI điều tra", h("p", null, "AI chạy trên máy này, đọc lại các dấu hiệu và viết nhận xét. File không được chạy."),
+    return card("Nhờ AI điều tra", h("p", null, "AI chạy trên máy này, đọc lại các dấu hiệu và viết nhận xét. File chỉ được đọc, không bao giờ được chạy."),
       !inv.allowed && notice(inv.reason, "warn"), h("div", null, button), box);
   }
 
@@ -136,14 +148,14 @@ export function detailPage(root, id) {
     const latest = f.reports.find((r) => !r.unreadable);
     root.replaceChildren(
       h("p", null, h("a", { href: "#/files" }, "Về danh sách")),
-      h("div", { class: "row between" }, h("h1", null, f.name), h("a", { class: "button", href: reportUrl(f.id), download: true }, "Tải báo cáo")),
-      h("p", { class: "muted" }, `Quét lúc ${time(f.scanned_at)}. `, f.mode === "FAST" ? "Quét nhanh, chưa dùng AI." : "Quét đầy đủ, có AI."),
+      h("div", { class: "row between" }, h("h1", null, f.name), !f.replay && h("a", { class: "button", href: reportUrl(f.id), download: true }, "Tải báo cáo")),
+      h("p", { class: "muted" }, f.replay ? "Ca minh họa phát lại từ bản ghi đã lưu." : [`Quét lúc ${time(f.scanned_at)}. `, f.mode === "FAST" ? "Quét nhanh, chưa dùng AI." : "Quét đầy đủ, có AI."]),
       h("section", { class: `verdict stack is-${f.status}` }, badge(f.status, f.status_text),
         h("p", { class: "headline" }, f.headline), h("p", { class: "next" }, f.next_step)),
       h("div", { class: "stack" }, h("span"), f.notes.map((n) => notice(n, "warn")),
         f.mode === "FAST" && latest && notice(`AI đã điều tra thêm sau lần quét. Đề xuất: ${latest.action_text}. ${f.status === "ATTENTION" ? KEPT : ""}Xem phần "${REPORTS_TITLE}".`,
           latest.needs_review || f.status === "ATTENTION" ? "warn" : "")),
-      why(f), prevention(f), askAi(f), reports(f) || "",
+      why(f), ...(f.replay ? [replayCard(f)] : [prevention(f), askAi(f), reports(f) || ""]),
       disclosure("Chi tiết kỹ thuật", h("p", { class: "muted small" }, "Nội dung lấy từ file là dữ liệu chưa được tin cậy (UNTRUSTED_CONTENT)."),
         h("dl", { class: "kv" }, f.technical.flatMap((t) => [h("dt", null, t.label), h("dd", null, raw(t.value))]))));
   }

@@ -66,6 +66,6 @@ def render(f: Dict[str, Any]) -> str:
     p.append("<h2>Chi tiết kỹ thuật</h2><p class=muted>Nội dung lấy từ file là dữ liệu chưa được tin cậy "
              "(UNTRUSTED_CONTENT).</p><table>" +
              "".join(f"<tr><td>{e(t['label'])}</td><td>{_raw([t['value']])}</td></tr>" for t in f["technical"]) + "</table>")
-    p.append("<p class=muted>Báo cáo do DACN-2026-Agent tạo từ kết quả quét tĩnh. File không được chạy. "
+    p.append("<p class=muted>Báo cáo do DACN-2026-Agent tạo từ kết quả quét tĩnh. File chỉ được đọc, không bao giờ được chạy. "
              "Kết quả không chứng minh file an toàn hay độc hại.</p></body></html>")
     return "".join(p)

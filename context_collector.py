@@ -14,12 +14,47 @@ import tempfile
 import time
 import uuid
 
-VERSION = "1.2.0"
+VERSION = "1.2.1"  # 1.2.1: Windows read handle denies concurrent writers (same-size rewrite TOCTOU)
 SCHEMA = "context-v1"
 CHUNK_BYTES = 1024 * 1024
 # Windows path stat may expose birth time as ctime while fd stat exposes
 # change time. Compare ctime only between observations from the same API.
 STAT_CTIME_COMPARABLE = os.name != "nt"
+
+
+class FileBusy(OSError):
+    """Another process holds the target open for writing, so a stable read cannot be guaranteed."""
+
+
+def open_stable_read(path, flags):
+    """Open the target for reading. On Windows the handle denies FILE_SHARE_WRITE while it is open.
+
+    Why: NTFS timestamps only move with the system clock tick, so a same-size rewrite inside one tick leaves
+    (size, mtime) unchanged and the post-hash stat check cannot see it. Denying writers closes that gap; delete
+    and rename stay allowed and are caught by the identity checks. POSIX keeps os.open (no mandatory locks)."""
+    if os.name != "nt":
+        return os.open(path, flags)
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateFileW.restype = wintypes.HANDLE
+    k32.CreateFileW.argtypes = (wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+                                wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE)
+    generic_read, share_read, share_delete, open_existing = 0x80000000, 0x1, 0x4, 3
+    flag_open_reparse_point, attribute_normal = 0x00200000, 0x80
+    handle = k32.CreateFileW(str(path), generic_read, share_read | share_delete, None, open_existing,
+                             attribute_normal | flag_open_reparse_point, None)
+    if handle in (None, wintypes.HANDLE(-1).value):
+        err = ctypes.get_last_error()
+        if err in (32, 33):  # ERROR_SHARING_VIOLATION / ERROR_LOCK_VIOLATION: a writer has it open
+            raise FileBusy(err, "target is open for writing by another process", str(path))
+        raise ctypes.WinError(err)
+    try:
+        return msvcrt.open_osfhandle(handle, os.O_RDONLY | getattr(os, "O_BINARY", 0))
+    except OSError:
+        k32.CloseHandle(wintypes.HANDLE(handle))
+        raise
 
 
 def now():
@@ -264,7 +299,12 @@ def collect_file_context(file_path, progress=False, hash_timeout=None):
             "size_bytes": int(initial.st_size), "mtime_ns": int(initial.st_mtime_ns),
         })
         flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
-        with os.fdopen(os.open(path, flags), "rb") as handle:
+        try:
+            fd = open_stable_read(path, flags)
+        except FileBusy:
+            context["facets"]["readable"] = facet(status="UNAVAILABLE", reason="file_open_for_writing")
+            return finish(context, started)
+        with os.fdopen(fd, "rb") as handle:
             before = os.fstat(handle.fileno())
             if not stat.S_ISREG(before.st_mode) or identity(before) != identity(initial):
                 context["facets"]["readable"] = facet(status="UNAVAILABLE", reason="file_changed_before_open")

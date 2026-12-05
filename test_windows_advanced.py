@@ -88,12 +88,40 @@ class AdvancedWindowsTests(unittest.TestCase):
                 writer.flush()
                 os.fsync(writer.fileno())
             return digest
+        if os.name == 'nt':
+            # TASK 12C: a same-size rewrite inside one NTFS clock tick keeps (size, mtime) equal, so the stat check
+            # alone was flaky here. Node B 1.2.1 denies writers while it reads: the rewrite must be refused and the
+            # digest must describe the bytes that are still on disk.
+            refused = []
+            def try_mutate(handle, total, progress=False):
+                digest = original_hash(handle, total, progress)
+                try:
+                    with open(path, 'r+b') as writer:
+                        writer.write(b'CHANGED')
+                except PermissionError:
+                    refused.append(True)
+                return digest
+            with mock.patch.object(cc, 'hash_stream', side_effect=try_mutate):
+                result = cc.collect_file_context(path)
+            self.assertEqual(refused, [True])
+            self.assertEqual(result['facets']['sha256']['value'], hashlib.sha256(path.read_bytes()).hexdigest())
+            self.assertTrue(result['facets']['file_unchanged_during_collection']['value'])
+            return
         with mock.patch.object(cc, 'hash_stream', side_effect=mutate_after_hash):
             result = cc.collect_file_context(path)
         self.assertEqual(result['facets']['sha256']['status'], 'UNAVAILABLE')
         self.assertEqual(result['facets']['sha256']['reason'], 'file_changed_during_collection')
         self.assertFalse(result['facets']['file_unchanged_during_collection']['value'])
         print('  mutation:', result['status'], result['facets']['sha256']['reason'])
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows share modes')
+    def test_04b_file_held_open_by_writer_is_not_hashed(self):
+        path = self.base / 'busy.bin'
+        path.write_bytes(b'Y' * 4096)
+        with open(path, 'r+b'):
+            result = cc.collect_file_context(path)
+        self.assertEqual(result['facets']['readable']['reason'], 'file_open_for_writing')
+        self.assertNotEqual(result['facets'].get('sha256', {}).get('status'), 'SUCCESS')
 
     def test_05_empty_file_and_hash(self):
         path = self.base / 'empty.bin'

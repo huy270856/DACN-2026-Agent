@@ -116,6 +116,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, api.job(m.group(1)))
         if m := _REPORT.fullmatch(path):
             f = api.file(m.group(1))
+            if f.get("replay"):
+                raise ApiError(404, "NOT_FOUND", "Ca minh họa không có báo cáo tải về.")
             return self._send(200, render(f).encode("utf-8", "replace"), TYPES[".html"], REPORT_CSP,
                               [("Content-Disposition", f'attachment; filename="dacn-report-{f["id"]}.html"')])
         hit = self.server.static.get(path)
@@ -156,8 +158,15 @@ class DashboardServer(ThreadingHTTPServer):
         pass   # a dropped connection is not an application error
 
 
-def serve(config, port: int) -> int:
-    api = Api(config)
+def serve(config, port: int, *, demo_replay: bool = False) -> int:
+    replay = None
+    if demo_replay:
+        from .replay import load
+        replay = load()
+        if replay is None:
+            print("dacn dashboard error: TASK 08 replay files are missing or changed", file=sys.stderr)
+            return 7
+    api = Api(config, replay=replay)
     try:
         srv = DashboardServer(api, port)
     except OSError as exc:

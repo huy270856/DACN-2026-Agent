@@ -23,6 +23,9 @@ Dòng file: `id`, `name`, `status`, `status_text`, `scanned_at`, `mode` (`FAST`/
 
 `job.state`: `RUNNING`, `DONE`, `INCOMPLETE` (có báo cáo nhưng không có kết luận hợp lệ), `FAILED`, `TIMEOUT`, `STOPPED`. Không có phần trăm tiến độ vì hệ thống không đo được. Job chỉ nằm trong bộ nhớ của dashboard.
 
+## Ca minh họa (TASK 12C)
+`dashboard --demo-replay` thêm một dòng `REPLAY-TASK08-0017` (`replay: true`, `mode: REPLAY`, `case_id: null`). Dữ liệu đọc từ trace TASK 08 đóng băng, kiểm SHA-256 cố định trong `dacn/web/replay.py`; sai hash thì dashboard không chạy. Chi tiết có `replay_view`, `prevention` và `investigation` là `null`, không có báo cáo tải về (404). Không đi qua Node C hay D1–D9. Mặc định tắt.
+
 ## Lỗi
 `{"error": {"code", "message"}}`, `message` là tiếng Việt cho người dùng. Mã chính: `NOT_FOUND`, `BAD_HOST`, `BAD_ORIGIN`, `BAD_TOKEN`, `BAD_BODY`, `JOB_RUNNING` (kèm `job`), `BLOCK_REQUEST_PENDING`, `REQUESTS_UNREADABLE`, `CASE_UNREADABLE`, `CASE_CLOSED`, `NOT_A_PE_FILE`, `OLLAMA_OFFLINE`.
 

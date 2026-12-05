@@ -81,7 +81,7 @@ class CollectorTests(unittest.TestCase):
 
     def test_permission_denied_keeps_metadata(self):
         path = self.write("locked.exe", header_fixture())
-        with patch.object(cc.os, "open", side_effect=PermissionError("denied")):
+        with patch.object(cc, "open_stable_read", side_effect=PermissionError("denied")):
             result = cc.collect_file_context(path)
         self.assertEqual(result["status"], "DEGRADED")
         self.assertEqual(result["facets"]["metadata"]["status"], "SUCCESS")
@@ -113,7 +113,8 @@ class CollectorTests(unittest.TestCase):
             with path.open("ab") as output:
                 output.write(b"changed")
             return digest
-        with patch.object(cc, "hash_stream", side_effect=change):
+        # Plain os.open (POSIX semantics) lets the writer in, so this checks the post-hash stat comparison itself.
+        with patch.object(cc, "hash_stream", side_effect=change), patch.object(cc, "open_stable_read", cc.os.open):
             result = cc.collect_file_context(path)
         self.assertEqual(result["status"], "DEGRADED")
         self.assertIsNone(result["facets"]["sha256"]["value"])

@@ -471,3 +471,45 @@ def test_case_file_is_not_opened_while_its_job_runs(running, cfg, monkeypatch):
     p.write_text(p.read_text(encoding="utf-8") + " ", encoding="utf-8")    # the CLI updated it
     f = req("GET", f"/api/v1/files/{sid}")[1]
     assert f["investigation"]["job"]["state"] == "RUNNING" and not f["case_error"]
+
+
+def test_step_texts_follow_real_recommendation_fields():
+    from dacn.web.views import report_view
+    base = {"case_id": "CASE-x", "final": {"findings": []}, "trusted_collection": [], "turns": []}
+    def steps(rec):
+        return [s["text"] for s in report_view("r", "t", dict(base, effective_recommendation=rec))["steps"]][-2:]
+    kept = steps({"action": "MANUAL_REVIEW", "agent_proposed_action": "MANUAL_REVIEW", "grounded_suspicious_groups": ["STRINGS"],
+                  "flag_classes": {"blocking": [], "advisory": ["free_text_absence_rejected"]}})
+    assert kept[0].startswith("Không có lỗi nào bắt buộc") and "1 lưu ý" in kept[0]
+    assert "đến từ AI và được quy tắc hệ thống giữ nguyên" in kept[1] and "chữ nằm trong file" in kept[1]
+    blocked = steps({"action": "MANUAL_REVIEW", "agent_proposed_action": "MONITOR", "flag_classes": {"blocking": ["x"]}})
+    assert "bắt buộc phải có người xem lại" in blocked[0] and "lỗi ở bước kiểm lại" in blocked[1]
+    changed = steps({"action": "MANUAL_REVIEW", "agent_proposed_action": "MONITOR", "flag_classes": {}})
+    assert "Quy tắc hệ thống đổi đề xuất của AI" in changed[1]
+    assert steps({"action": "MONITOR", "agent_proposed_action": "MONITOR"})[1] == "Chỉ cần theo dõi."
+
+
+def test_replay_case_is_opt_in_read_only_and_pinned(running, cfg, tmp_path):
+    from dacn.web import replay as RP
+    view = RP.load()
+    assert view and view["replay"] and view["status"] == "ATTENTION" and view["case_id"] is None
+    assert view["prevention"] is None and view["investigation"] is None and RP.LABEL in view["notes"]
+    assert any("không phải xác suất" in t["label"] for t in view["technical"])
+    for name in RP.FILES:   # a changed frozen artifact is never shown
+        (tmp_path / name).write_bytes((RP._DIR / name).read_bytes())
+    assert RP.load(tmp_path) is not None
+    (tmp_path / "sample_0017_AGENT.json").write_bytes(b"{}")
+    assert RP.load(tmp_path) is None
+    _, req, _, _ = running()
+    assert all(not f.get("replay") for f in req("GET", "/api/v1/files")[1]["files"])
+    assert req("GET", f"/api/v1/files/{RP.REPLAY_ID}")[0].status == 404
+
+
+def test_replay_case_has_no_actions_when_enabled(cfg):
+    from dacn.web import replay as RP
+    api = A.Api(cfg, replay=RP.load())
+    assert any(f["id"] == RP.REPLAY_ID for f in api.files()["files"])
+    f = api.file(RP.REPLAY_ID)
+    assert f["replay"] and f["reports"] == [] and f["prevention"] is None
+    with pytest.raises(A.ApiError):
+        api.investigate("CASE-" + "0" * 32)

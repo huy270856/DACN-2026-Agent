@@ -94,6 +94,8 @@ def build_parser() -> argparse.ArgumentParser:
                         "files left are reported as pending_at_stop")
     db = sub.add_parser("dashboard", help="Local web dashboard on 127.0.0.1 (read-only; can only ask for an investigation)")
     db.add_argument("--port", type=int, default=8765, help="Loopback port (default 8765; 0 = any free port)")
+    db.add_argument("--demo-replay", action="store_true",
+                    help="Also show one illustrative alert case replayed read-only from a frozen TASK 08 trace")
     pr = sub.add_parser("prevention", help="Execution-block requests: list / request / approve / rollback")
     prs = pr.add_subparsers(dest="pcmd", required=True)
     prs.add_parser("list")
@@ -188,7 +190,7 @@ def main(argv=None) -> int:
             if not 0 <= args.port <= 65535:
                 parser.error("--port must be 0..65535")
             from .web.server import serve   # optional layer: the rest of the CLI never imports it
-            return serve(config, args.port)
+            return serve(config, args.port, demo_replay=args.demo_replay)
 
         if args.command in ("scan", "watch", "prevention"):
             return _mvp(args, config)
