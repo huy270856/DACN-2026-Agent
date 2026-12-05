@@ -170,3 +170,15 @@ def test_step_texts_count_flags_once_and_name_the_real_source():
     assert "AI" in both[1] and "đến từ lỗi ở bước kiểm lại" not in both[1]
     forced = steps({"action": "MANUAL_REVIEW", "agent_proposed_action": "MONITOR", "flag_classes": {"blocking": ["a"]}})
     assert "lỗi ở bước kiểm lại" in forced[1]
+
+
+def test_error_reply_with_unread_body_is_never_reset(running, cfg):
+    """TASK 12D flake: a 4xx reply closed the socket with the request body unread; on Windows that sends RST and the
+    client could get ConnectionAbortedError instead of the JSON error. Repeated to catch the race."""
+    _, req, token, port = running()
+    h = {"Origin": f"http://127.0.0.1:{port}", "X-DACN-Token": token}
+    for i in range(100):
+        r, _ = req("GET", "/api/v1/files", body=b"x" * (200000 + i))
+        assert r.status == 400
+        r, _ = req("POST", "/api/v1/cases/CASE-" + "0" * 32 + "/investigate", h, b"y" * (200000 + i))
+        assert r.status == 400

@@ -11,6 +11,7 @@ import re
 import secrets
 import socket
 import sys
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -27,6 +28,7 @@ CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'se
 REPORT_CSP = ("default-src 'none'; style-src 'sha256-" + base64.b64encode(hashlib.sha256(STYLE.encode()).digest()).decode()
               + "'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; sandbox")
 MAX_BODY = 64
+DRAIN_BYTES, DRAIN_S = 1024 * 1024, 1.0   # unread request body discarded after an error reply (TASK 12D)
 TOKEN_HEADER = "X-DACN-Token"
 _FILE = re.compile(r"/api/v1/files/([A-Za-z0-9-]{1,64})")
 _REPORT = re.compile(r"/api/v1/files/([A-Za-z0-9-]{1,64})/report")
@@ -46,8 +48,29 @@ class Handler(BaseHTTPRequestHandler):
     server_version, sys_version, protocol_version = "dacn", "", "HTTP/1.1"
     timeout = 15
 
+    _drain = False
+
     def log_message(self, *a):
         pass
+
+    def finish(self):
+        """TASK 12D: closing a Windows socket with unread data sends RST, and the client may then lose the error reply
+        (ConnectionAbortedError). After an error reply: flush, half-close, discard what the client still sends
+        (bounded in bytes and time), then close."""
+        try:
+            if self._drain and not self.wfile.closed:
+                self.wfile.flush()
+                self.connection.shutdown(socket.SHUT_WR)
+                self.connection.settimeout(0.2)
+                end, left = time.monotonic() + DRAIN_S, DRAIN_BYTES
+                while left > 0 and time.monotonic() < end:
+                    chunk = self.connection.recv(min(65536, left))
+                    if not chunk:
+                        break
+                    left -= len(chunk)
+        except OSError:
+            pass
+        super().finish()
 
     def _send(self, status: int, body: bytes, ctype: str, csp: str = CSP, extra=()):
         self.send_response(status)
@@ -59,6 +82,7 @@ class Handler(BaseHTTPRequestHandler):
         if status >= 400:   # an unread request body must not be parsed as the next request
             self.send_header("Connection", "close")
             self.close_connection = True
+            self._drain = True
         self.end_headers()
         self.wfile.write(body)
 
