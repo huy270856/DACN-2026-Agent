@@ -1,8 +1,9 @@
 @echo off
 rem TASK 13B: setup for a new machine. Usage: setup.cmd [path\to\model_lightgbm.txt]
 setlocal
-pushd "%~dp0"
+rem Resolve the model path against the caller's folder BEFORE pushd (review L1).
 set "MODEL_SRC=%~f1"
+pushd "%~dp0"
 set "PYTHONIOENCODING=utf-8"
 where py >nul 2>nul
 if errorlevel 1 goto python_fallback

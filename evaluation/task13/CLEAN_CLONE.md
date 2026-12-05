@@ -77,12 +77,17 @@ Cần sửa trong README top-level ở 13C (CHƯA sửa, chờ Owner xem):
 
 Sửa theo review:
 - M: `install_model` in thông báo tiếng Việt và từng báo lỗi khi output được ghi ra file với code page cũ. Nay stdout và stderr dùng `errors="replace"`, còn `setup.cmd` đặt `PYTHONIOENCODING=utf-8`, nên mã thoát chỉ phản ánh kết quả cài.
-- L: đường dẫn model tương đối được đổi thành tuyệt đối theo thư mục người gọi (`%~f1`, `Path.resolve`).
+- L: đường dẫn model tương đối được đổi thành tuyệt đối: `Path.resolve` trong `install_model`, và `%~f1` trong `setup.cmd`. LƯU Ý: ở 0c3c96b, dòng `%~f1` vẫn đứng SAU `pushd`, nên vẫn tính theo thư mục repo; câu "đã sửa" lúc đó là sai. Đã sửa thật ở lần 5, xem bên dưới.
 - L: file tạm `.installing` luôn bị xóa khi lỗi, và được thêm vào `.gitignore`.
 - L: ghim thêm `typing_extensions==4.16.0`.
 - Test: 5 test mới đều fail trên 3d931f7.
 
 Kết quả, chạy từ `D:\dacn_task13\logs` với log ghi ra file và model ở đường dẫn tương đối `..\shared_model_lightgbm.txt`:
-- `setup.cmd`: PASS. Model được cài, SHA-256 khớp manifest; unittest 130 OK.
+- `setup.cmd`: PASS. Model được cài, SHA-256 khớp manifest; unittest 130 OK. Lần chạy này KHÔNG kiểm được lỗi đường dẫn tương đối, vì `logs` và `clean_clone` là hai thư mục anh em, nên `..\shared_model_lightgbm.txt` tính theo thư mục nào cũng trỏ cùng một chỗ.
 - Không có file `.installing` nào sót lại. `git status` của clone sạch (model đã được ignore).
 - `scan --fast`: COMPLETED, benign.
+
+## Lần 5: sửa L1 thật (review kiểm lại)
+
+- Dòng `set "MODEL_SRC=%~f1"` được chuyển lên TRƯỚC `pushd "%~dp0"`, nên đường dẫn tương đối tính theo thư mục người gọi.
+- Test `test_setup_cmd_resolves_a_relative_model_path_from_the_callers_folder` chạy thật phần đầu của `setup.cmd` bằng `cmd.exe`, với thư mục hiện tại KHÁC thư mục repo. Test fail trên `setup.cmd` của 0c3c96b, pass sau khi sửa.

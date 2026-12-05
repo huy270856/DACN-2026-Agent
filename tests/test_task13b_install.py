@@ -104,7 +104,23 @@ def test_relative_source_is_resolved_from_the_current_folder(tmp_path, monkeypat
     monkeypatch.chdir(src.parent)
     IM.install("model_lightgbm.txt", target, manifest)
     assert target.read_bytes() == b"locked model bytes"
-    assert "%~f1" in (REPO / "setup.cmd").read_text(encoding="ascii")
+
+
+@pytest.mark.skipif(__import__("os").name != "nt", reason="cmd.exe")
+def test_setup_cmd_resolves_a_relative_model_path_from_the_callers_folder(tmp_path):
+    """Review L1: run the real head of setup.cmd (up to the first tool call) from another folder."""
+    import subprocess
+    lines = (REPO / "setup.cmd").read_text(encoding="ascii").splitlines()
+    head = lines[:next(i for i, l in enumerate(lines) if l.startswith("where py"))]
+    repo = tmp_path / "repo"
+    caller = tmp_path / "caller"
+    repo.mkdir()
+    caller.mkdir()
+    probe = repo / "probe.cmd"
+    crlf = chr(13) + chr(10)
+    probe.write_bytes((crlf.join(head + ["echo MODEL_SRC=%MODEL_SRC%", "popd"]) + crlf).encode("ascii"))
+    out = subprocess.run(["cmd", "/c", str(probe), "m.txt"], cwd=caller, capture_output=True, text=True).stdout
+    assert f"MODEL_SRC={caller / 'm.txt'}" in out, out
 
 
 def test_installing_copy_and_model_are_git_ignored():
