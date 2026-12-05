@@ -37,6 +37,17 @@ def adapter_interpreter() -> Path:
     return Path(sys.executable).absolute()
 
 
+def interpreter_pins() -> list[Path]:
+    """Files that decide which Python runs an adapter; D5 pins their SHA-256 (review 13B(c) M1).
+    Outside a venv: the interpreter itself. Inside a venv: the venv launcher, the base interpreter it starts, and
+    pyvenv.cfg (which tells the launcher which interpreter to start). python3xx.dll, the stdlib and site-packages
+    (.pth files still run under -I) are NOT pinned: a known limit, as before execution-control-v1.1."""
+    pins = [adapter_interpreter()]
+    if sys.prefix != sys.base_prefix:
+        pins += [Path(getattr(sys, '_base_executable', sys.executable)).resolve(), Path(sys.prefix) / 'pyvenv.cfg']
+    return pins
+
+
 @dataclass(frozen=True)
 class ControlResult:
     outcome: str

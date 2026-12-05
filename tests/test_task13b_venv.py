@@ -183,3 +183,53 @@ def test_every_production_adapter_command_uses_the_venv_interpreter_with_I():
 
 
 import time  # noqa: E402  (used by test 3)
+
+
+# Review 13B(c) M1: inside a venv, D5 pins the venv launcher, the base interpreter it starts AND pyvenv.cfg.
+def test_interpreter_pins_inside_a_real_venv(venv_python, tmp_path):
+    code = ("import importlib.util, json, sys; from pathlib import Path; "
+            f"spec = importlib.util.spec_from_file_location('ec', r'{REPO / 'orchestrator' / 'execution_control.py'}'); "
+            "EC = sys.modules['ec'] = importlib.util.module_from_spec(spec); spec.loader.exec_module(EC); "
+            "print(json.dumps([str(p) for p in EC.interpreter_pins()]))")
+    pins = json.loads(subprocess.check_output([str(venv_python), "-I", "-c", code], text=True))
+    assert Path(pins[0]) == venv_python
+    assert Path(pins[1]) == Path(BASE) and Path(pins[2]) == venv_python.parent.parent / "pyvenv.cfg"
+
+
+def _fake_venv(tmp_path, monkeypatch):
+    """The host interpreter plays the venv: sys.prefix points at a temp folder holding a copy of a pyvenv.cfg."""
+    root = tmp_path / "fakevenv"
+    root.mkdir()
+    cfg = root / "pyvenv.cfg"
+    cfg.write_text(f"home = {Path(BASE).parent}\ninclude-system-site-packages = false\nversion = 3.12.10\n",
+                   encoding="utf-8")
+    monkeypatch.setattr(sys, "prefix", str(root))
+    return cfg
+
+
+@pytest.mark.parametrize("tamper", [False, True])
+def test_changed_pyvenv_cfg_blocks_the_detector(tmp_path, monkeypatch, tamper):
+    """After install, one changed byte in pyvenv.cfg must stop the run (PROVIDER_MISMATCH), never score."""
+    from dacn import investigation as inv, mvp
+    from dacn.config import AppConfig
+    try:
+        inv.load_model_manifest()
+    except inv.DetectorUnavailableError:
+        pytest.skip("model artifact not available")
+    cfg = _fake_venv(tmp_path, monkeypatch)
+    real_build = inv.build_detector_backend
+
+    def build_then_tamper(*a, **k):
+        out = real_build(*a, **k)
+        if tamper:
+            data = bytearray(cfg.read_bytes())
+            data[-2] ^= 0x01
+            cfg.write_bytes(bytes(data))
+        return out
+    monkeypatch.setattr(inv, "build_detector_backend", build_then_tamper)
+    rec = mvp.scan_file_fast(AppConfig.from_home(tmp_path / "home"), "C:/Windows/System32/notepad.exe")
+    if tamper:
+        assert rec["overall_status"] == "DETECTOR_FAILED" and rec["error"] == "PROVIDER_MISMATCH", rec
+        assert rec.get("detector_verdict") is None
+    else:   # control: the same fake venv, untouched, still scans
+        assert rec["overall_status"] == "COMPLETED", rec

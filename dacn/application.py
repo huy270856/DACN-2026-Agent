@@ -46,6 +46,11 @@ def _adapter_interpreter():
     from orchestrator.execution_control import adapter_interpreter
     return adapter_interpreter()
 
+
+def _interpreter_pins():
+    from orchestrator.execution_control import interpreter_pins
+    return interpreter_pins()
+
 def _summarize_context(ctx: Dict[str, Any]) -> Dict[str, Any]:
     facets = ctx.get("facets", {})
     tref = ctx.get("target_ref") or {}
@@ -226,7 +231,7 @@ def smoke(config: AppConfig) -> Dict[str, Any]:
     # 3. Node D assembled from real public APIs; FIXED provider binding + TEST key.
     interpreter = str(_adapter_interpreter())
     script = str(adapter_script.resolve())
-    pins = [[p, hashlib.sha256(Path(p).read_bytes()).hexdigest()] for p in (interpreter, script)]
+    pins = [[p, hashlib.sha256(Path(p).read_bytes()).hexdigest()] for p in (*map(str, _interpreter_pins()), script)]
     adapter = PinnedAdapter("ember_mock", "0.1.0", "ember_mock_adapter",
                             (interpreter, "-I", script), tuple((p, s) for p, s in pins))
     spec = _smoke_tool_spec(adapter.provider())
@@ -289,7 +294,7 @@ def build_investigation_backend(config: AppConfig):
     adapter_script = repo_root / "tests" / "fixtures" / "ember_mock_adapter.py"
     interpreter = str(_adapter_interpreter())
     script = str(adapter_script.resolve())
-    pins = [[p, hashlib.sha256(Path(p).read_bytes()).hexdigest()] for p in (interpreter, script)]
+    pins = [[p, hashlib.sha256(Path(p).read_bytes()).hexdigest()] for p in (*map(str, _interpreter_pins()), script)]
     adapter = PinnedAdapter("ember_mock", "0.1.0", "ember_mock_adapter",
                             (interpreter, "-I", script), tuple((p, s) for p, s in pins))
     registry = ToolRegistry()

@@ -13,7 +13,7 @@ from orchestrator.result_validator import ResultValidationError, validate_tool_r
 
 from . import feature_record, structure_rules
 from .imports_table_tool import file_sha
-from orchestrator.execution_control import adapter_interpreter as _adapter_interpreter
+from orchestrator.execution_control import adapter_interpreter as _adapter_interpreter, interpreter_pins as _interpreter_pins
 
 TOOL_ID = FACET = "static.pe_structure"
 VERSION = "0.1.0"
@@ -40,7 +40,7 @@ def install(registry, installation, source_format):
     here = Path(__file__).resolve().parent
     script = here / "structure_adapter.py"
     interpreter = _adapter_interpreter()
-    paths = [interpreter, script, here / "structure_rules.py", here / "feature_record.py"]
+    paths = [*_interpreter_pins(), script, here / "structure_rules.py", here / "feature_record.py"]
     if source_format == "RAW_PE":
         import lief
         from research.independent_static_ml import pe_extractor, ember_v2

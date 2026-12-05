@@ -18,7 +18,7 @@ from orchestrator.result_validator import ResultValidationError, validate_tool_r
 
 from . import evidence_adapter as EA
 from .imports_table_tool import file_sha
-from orchestrator.execution_control import adapter_interpreter as _adapter_interpreter
+from orchestrator.execution_control import adapter_interpreter as _adapter_interpreter, interpreter_pins as _interpreter_pins
 
 VERSION = "0.1.0"
 TOOLS = {
@@ -58,7 +58,7 @@ def install(tool_id, registry, installation, *, original_path=None):
     here = Path(__file__).resolve().parent
     script = here / "evidence_adapter.py"
     interpreter = _adapter_interpreter()
-    paths = [interpreter, script]
+    paths = [*_interpreter_pins(), script]
     if tool_id == "static.version_info":
         import lief
         paths += [Path(lief.__file__).resolve(), Path(lief._lief.__file__).resolve()]

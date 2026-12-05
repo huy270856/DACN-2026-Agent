@@ -25,7 +25,7 @@ from typing import Any, Dict, Mapping, Optional, Tuple
 import case_manager as cm
 
 from .config import AppConfig
-from orchestrator.execution_control import adapter_interpreter as _adapter_interpreter
+from orchestrator.execution_control import adapter_interpreter as _adapter_interpreter, interpreter_pins as _interpreter_pins
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ARTIFACT_DIR = REPO_ROOT / "research" / "independent_static_ml" / "artifacts"
@@ -130,7 +130,7 @@ def build_detector_backend(config: AppConfig, manifest: Optional[Dict[str, Any]]
                "--model", model_path, "--expected-model-sha256", model_sha,
                "--model-id", model_id, "--threshold", repr(float(threshold)))
     # All code/data-bearing absolute paths are pinned so D5 verifies their digests.
-    pinned = (interpreter, script, model_path) + ((str(RECORD_FORMAT_MODULE.resolve()),) if replay else ())
+    pinned = (*map(str, _interpreter_pins()), script, model_path) + ((str(RECORD_FORMAT_MODULE.resolve()),) if replay else ())
     pins = [[p, _sha256_file(Path(p))] for p in pinned]
     provider_id = RECORD_PROVIDER_ID if replay else PROVIDER_ID
     adapter_id = RECORD_ADAPTER_ID if replay else ADAPTER_ID

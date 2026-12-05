@@ -7,7 +7,7 @@ import sys
 from d0.validate import canonical_json_bytes, digest, validate
 from orchestrator.execution_adapter import make_artifact_reader, _read_stdout_payload, wire_error
 from orchestrator.result_validator import ResultValidationError, validate_tool_result
-from orchestrator.execution_control import adapter_interpreter as _adapter_interpreter
+from orchestrator.execution_control import adapter_interpreter as _adapter_interpreter, interpreter_pins as _interpreter_pins
 
 TOOL_ID = "static.pe_imports_detail"
 FACET = "static.pe_imports_detail"
@@ -30,7 +30,7 @@ def install(registry, installation):
     script = Path(__file__).with_name("import_adapter.py").resolve()
     interpreter = _adapter_interpreter()
     # Imported native parser and its Python entrypoint are installer-owned pins.
-    paths = (interpreter, script, Path(lief.__file__).resolve(), Path(lief._lief.__file__).resolve())
+    paths = (*_interpreter_pins(), script, Path(lief.__file__).resolve(), Path(lief._lief.__file__).resolve())
     adapter = PinnedAdapter(PROVIDER, VERSION, "pe_imports_adapter", (str(interpreter), "-I", str(script)),
                             tuple((str(p), file_sha(p)) for p in paths))
     spec = {"schema_version": "d0-v1", "tool_id": TOOL_ID, "tool_version": VERSION,

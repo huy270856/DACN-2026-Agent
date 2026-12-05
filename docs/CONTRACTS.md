@@ -48,4 +48,5 @@ Giới hạn 8 MiB (TASK 13A-1, Bậc 1b/1c, 2026-12-05):
   - Gated worker vẫn là Python gốc (chỉ dùng stdlib). Lý do: launcher của venv sẽ sinh tiến trình con trước khi worker kịp được đưa vào Job. Adapter, gồm launcher venv và Python thật nó khởi chạy, được worker sinh ra từ bên trong Job, nên mọi tiến trình đều thuộc Job và chịu chung giới hạn RAM.
   - Trước thay đổi này adapter chạy bằng `sys._base_executable`, nên không thấy thư viện trong venv (CHALLENGES_TECHNICAL T10).
   - Score detector giống hệt từng bit giữa Python gốc và python của venv: 19/19 file DEV, 1000/1000 bản ghi EMBER; structure giống hệt 19/19 (`evaluation/task13/venv_equivalence.json`).
-
+  - Pin (review 13B(c) M1): trong venv, D5 pin SHA-256 của launcher venv, của Python gốc mà launcher khởi chạy, và của `pyvenv.cfg` (`interpreter_pins()`). Lệch thì từ chối chạy với `PROVIDER_MISMATCH` (fail-closed). Ngoài venv thì chỉ pin interpreter, như trước.
+  - Giới hạn đã biết, như trước v1.1: `python3xx.dll`, stdlib và site-packages không được pin; file `.pth` vẫn chạy dưới `-I`.

@@ -41,6 +41,13 @@ def _run(argv, env, cwd):
     return p.returncode, p.stdout
 
 
+def _describe(py):
+    code = ("import importlib.metadata as m, json, sys; print(json.dumps({'python': sys.version.split()[0], "
+            "**{p: m.version(p) for p in ('numpy', 'scipy', 'lightgbm', 'lief', 'scikit-learn')}}))")
+    info = json.loads(subprocess.run([py, "-I", "-c", code], capture_output=True, text=True, timeout=60).stdout)
+    return dict(info, path=str(py).replace(str(Path.home()), "~"))
+
+
 def score_batch(list_file, model, out_file):
     """Child mode: same steps as record_predict_adapter.main for each staged record."""
     sys.path.insert(0, str(REPO))
@@ -125,6 +132,8 @@ def main():
 
     out = {"kind": "DEV equivalence check, not an evaluation", "thread_vars": THREAD_VARS,
            "interpreters": {"A": "base", "B": "venv" if venv_py else "base"},
+           # review 13B(c) L1: what each interpreter really is (home folder masked, no user name in artifacts)
+           "interpreter_details": {k: _describe(v) for k, v in pys.items()},
            "env_A_keys": sorted(envs["A"]), "env_B_keys": sorted(envs["B"]), "model_sha256": m["model_sha256"],
            "threshold": thr, "raw_pe": {"files": len(raw),
                                         "detector_identical": sum(r["detector"]["identical"] for r in raw),
