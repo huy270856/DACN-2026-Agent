@@ -156,6 +156,7 @@ def verify(obj: Dict[str, Any], *, shown_handles: Iterable[str], handles, table_
 ABSENCE_RULES_VERSION = "absence-rules-v1.2"
 MODULE_EXTS = (".dll", ".exe", ".sys", ".drv", ".ocx", ".cpl")
 _API_CHARS = r"[a-z0-9_@?$]+"
+_ALNUM = re.compile(r"[a-z0-9]")
 _MOD_PART = r"[a-z0-9_-]+"
 _API = re.compile(r"(" + _API_CHARS + r")\*?")
 _STEM = re.compile(_MOD_PART)
@@ -197,6 +198,8 @@ def _parse_claim(c: str):
     Module: [a-z0-9_-] parts joined by dots; with a module extension, or a bare stem.
     Qualified: module + one of ! \ :: + API, or module.API when module names a declared / the queried module
     (checked by the caller). Anything else is None (UNPARSEABLE)."""
+    if not all(_ALNUM.search(x) for x in re.split(r"!|::|[.\\]", c.rstrip("*"))):
+        return None   # every name part needs a letter or digit ("---", "__", "kernel32.-" say nothing)
     m = _MOD_FULL.fullmatch(c)
     if m:
         return ("MODULE", c)

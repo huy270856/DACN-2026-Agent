@@ -150,3 +150,11 @@ def test_allowlist_grammar(claim, entry, reason):
 def test_allowlist_grammar_controls(claim):
     ab = _judge(claim, DLL_SCOPE, _payload())
     assert ab["accepted"] and not ab["rejected"]
+
+
+# Review of 3c905ad (Low): a name part without any letter or digit says nothing and is never accepted.
+@pytest.mark.parametrize("claim, entry", [("---", INDEX), ("--", INDEX), ("__", DLL_SCOPE), ("ws2_32.dll!__", DLL_SCOPE),
+                                          ("-.dll", INDEX)])
+def test_name_parts_need_a_letter_or_digit(claim, entry):
+    ab = _judge(claim, entry, _payload())
+    assert not ab["accepted"] and ab["rejected"][0]["reason"].startswith("UNPARSEABLE")

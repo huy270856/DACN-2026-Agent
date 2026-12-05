@@ -12,6 +12,10 @@ Quy tắc v1.2, xem thêm docs/CONTRACTS.md:
 - Claim phải khớp ngữ pháp allowlist: API hoặc tiền tố API, có thể có một `*` ở cuối; tên module; `module` + `! \ ::` + API; hoặc `module.API`. Dạng qualified cần phạm vi phủ đúng module đó. Mọi chuỗi khác là `UNPARSEABLE`. Riêng dạng `x*`: v1.1 so `startswith("x*")` nên không bao giờ khớp, và claim luôn được chấp nhận. Đây là lỗi thật. Ở v1.2, `*` được bỏ đi rồi kiểm như tiền tố. Trong dữ liệu TASK 11 có 0 claim chứa `*`.
 - Bảng bị cắt thì loại `TABLE_TRUNCATED`.
 
+Mỗi phần tên (module hoặc API) phải có ít nhất một chữ cái hoặc chữ số; vì vậy `---` và `__` là `UNPARSEABLE` (review Low của 3c905ad).
+
+Giới hạn đã biết, cố ý không sửa (Planner duyệt): tên module có ký tự ngoài `[a-z0-9_-.]`, ví dụ `libstdc++-6.dll`, bị loại `UNPARSEABLE`. Loại nhầm là hướng an toàn (fail-closed), và tên module như vậy rất hiếm.
+
 Lệch so với câu "hành vi với tên API thuần không đổi": khi bảng import bị cắt, tên API thuần cũng bị loại. Planner đã chấp nhận điểm này vì nó chặt hơn (fail-closed). Như vậy câu đó chỉ đúng khi bảng import đầy đủ.
 
 Test: tests/test_task13a_absence.py. Mọi case trong nhóm "đổi kết quả" đều fail trên version trước đó: v1.1 cho đợt đầu, 88a625d cho đợt sửa sau review. Các case đối chứng được tách riêng và có ghi rõ.
