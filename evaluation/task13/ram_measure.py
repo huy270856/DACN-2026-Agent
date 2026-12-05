@@ -20,7 +20,9 @@ from investigation_v4 import application_v5 as v5
 from orchestrator import execution_control as EC
 
 LIMIT = 8 * 1024 * 1024
-OUT = sys.argv[1] if len(sys.argv) > 1 else str(Path(__file__).with_name("ram_measure.json"))
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+THREADS1 = "--threads1" in sys.argv   # step 1 experiment: native thread pools pinned to 1, analyzer env only
+OUT = ARGS[0] if ARGS else str(Path(__file__).with_name("ram_measure.json"))
 RUNS = []
 
 
@@ -111,6 +113,10 @@ def _patch_size_of_image(raw: bytes) -> bytes:
 
 
 def main():
+    if THREADS1:
+        real_env = EC.clean_environment
+        EC.clean_environment = lambda wd: {**real_env(wd), "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1",
+                                           "MKL_NUM_THREADS": "1"}
     EC.WindowsJob.cleanup = _cleanup
     EC.ExecutionControl.run = _run
     tmp = Path(tempfile.mkdtemp(prefix="dacn13a1a_"))
@@ -133,7 +139,7 @@ def main():
                    "max_processes_in_job": max(x["processes"] for x in rs),
                    "breakaway_flags_seen": sorted({x["breakaway_flags"] for x in rs}),
                    "outcomes": sorted({f'{x["outcome"]}/{x["error"]}' for x in rs})} for a, rs in by.items()}
-    out = {"kind": "DEV measurement, 1 run per file, sequential; not an evaluation", "python": sys.version.split()[0],
+    out = {"kind": "DEV measurement, 1 run per file, sequential; not an evaluation", "python": sys.version.split()[0], "threads1": THREADS1,
            "n_dev": sum(k == "DEV" for k, _ in files), "n_abnormal": sum(k == "ABNORMAL" for k, _ in files),
            "summary_by_adapter": summary, "runs": RUNS}
     Path(OUT).write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")

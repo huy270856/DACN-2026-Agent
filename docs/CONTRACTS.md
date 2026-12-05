@@ -29,3 +29,14 @@ Giới hạn 8 MiB (TASK 13A-1, Bậc 1b/1c, 2026-12-05):
 - File PE trên 8 MiB vẫn qua Node B, nên vẫn có case và SHA-256, nhưng không chạy analyzer và Agent. Kết quả có trạng thái `NOT_ANALYZED_TOO_LARGE`, dashboard hiện "Chưa phân tích: file lớn hơn 8 MiB". Trạng thái này không bao giờ là lỗi quét, cũng không bao giờ là "Chưa thấy cảnh báo".
 - `--fast` dùng `triage-policy-v1.1`: thêm đúng trạng thái này, ba trạng thái cũ giữ nguyên. Luồng v5.2 chỉ ghi scan record.
 - Contract v5.2 và v4.3 không đổi. Không giới hạn nào được tăng.
+
+## 13A-1 Bậc 1a. `execution-control-v1.1` (D6, 2026-12-05, Owner duyệt)
+
+- Mỗi lần D6 chạy một tool, cả nhóm tiến trình (gated worker, adapter, conhost và mọi tiến trình con, cháu) nằm trong một Job có `JOB_OBJECT_LIMIT_JOB_MEMORY` = **384 MiB**. Không cấp quyền breakaway.
+- Khi chạm giới hạn: Windows làm lệnh cấp phát thất bại và báo qua completion port của Job. D6 dừng cả cây tiến trình và ghi receipt `FAILED`, lỗi `MEMORY_LIMIT` (wire: `memory_limit`), kể cả khi tool vẫn thoát mã 0. Không có evidence nào được commit.
+- Nếu detector bị dừng vì RAM, file hiện "Lỗi quét" kèm câu dễ hiểu, không bao giờ là "Chưa thấy cảnh báo".
+- Môi trường analyzer (`clean_environment`) thêm `OPENBLAS_NUM_THREADS`, `OMP_NUM_THREADS`, `MKL_NUM_THREADS` = 1.
+  - Đỉnh RAM của detector giảm từ 1147 xuống 182 MiB.
+  - Raw score giống hệt từng bit trên 19 file DEV và 1000 bản ghi EMBER (`evaluation/task13/threads_equivalence.json`).
+- Mức 384 MiB bằng 2 lần đỉnh đo được (182 MiB), làm tròn lên bội số của 128 MiB. Đây là mức TẠM, mới đo trên một máy DEV và chưa đo trong venv; phải đo lại ở 13B.
+- Schema tool, D4 và D7 không đổi.

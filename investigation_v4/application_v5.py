@@ -115,7 +115,7 @@ def prepare_t0(config, *, file: Optional[str] = None, case_id: Optional[str] = N
         record = inv.run_static_prediction(config, orch, path, state, source_format=sf)
         if record.outcome != "SUCCESS":
             return dict(out, stop={"supported": True, "overall_status": "DETECTOR_FAILED", "case_id": case_id,
-                                   "error": record.reason_code, "report_paths": {}})
+                                   "error": record.reason_code or record.error, "report_paths": {}})
     return dict(out, registry=registry, orch=orch, collection=collect(orch, registry, path))
 
 

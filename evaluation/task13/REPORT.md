@@ -53,3 +53,40 @@ Thay đổi hành vi so với TASK 12:
 - Lệnh `investigate --case-id` trên một case lớn cũng bị từ chối theo cùng cổng này.
 
 Test: tests/test_task13a_large.py (10 test). Hai test cũ trong tests/test_task12_fast.py và tests/test_task12_web.py được cập nhật theo version `v1.1` và khóa `counts` mới.
+
+## 13A-1 Bậc 1a: giới hạn RAM trong D6 (`execution-control-v1.1`)
+
+Engineering: xong, đang chờ review. Research: không áp dụng; mọi số đo là DEV.
+
+Bước 1: xác minh nguyên nhân phần cố định khoảng 1,1 GiB.
+- Đặt `OPENBLAS_NUM_THREADS`, `OMP_NUM_THREADS`, `MKL_NUM_THREADS` = 1 trong `clean_environment`. Đây là chỗ duy nhất dựng môi trường cho mọi adapter, nên biến có hiệu lực trước khi thư viện native nạp và không ảnh hưởng tiến trình cha.
+- Đỉnh RAM cả Job, max trên 25 file:
+
+| Công cụ | Trước (`ram_measure.json`) | Sau (`ram_measure_v11.json`, giới hạn đang bật) |
+|---|---|---|
+| detector | 1147 MiB | 182 MiB |
+| structure | 1147 MiB | 182 MiB |
+| imports | 117 MiB | 117 MiB |
+| evidence | 94 MiB | 95 MiB |
+
+- Kết luận: phần cố định đến từ vùng đệm của thread pool native.
+- Điều kiện giữ thiết lập đã đạt (`threads_equivalence.py` → `threads_equivalence.json`, verdict `IDENTICAL`):
+  - detector: stdout giống hệt từng byte trên 19/19 file DEV;
+  - structure: giống hệt trên 19/19 file DEV;
+  - FEATURE_RECORD_REPLAY: 1000/1000 bản ghi EMBER test (mỗi dòng thứ 200), raw score giống hệt so bằng `float.hex`. Model và ngưỡng khóa theo manifest. 30 bản ghi đầu còn chạy qua `record_predict_adapter.py` thật ở cả hai môi trường, giống hệt từng byte.
+  - Biến chưa xác định: chưa tách xem biến nào trong ba biến gây ra mức giảm.
+
+Bước 2–3:
+- `JOB_OBJECT_LIMIT_JOB_MEMORY` = 384 MiB, tức 2 × 182 MiB làm tròn lên bội số của 128 MiB.
+- Completion port được gắn trước khi tiến trình nào vào Job. D6 kiểm port trong vòng chờ và một lần nữa lúc dọn: nếu đã chạm giới hạn thì dừng cả Job và ghi `FAILED`/`MEMORY_LIMIT`.
+- `prepare_t0` nay ghi mã lỗi của tool vào `error` (trước đây là `None` với tool chạy xong nhưng FAILED). Dashboard có câu riêng: "Hệ thống chưa quét xong file này vì bước kiểm tra cần nhiều bộ nhớ hơn mức cho phép."
+
+Bước 4, test (`tests/test_task13a_memory.py`, 6 test). 5 test fail trên c7c1bb6 (chạy trong worktree tạm); test đối chứng pass ở cả hai.
+- Tiến trình cháu ngốn RAM, bắt `MemoryError` rồi ngủ: cả cây (tool, con, cháu) bị dừng trong vài giây, không còn tiến trình mồ côi.
+- Tiến trình chính ngốn RAM nhưng vẫn thoát mã 0: vẫn ra `FAILED`/`MEMORY_LIMIT`.
+- Đối chứng: cấp phát 50 MiB dưới giới hạn vẫn SUCCESS.
+- Job có cờ JOB_MEMORY và không có cờ breakaway; môi trường analyzer có 3 biến luồng.
+- End-to-end với detector thật và giới hạn 100 MiB: kết quả `DETECTOR_FAILED`, dashboard "Lỗi quét", không có evidence detector trong case.
+- Analyzer thật trên 19 file DEV và 6 file bất thường, giới hạn đang bật: mọi lần chạy SUCCESS (`ram_measure_v11.json`).
+
+**Mức 384 MiB là TẠM.** Mới đo trên một máy (16 CPU logic, Python gốc, không có venv). Ở 13B phải đo lại trên máy sạch và trong venv thật trước khi coi là cố định.

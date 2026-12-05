@@ -85,6 +85,10 @@ def conclusion(r: Dict[str, Any], status: str, codes=()):
     if status == ERROR and "file_open_for_writing" in str(r.get("error") or ""):
         return ("File đang được chương trình khác ghi, nên hệ thống chưa quét.",
                 "Chờ file chép hoặc tải xong rồi quét lại. Chưa có kết luận nào về file này.")
+    if status == ERROR and "memory_limit" in str(r.get("error") or "").lower():
+        return ("Hệ thống chưa quét xong file này vì bước kiểm tra cần nhiều bộ nhớ hơn mức cho phép.",
+                "Hệ thống đã dừng bước kiểm tra đó để giữ máy an toàn. Chưa có kết luận nào về file, nên đừng coi là "
+                "file không có vấn đề. Hãy hỏi người phụ trách máy trước khi mở file.")
     if status == ERROR:
         return ("Hệ thống chưa quét được file này.",
                 "Chưa có kết luận nào về file, nên đừng coi là file không có vấn đề. Hãy quét lại. Nếu vẫn lỗi, "

@@ -18,6 +18,14 @@ import sys
 import threading
 import time
 
+# execution-control-v1.1 (TASK 13A-1 Bậc 1a): one memory limit for the whole process group of a run (worker, adapter
+# and every descendant), and native thread pools pinned to 1 in the analyzer environment. TEMPORARY value: measured on
+# one DEV machine only (evaluation/task13/RAM_PROPOSAL.md); re-measure on a clean machine and in a real venv (13B).
+EXECUTION_CONTROL_VERSION = 'execution-control-v1.1'
+JOB_MEMORY_LIMIT_BYTES = 384 * 1024 * 1024
+NATIVE_THREAD_VARS = {'OPENBLAS_NUM_THREADS': '1', 'OMP_NUM_THREADS': '1', 'MKL_NUM_THREADS': '1'}
+_JOB_OBJECT_MSG_JOB_MEMORY_LIMIT = 10
+
 
 @dataclass(frozen=True)
 class ControlResult:
@@ -32,9 +40,14 @@ class ControlResult:
 
 
 class WindowsJob:
-    """Unnamed, non-inheritable job; no breakaway permission is granted."""
+    """Unnamed, non-inheritable job; no breakaway permission is granted.
 
-    def __init__(self):
+    With memory_limit_bytes, JOB_OBJECT_LIMIT_JOB_MEMORY caps the committed memory of all processes in the job
+    together; Windows then fails the allocation (it does not kill) and posts JOB_OBJECT_MSG_JOB_MEMORY_LIMIT on the
+    job's completion port, which memory_limit_hit() reads so the caller can stop the whole tree.
+    """
+
+    def __init__(self, memory_limit_bytes: int | None = None):
         if os.name != 'nt':
             raise OSError('Windows Job Objects required; no weaker fallback')
         self.api = ctypes.WinDLL('kernel32', use_last_error=True)
@@ -45,6 +58,9 @@ class WindowsJob:
             'TerminateJobObject': ([w.HANDLE, w.UINT], w.BOOL),
             'QueryInformationJobObject': ([w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD, ctypes.c_void_p], w.BOOL),
             'CloseHandle': ([w.HANDLE], w.BOOL),
+            'CreateIoCompletionPort': ([w.HANDLE, w.HANDLE, ctypes.c_size_t, w.DWORD], w.HANDLE),
+            'GetQueuedCompletionStatus': ([w.HANDLE, ctypes.POINTER(w.DWORD), ctypes.POINTER(ctypes.c_size_t),
+                                           ctypes.POINTER(ctypes.c_void_p), w.DWORD], w.BOOL),
         }
         for name, (args, result) in signatures.items():
             function = getattr(self.api, name)
@@ -65,15 +81,44 @@ class WindowsJob:
                         ('job_memory', ctypes.c_size_t), ('peak_process', ctypes.c_size_t),
                         ('peak_job', ctypes.c_size_t)]
 
+        class AssociatePort(ctypes.Structure):
+            _fields_ = [('key', ctypes.c_void_p), ('port', w.HANDLE)]
+
+        self.port = None
+        self.memory_limit_seen = False
         self.handle = self.api.CreateJobObjectW(None, None)
         if not self.handle:
             raise ctypes.WinError(ctypes.get_last_error())
         limits = ExtendedLimits()
         limits.basic.flags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        if memory_limit_bytes is not None:
+            if type(memory_limit_bytes) is not int or memory_limit_bytes <= 0:
+                self.close()
+                raise ValueError('Positive integer memory limit required')
+            limits.basic.flags |= 0x200  # JOB_OBJECT_LIMIT_JOB_MEMORY
+            limits.job_memory = memory_limit_bytes
+            # The port must exist before any process joins, so no limit message can be missed.
+            self.port = self.api.CreateIoCompletionPort(w.HANDLE(-1), None, 0, 1)
+            assoc = AssociatePort(None, self.port)
+            if not self.port or not self.api.SetInformationJobObject(self.handle, 7, ctypes.byref(assoc),
+                                                                      ctypes.sizeof(assoc)):
+                error = ctypes.WinError(ctypes.get_last_error())
+                self.close()
+                raise error
         if not self.api.SetInformationJobObject(self.handle, 9, ctypes.byref(limits), ctypes.sizeof(limits)):
             error = ctypes.WinError(ctypes.get_last_error())
             self.close()
             raise error
+
+    def memory_limit_hit(self):
+        """Drain the completion port without waiting; True once the job-wide memory limit was reached."""
+        if self.port and not self.memory_limit_seen:
+            msg, key, overlapped = w.DWORD(), ctypes.c_size_t(), ctypes.c_void_p()
+            while self.api.GetQueuedCompletionStatus(self.port, ctypes.byref(msg), ctypes.byref(key),
+                                                     ctypes.byref(overlapped), 0):
+                if msg.value == _JOB_OBJECT_MSG_JOB_MEMORY_LIMIT:
+                    self.memory_limit_seen = True
+        return self.memory_limit_seen
 
     def assign(self, process):
         if not self.api.AssignProcessToJobObject(self.handle, int(process._handle)):
@@ -104,12 +149,20 @@ class WindowsJob:
         if self.handle:
             self.api.CloseHandle(self.handle)
             self.handle = None
+        if self.port:
+            self.api.CloseHandle(self.port)
+            self.port = None
 
 
 def clean_environment(workdir: Path):
-    """Do not pass parent tokens, PYTHONPATH, PATH or signing secrets to adapters."""
+    """Do not pass parent tokens, PYTHONPATH, PATH or signing secrets to adapters.
+
+    v1.1: native thread pools (OpenBLAS/OpenMP/MKL) pinned to 1. Set here, the one place every adapter's environment
+    is built, so it reaches the adapter before any native library loads and never changes the parent process.
+    Measured: peak job memory of the detector 1147 -> 182 MiB, raw score bit-identical (threads_equivalence.json).
+    """
     env = {k: os.environ[k] for k in ('SystemRoot', 'WINDIR') if k in os.environ}
-    env.update(TEMP=str(workdir), TMP=str(workdir), PYTHONIOENCODING='utf-8')
+    env.update(TEMP=str(workdir), TMP=str(workdir), PYTHONIOENCODING='utf-8', **NATIVE_THREAD_VARS)
     return env
 
 
@@ -167,7 +220,7 @@ class ExecutionControl:
         try:
             if cancel.is_set():
                 return ControlResult('CANCELLED', 'CANCELLED', None, 0, 0, 'NOT_REQUIRED', ())
-            job = WindowsJob()
+            job = WindowsJob(JOB_MEMORY_LIMIT_BYTES)
             # Use the real interpreter, not a venv launcher that could fork before assignment.
             worker_python = getattr(sys, '_base_executable', sys.executable)
             process = subprocess.Popen(
@@ -186,6 +239,9 @@ class ExecutionControl:
             process.stdin.write(payload)
             process.stdin.close()  # Release the worker ONLY after successful job assignment.
             while True:
+                if job.memory_limit_hit():
+                    outcome, error = 'FAILED', 'MEMORY_LIMIT'   # cleanup below stops the whole tree
+                    break
                 if cancel.is_set():
                     outcome, error = 'CANCELLED', 'CANCELLED'
                     break
@@ -213,6 +269,11 @@ class ExecutionControl:
         finally:
             if process is not None:
                 cleanup = 'COMPLETE'
+                try:   # a limit hit just before exit still counts: the output may be incomplete
+                    if job is not None and job.memory_limit_hit() and outcome not in ('CANCELLED',):
+                        outcome, error = 'FAILED', 'MEMORY_LIMIT'
+                except OSError:
+                    pass
                 try:
                     if job is not None and not job.cleanup():
                         remaining.append('job_processes')
@@ -238,7 +299,7 @@ class ExecutionControl:
                     cleanup = 'INCOMPLETE'
             if job is not None:
                 job.close()
-        if overflow.is_set() and outcome not in ('CANCELLED', 'TIMEOUT'):
+        if overflow.is_set() and outcome not in ('CANCELLED', 'TIMEOUT') and error != 'MEMORY_LIMIT':
             outcome, error = 'FAILED', 'BUDGET_EXCEEDED'
         if reader_error.is_set():
             outcome, error = 'FAILED', 'INTERNAL_ERROR'
