@@ -40,6 +40,12 @@ class SmokeUnsupportedError(ApplicationError):
 # --------------------------------------------------------------------------- #
 # intake
 # --------------------------------------------------------------------------- #
+
+def _adapter_interpreter():
+    """Lazy, so intake/inspect stay independent of the orchestrator (execution-control-v1.1)."""
+    from orchestrator.execution_control import adapter_interpreter
+    return adapter_interpreter()
+
 def _summarize_context(ctx: Dict[str, Any]) -> Dict[str, Any]:
     facets = ctx.get("facets", {})
     tref = ctx.get("target_ref") or {}
@@ -218,7 +224,7 @@ def smoke(config: AppConfig) -> Dict[str, Any]:
     case_id = state["case_id"]
 
     # 3. Node D assembled from real public APIs; FIXED provider binding + TEST key.
-    interpreter = str(Path(getattr(sys, "_base_executable", sys.executable)).resolve())
+    interpreter = str(_adapter_interpreter())
     script = str(adapter_script.resolve())
     pins = [[p, hashlib.sha256(Path(p).read_bytes()).hexdigest()] for p in (interpreter, script)]
     adapter = PinnedAdapter("ember_mock", "0.1.0", "ember_mock_adapter",
@@ -281,7 +287,7 @@ def build_investigation_backend(config: AppConfig):
     config.ensure_dirs()
     repo_root = Path(__file__).resolve().parents[1]
     adapter_script = repo_root / "tests" / "fixtures" / "ember_mock_adapter.py"
-    interpreter = str(Path(getattr(sys, "_base_executable", sys.executable)).resolve())
+    interpreter = str(_adapter_interpreter())
     script = str(adapter_script.resolve())
     pins = [[p, hashlib.sha256(Path(p).read_bytes()).hexdigest()] for p in (interpreter, script)]
     adapter = PinnedAdapter("ember_mock", "0.1.0", "ember_mock_adapter",

@@ -24,9 +24,9 @@ if "%~1"=="" goto check_model
 if errorlevel 1 goto bad_model
 :check_model
 if not exist research\independent_static_ml\artifacts\model_lightgbm.txt goto no_model
-rem The analyzers currently run under the base Python (D6 uses sys._base_executable); check it too.
-.venv\Scripts\python.exe -c "import sys, subprocess; sys.exit(subprocess.call([sys._base_executable, '-I', '-c', 'import jsonschema, numpy, lightgbm, lief']))" >nul 2>nul
-if errorlevel 1 goto base_missing
+rem Analyzers run under .venv\Scripts\python.exe -I (execution-control-v1.1); check that it imports them.
+.venv\Scripts\python.exe -I -c "import jsonschema, numpy, lightgbm, lief" >nul 2>nul
+if errorlevel 1 goto venv_missing
 .venv\Scripts\python.exe -m unittest -v
 if errorlevel 1 goto tests_failed
 echo Cai dat xong va test deu dat. Xem README.md de biet cach chay.
@@ -49,9 +49,8 @@ echo THIEU MODEL: chua co research\independent_static_ml\artifacts\model_lightgb
 echo Hay lay file model nhom chia se ^(ngoai Git^) roi chay: setup.cmd duong\dan\toi\model_lightgbm.txt
 echo Khong co model thi moi file se hien "Loi quet".
 goto failed
-:base_missing
-echo LOI: Python goc chua co cac thu vien phan tich ^(jsonschema, numpy, lightgbm, lief^).
-echo Ban hien tai chay bo phan tich bang Python goc, nen hay cai them: py -3.12 -m pip install -r requirements.txt
+:venv_missing
+echo LOI: .venv chua nap duoc thu vien phan tich ^(jsonschema, numpy, lightgbm, lief^). Hay xoa thu muc .venv roi chay lai setup.cmd.
 goto failed
 :tests_failed
 echo LOI: co test khong dat. Xem thong bao loi o tren.

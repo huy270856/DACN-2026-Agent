@@ -18,6 +18,7 @@ from orchestrator.result_validator import ResultValidationError, validate_tool_r
 
 from . import evidence_adapter as EA
 from .imports_table_tool import file_sha
+from orchestrator.execution_control import adapter_interpreter as _adapter_interpreter
 
 VERSION = "0.1.0"
 TOOLS = {
@@ -56,7 +57,7 @@ def install(tool_id, registry, installation, *, original_path=None):
     from orchestrator.executor import PinnedAdapter
     here = Path(__file__).resolve().parent
     script = here / "evidence_adapter.py"
-    interpreter = Path(getattr(sys, "_base_executable", sys.executable)).resolve()
+    interpreter = _adapter_interpreter()
     paths = [interpreter, script]
     if tool_id == "static.version_info":
         import lief

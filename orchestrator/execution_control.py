@@ -28,6 +28,15 @@ NATIVE_THREAD_VARS = {'OPENBLAS_NUM_THREADS': '1', 'OMP_NUM_THREADS': '1', 'MKL_
 _JOB_OBJECT_MSG_JOB_MEMORY_LIMIT = 10
 
 
+def adapter_interpreter() -> Path:
+    """execution-control-v1.1 (TASK 13B, Owner 2026-12-05): adapters run under the interpreter running `dacn`, i.e. the
+    venv's python.exe inside a venv, always with -I. The venv is found through pyvenv.cfg next to that executable, not
+    through environment variables, so -I keeps adapters isolated from PYTHON* variables. Adapters are started by the
+    gated worker, which is already in the Job, so a venv launcher and its child are both Job members (no breakaway).
+    Not resolved: on POSIX a venv python is a symlink to the base interpreter, and resolving it would leave the venv."""
+    return Path(sys.executable).absolute()
+
+
 @dataclass(frozen=True)
 class ControlResult:
     outcome: str
@@ -234,7 +243,8 @@ class ExecutionControl:
             if cancel.is_set():
                 return ControlResult('CANCELLED', 'CANCELLED', None, 0, 0, 'NOT_REQUIRED', ())
             job = WindowsJob(JOB_MEMORY_LIMIT_BYTES)
-            # Use the real interpreter, not a venv launcher that could fork before assignment.
+            # The WORKER stays the base interpreter (stdlib only): a venv launcher would start its child before the
+            # worker is assigned to the Job. Adapters (adapter_interpreter) are started later, from inside the Job.
             worker_python = getattr(sys, '_base_executable', sys.executable)
             process = subprocess.Popen(
                 [worker_python, '-I', str(Path(__file__).resolve()), '--gated-worker'],

@@ -25,6 +25,7 @@ from typing import Any, Dict, Mapping, Optional, Tuple
 import case_manager as cm
 
 from .config import AppConfig
+from orchestrator.execution_control import adapter_interpreter as _adapter_interpreter
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ARTIFACT_DIR = REPO_ROOT / "research" / "independent_static_ml" / "artifacts"
@@ -115,7 +116,7 @@ def build_detector_backend(config: AppConfig, manifest: Optional[Dict[str, Any]]
     model_sha = manifest["model_sha256"]
     threshold = manifest["threshold_selection"]["primary_threshold"]
 
-    interpreter = str(Path(getattr(sys, "_base_executable", sys.executable)).resolve())
+    interpreter = str(_adapter_interpreter())
     # TASK 08 opt-in: source_format comes from Node B's format facet (trusted caller), never from the model.
     if source_format not in ("RAW_PE", "EMBER_FEATURE_RECORD"):
         raise ValueError("unknown source_format")

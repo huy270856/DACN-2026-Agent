@@ -42,3 +42,10 @@ Giới hạn 8 MiB (TASK 13A-1, Bậc 1b/1c, 2026-12-05):
 - Schema tool, D4 và D7 không đổi.
 - Không chỉ dựa vào thông báo của completion port, vì Windows không bảo đảm thông báo sẽ tới. Khi tool thoát mã khác 0 mà `PeakJobMemoryUsed` đã nằm trong khoảng 8 MiB dưới giới hạn, D6 vẫn ghi `MEMORY_LIMIT`.
 - Còn lại một hạn chế: nếu mất thông báo, tool nuốt lỗi cấp phát rồi thoát mã 0, và đỉnh bộ nhớ còn xa giới hạn (một lần cấp phát lớn bị từ chối), D6 có thể ghi SUCCESS.
+- Interpreter (TASK 13B, Owner duyệt 2026-12-05, vẫn là `execution-control-v1.1` vì chưa phát hành):
+  - Adapter chạy bằng `adapter_interpreter()`, tức `sys.executable` của tiến trình `dacn`. Trong venv, đó là `.venv\Scripts\python.exe`. Luôn có `-I`.
+  - Venv được nhận qua `pyvenv.cfg`, không qua biến môi trường, nên `-I` vẫn chặn mọi biến `PYTHON*`. Không dùng `PYTHONPATH`, không có breakaway.
+  - Gated worker vẫn là Python gốc (chỉ dùng stdlib). Lý do: launcher của venv sẽ sinh tiến trình con trước khi worker kịp được đưa vào Job. Adapter, gồm launcher venv và Python thật nó khởi chạy, được worker sinh ra từ bên trong Job, nên mọi tiến trình đều thuộc Job và chịu chung giới hạn RAM.
+  - Trước thay đổi này adapter chạy bằng `sys._base_executable`, nên không thấy thư viện trong venv (CHALLENGES_TECHNICAL T10).
+  - Score detector giống hệt từng bit giữa Python gốc và python của venv: 19/19 file DEV, 1000/1000 bản ghi EMBER; structure giống hệt 19/19 (`evaluation/task13/venv_equivalence.json`).
+

@@ -7,6 +7,7 @@ import sys
 from d0.validate import canonical_json_bytes, digest, validate
 from orchestrator.execution_adapter import make_artifact_reader, _read_stdout_payload, wire_error
 from orchestrator.result_validator import ResultValidationError, validate_tool_result
+from orchestrator.execution_control import adapter_interpreter as _adapter_interpreter
 
 TOOL_ID = "static.pe_imports_detail"
 FACET = "static.pe_imports_detail"
@@ -27,7 +28,7 @@ def install(registry, installation):
     import lief
     from orchestrator.executor import PinnedAdapter
     script = Path(__file__).with_name("import_adapter.py").resolve()
-    interpreter = Path(getattr(sys, "_base_executable", sys.executable)).resolve()
+    interpreter = _adapter_interpreter()
     # Imported native parser and its Python entrypoint are installer-owned pins.
     paths = (interpreter, script, Path(lief.__file__).resolve(), Path(lief._lief.__file__).resolve())
     adapter = PinnedAdapter(PROVIDER, VERSION, "pe_imports_adapter", (str(interpreter), "-I", str(script)),

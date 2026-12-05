@@ -11,7 +11,9 @@ Every comparison runs the same code in two child processes that differ ONLY in t
    (parse_bytes -> process_raw_record -> booster.predict on one row); float.hex() compared one by one.
    The first 30 records also go through the real record_predict_adapter.py in both environments (stdout bytes).
 Files are only read, never executed. Staged records live in a temp folder, never committed.
-Usage: python -m evaluation.task13.threads_equivalence [out.json]
+Usage: python -m evaluation.task13.threads_equivalence [out.json] [--venv=<venv python.exe>]
+With --venv (TASK 13B, execution-control-v1.1): A = base interpreter, B = the venv interpreter, both with the
+v1.1 environment (threads pinned); everything else as above.
 """
 import hashlib
 import json
@@ -66,6 +68,10 @@ def main():
     model, thr = str(inv.MODEL_PATH.resolve()), repr(float(m["threshold_selection"]["primary_threshold"]))
     tmp = Path(tempfile.mkdtemp(prefix="dacn13a1a_eq_"))
     envs = _envs(tmp)
+    venv_py = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--venv=")), None)
+    pys = {"A": py, "B": venv_py or py}
+    if venv_py:
+        envs = {"A": envs["B"], "B": envs["B"]}
     det = [py, "-I", str(inv.ADAPTER_SCRIPT.resolve()), "--model", model, "--expected-model-sha256", m["model_sha256"],
            "--model-id", m["model_id"], "--threshold", thr]
     rec = [py, "-I", str(inv.RECORD_PREDICT_SCRIPT.resolve())] + det[3:]
@@ -80,7 +86,7 @@ def main():
         for tool, argv in (("detector", det + ["--target", str(f), "--arguments-json", det_args]),
                            ("structure", structure + ["--source-format", "RAW_PE", "--target", str(f),
                                                       "--arguments-json", raw_rules])):
-            res = {k: _run(argv, e, tmp) for k, e in envs.items()}
+            res = {k: _run([pys[k]] + argv[1:], e, tmp) for k, e in envs.items()}
             row[tool] = {"exit": [res["A"][0], res["B"][0]],
                          "stdout_sha256": [hashlib.sha256(res[k][1]).hexdigest() for k in "AB"],
                          "identical": res["A"] == res["B"] and res["A"][0] == 0}
@@ -107,17 +113,18 @@ def main():
     scores = {}
     for k, e in envs.items():
         out = tmp / f"scores_{k}.json"
-        code, _ = _run([py, "-I", str(Path(__file__).resolve()), "--score-batch", str(lst), model, str(out)], e, tmp)
+        code, _ = _run([pys[k], "-I", str(Path(__file__).resolve()), "--score-batch", str(lst), model, str(out)], e, tmp)
         scores[k] = json.loads(out.read_text(encoding="utf-8")) if code == 0 else None
     diff = [i for i in range(len(paths)) if scores["A"] is None or scores["B"] is None or scores["A"][i] != scores["B"][i]]
     real = []
     for i in range(N_REAL_ADAPTER):
         argv = rec + ["--target", paths[i], "--arguments-json", det_args]
-        res = {k: _run(argv, e, tmp) for k, e in envs.items()}
+        res = {k: _run([pys[k]] + argv[1:], e, tmp) for k, e in envs.items()}
         real.append({"record_sha256": ids[i], "identical": res["A"] == res["B"] and res["A"][0] == 0,
                      "matches_batch": res["A"][0] == 0 and float(json.loads(res["A"][1])["raw_score"]).hex() == scores["A"][i]})
 
     out = {"kind": "DEV equivalence check, not an evaluation", "thread_vars": THREAD_VARS,
+           "interpreters": {"A": "base", "B": "venv" if venv_py else "base"},
            "env_A_keys": sorted(envs["A"]), "env_B_keys": sorted(envs["B"]), "model_sha256": m["model_sha256"],
            "threshold": thr, "raw_pe": {"files": len(raw),
                                         "detector_identical": sum(r["detector"]["identical"] for r in raw),
@@ -132,7 +139,8 @@ def main():
     out["verdict"] = ("IDENTICAL" if out["raw_pe"]["detector_identical"] == out["raw_pe"]["structure_identical"] == len(raw)
                       and not diff and out["feature_record_replay"]["real_adapter_identical"] == len(real)
                       and out["feature_record_replay"]["real_adapter_matches_batch"] == len(real) else "DIFFERENT")
-    dest = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).with_name("threads_equivalence.json")
+    pos = [a for a in sys.argv[1:] if not a.startswith("--")]
+    dest = Path(pos[0]) if pos else Path(__file__).with_name("threads_equivalence.json")
     dest.write_text(json.dumps(out, indent=1), encoding="utf-8")
     print(out["verdict"], {k: v for k, v in out["raw_pe"].items() if k != "rows"},
           {k: v for k, v in out["feature_record_replay"].items() if k not in ("records_sha256", "scores_hex_A")})

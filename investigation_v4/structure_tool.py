@@ -13,6 +13,7 @@ from orchestrator.result_validator import ResultValidationError, validate_tool_r
 
 from . import feature_record, structure_rules
 from .imports_table_tool import file_sha
+from orchestrator.execution_control import adapter_interpreter as _adapter_interpreter
 
 TOOL_ID = FACET = "static.pe_structure"
 VERSION = "0.1.0"
@@ -38,7 +39,7 @@ def install(registry, installation, source_format):
     from orchestrator.executor import PinnedAdapter
     here = Path(__file__).resolve().parent
     script = here / "structure_adapter.py"
-    interpreter = Path(getattr(sys, "_base_executable", sys.executable)).resolve()
+    interpreter = _adapter_interpreter()
     paths = [interpreter, script, here / "structure_rules.py", here / "feature_record.py"]
     if source_format == "RAW_PE":
         import lief
