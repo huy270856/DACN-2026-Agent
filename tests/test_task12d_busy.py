@@ -220,9 +220,15 @@ def test_retry_thread_error_midway_loses_no_file(cfg, tmp_path):
 
 
 def test_error_after_record_written_gives_no_second_record(cfg, tmp_path, monkeypatch):
+    """The scan writes its record, then raises before the sink appends it (e.g. a later step fails)."""
     busy = {str(tmp_path / "a.exe")}
-    sink = _sink(cfg, investigate=Spy(), busy_probe=lambda p: p in busy,
-                 on_result=lambda r: (_ for _ in ()).throw(RuntimeError("after write")))
+    real = mvp.scan_file
+
+    def writes_then_raises(*a, **k):
+        real(*a, **k)
+        raise RuntimeError("after write, before append")
+    monkeypatch.setattr(mvp, "scan_file", writes_then_raises)
+    sink = _sink(cfg, investigate=Spy(), busy_probe=lambda p: p in busy)
     sink.submit_candidate(_cand(tmp_path / "a.exe"))
     busy.clear()
     end = time.monotonic() + 10
