@@ -80,13 +80,13 @@ def build_parser() -> argparse.ArgumentParser:
                     help="Reuse a prior COMPLETED result keyed by SHA-256 + path + MOTW + models + rules + contract "
                          "(scan-cache-v1; hits are labelled cache_hit). Keep off for evaluation runs")
     sc.add_argument("--fast", action="store_true",
-                    help="Stop after Node B + LightGBM + T0 tools (triage-policy-v1); the Agent is NOT called and can be "
+                    help="Stop after Node B + LightGBM + T0 tools (triage-policy-v1.1); the Agent is NOT called and can be "
                          "run later with investigate --case-id. No block request is created. Not with --use-cache")
     w = sub.add_parser("watch", help="Watch a folder; new PE files go to Node B + Agent v5.2")
     w.add_argument("--dir", required=True)
     w.add_argument("--lab-root", default=None)
     w.add_argument("--fast", action="store_true",
-                   help="Stop after Node B + LightGBM + T0 tools (triage-policy-v1); the Agent is NOT called and can be "
+                   help="Stop after Node B + LightGBM + T0 tools (triage-policy-v1.1); the Agent is NOT called and can be "
                          "run later with investigate --case-id. No block request is created")
     w.add_argument("--duration", type=float, default=120.0, help="Seconds to watch (bounded)")
     w.add_argument("--drain-timeout", type=float, default=None,

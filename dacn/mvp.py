@@ -132,7 +132,7 @@ _CACHED_FIELDS = ("case_id", "overall_status", "detector_verdict", "agent_propos
 # ----------------------------------------------------------------------------------------------- scan
 def scan_file_fast(config, path: str, *, triage: Optional[Callable] = None, lab_root: Optional[str] = None,
                    source: str = "CLI", intake_wait: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """TASK 12 K1 (opt-in): Node B + detector + T0 (same code as v5), triage-policy-v1, Agent deferred.
+    """TASK 12 K1 (opt-in): Node B + detector + T0 (same code as v5), triage-policy-v1.1, Agent deferred.
 
     No scan cache (its key describes the v5.2 contract) and no prevention request. Every failure is persisted as
     a scan record with an error status, so a file that could not be scanned never disappears or looks clean."""

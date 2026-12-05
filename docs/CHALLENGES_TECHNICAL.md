@@ -90,4 +90,4 @@ Mỗi mục: Task · Vấn đề · Nguyên nhân · Cách xử lý · Bài họ
   - Analyzer trong venv chạy được; đỉnh RAM bằng host.
   - Self-test fail vì một test phụ thuộc thời gian (`test_08_process_exits_while_collecting`); đã sửa.
   - Agent hết giờ trên CPU và fail-closed; không nới timeout.
-- **Trạng thái:** RESOLVED trên host. Trên VM, PARTIAL: chờ Owner chạy lại `-Phase full` để xác nhận setup PASS.
+- **Trạng thái:** RESOLVED. Clone sạch trên host PASS; máy ảo sạch chỉ có CPU PASS ở lần 2 (`VM_INSTALL.md`). Agent trên máy ảo hết giờ và fail-closed; chưa thử máy ảo có GPU.

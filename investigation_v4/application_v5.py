@@ -120,7 +120,7 @@ def prepare_t0(config, *, file: Optional[str] = None, case_id: Optional[str] = N
 
 
 def fast_triage(config, *, file: str) -> Dict[str, Any]:
-    """TASK 12 K1 (opt-in `--fast`): the same T0 as v5, then triage-policy-v1. The Agent is deferred, not replaced:
+    """TASK 12 K1 (opt-in `--fast`): the same T0 as v5, then triage-policy-v1.1. The Agent is deferred, not replaced:
     it runs later on request via `investigate --case-id`. Never creates a block request."""
     t0 = prepare_t0(config, file=file)
     if t0["stop"] is not None and t0["stop"]["overall_status"] == NOT_ANALYZED_TOO_LARGE:

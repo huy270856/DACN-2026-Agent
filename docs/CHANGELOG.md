@@ -59,7 +59,10 @@ Mỗi mục tóm tắt trong 1–2 dòng. Chi tiết nằm trong REPORT của t�
 - **TASK 13A (commit 88a625d … d39fa07):**
   - `absence-rules-v1.2`;
   - detector đọc có giới hạn, file > 8 MiB có trạng thái riêng (`triage-policy-v1.1`);
-  - `execution-control-v1.1`: giới hạn RAM 640 MiB (TẠM), luồng native = 1;
+  - `execution-control-v1.1`: giới hạn RAM 640 MiB (trạng thái mức này ở `docs/CONTRACTS.md`), luồng native = 1;
   - Bậc 2: INSUFFICIENT_DATA, NOT_PURSUED, giới hạn 8 MiB giữ nguyên.
-- **TASK 13B (commit 02c6cee … 422cf1e, PENDING):** `requirements.txt` ghim đủ, `setup.cmd` báo lỗi rõ, `dacn.install_model` kiểm SHA-256; phát hiện lỗi D6 với venv (chờ Owner).
-- **TASK 13C (nháp):** `docs/FINAL_REPORT.md`.
+- **TASK 13B (commit 02c6cee … f91faf8, 52f746e):**
+  - `requirements.txt` ghim đủ, `setup.cmd` báo lỗi rõ, `dacn.install_model` kiểm SHA-256.
+  - Sửa D6: analyzer chạy bằng python của venv, vẫn trong Job; D5 pin cả Python gốc và `pyvenv.cfg`.
+  - Cài trên máy ảo sạch chỉ có CPU: lần 1 FAIL (test phụ thuộc thời gian, đã sửa), lần 2 PASS; Agent hết giờ và fail-closed.
+- **TASK 13C:** `docs/FINAL_REPORT.md` (chờ Owner duyệt) và README cuối.

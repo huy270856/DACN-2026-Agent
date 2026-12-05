@@ -74,7 +74,7 @@ Vì vậy, trong sản phẩm, mô hình chỉ giữ vai trò đọc lại và v
 - Clone sạch trên host: `setup.cmd` PASS, `scan --fast` COMPLETED, mọi analyzer SUCCESS khi chạy trong venv. Score giống hệt từng bit giữa Python gốc và venv. Nguồn: `evaluation/task13/CLEAN_CLONE.md`, `venv_equivalence.json`.
 - Máy ảo VirtualBox sạch (Windows 11, 6 CPU, 12 GiB, không GPU):
   - Lần 1: `setup.cmd` FAIL vì một self-test phụ thuộc thời gian; đã sửa test.
-  - Lần 2: `setup.cmd` PASS, 130 test OK. Model sửa 1 byte bị từ chối. `scan --fast` cho 20/20 file lành tính ra benign. Dashboard chỉ nghe loopback.
+  - Lần 2, trên cùng máy ảo đã cài Python, Git và Ollama từ lần 1, nhưng clone và `.venv` mới: `setup.cmd` PASS, 130 test OK. Model sửa 1 byte bị từ chối. `scan --fast` cho 20/20 file lành tính ra benign. Dashboard chỉ nghe loopback.
   - RAM đỉnh 304 MiB, không chạm giới hạn.
   - Agent hết giờ, fail-closed.
 - Nguồn: `evaluation/task13/VM_INSTALL.md`.

@@ -15,7 +15,7 @@ flowchart LR
   G -->|không| TL[Chưa phân tích:<br/>file lớn hơn 8 MiB]:::t13
   G -->|có| D[D1–D9 + T0<br/>LightGBM và 6 công cụ chỉ đọc<br/>mỗi lần chạy trong một Job giới hạn RAM] --> NC
   D -->|mặc định| AG[Agent v5.2] --> AP[action-policy-v2.1]
-  D -->|--fast| TP[triage-policy-v1<br/>chưa gọi AI]:::new
+  D -->|--fast| TP[triage-policy-v1.1<br/>chưa gọi AI]:::new
   AP --> ST[(scan record, báo cáo, journal)]
   TP --> ST
   AP -->|BLOCK, hoặc người dùng yêu cầu| D8[D8 duyệt, chỉ qua CLI] --> PV[prevention MOCK]:::mock
@@ -49,7 +49,7 @@ flowchart LR
 
 File được thả vào thư mục đang `watch`, hoặc đưa thẳng vào `scan`. Nếu file còn đang được chép, `watch` chờ đến khi mở được và kích thước đứng yên rồi mới quét; quá 120 s thì ghi lại là chưa quét chứ không bỏ im lặng. Node B băm SHA-256 và đọc header, Node C tạo case. LightGBM và sáu công cụ (cấu trúc PE, import, strings, chữ ký Authenticode/catalog, version info, vị trí và Mark-of-the-Web) chạy qua D1–D9, kết quả được commit vào case. File không bao giờ được chạy.
 
-Với `--fast`, hệ thống dừng ở đây và `triage-policy-v1` đặt trạng thái theo detector: "Cần chú ý", "Chưa thấy cảnh báo" (không bao giờ viết là "an toàn") hoặc "Lỗi quét". Không có `--fast`, hoặc khi người dùng bấm "Nhờ AI điều tra", Agent v5.2 đánh giá từng nhóm dấu hiệu (mỗi nhóm hỏi 3 lần, lấy đa số), viết nhận xét kèm handle bằng chứng, rồi `action-policy-v2.1` (code tất định) quyết định đề xuất cuối. Nếu kết quả là chặn hoặc người dùng tự yêu cầu, D8 tạo request chờ duyệt bằng mã xác nhận; prevention chạy mock hoặc dry-run, có journal và hoàn tác được.
+Với `--fast`, hệ thống dừng ở đây và `triage-policy-v1.1` đặt trạng thái theo detector: "Cần chú ý", "Chưa thấy cảnh báo" (không bao giờ viết là "an toàn") hoặc "Lỗi quét". File lớn hơn 8 MiB nhận trạng thái thứ tư "Chưa phân tích: file lớn hơn 8 MiB", được quyết trước khi chạy detector. Không có `--fast`, hoặc khi người dùng bấm "Nhờ AI điều tra", Agent v5.2 đánh giá từng nhóm dấu hiệu (mỗi nhóm hỏi 3 lần, lấy đa số), viết nhận xét kèm handle bằng chứng, rồi `action-policy-v2.1` (code tất định) quyết định đề xuất cuối. Nếu kết quả là chặn hoặc người dùng tự yêu cầu, D8 tạo request chờ duyệt bằng mã xác nhận; prevention chạy mock hoặc dry-run, có journal và hoàn tác được.
 
 ## Kết quả
 
@@ -58,6 +58,8 @@ Mọi kết quả về Agent là DEV. Chưa có đánh giá nào trên malware r
 Detector LightGBM trên EMBER2018 test (200k feature record, ngưỡng chọn trên validation): AUC 0.993, precision 0.989, recall 0.917, FPR 0.010, FNR 0.083 ([REPORT](research/independent_static_ml/REPORT.md)). Trên raw PE mới thử với file lành tính.
 
 Các kết quả âm được giữ nguyên:
+- TASK 05C: Agent không bắt được lỗi nào của detector (0/50 ca detector sai) ([REPORT](evaluation/task05c/REPORT.md)).
+- TASK 07B: query import có chỉ mục giúp đọc import, nhưng câu "không thấy" không có scope tăng lên, nên tiêu chí đăng ký trước (hàng 1) không đạt ([REPORT](evaluation/task07b/REPORT.md)).
 - TASK 08: khi có fact cấu trúc, Agent không hơn rule tất định, chênh lệch nằm trong nhiễu ([REPORT](evaluation/task08/REPORT.md)).
 - TASK 11: trên 100 file lành tính, số file cần xem lại là detector 0, rule 96, Agent 31/32 (hai seed); 66/100 file đổi hành động giữa hai seed ([REPORT](evaluation/task11/REPORT.md)).
 - TASK 11 E2 (nhạy với ngữ cảnh vị trí): KHÔNG ĐẠT. Đối chứng bị nâng mức 9/10 trong khi ngưỡng là ≤ 1/10, và có 1 ca đề xuất BLOCK trên file lành tính đặt dưới tên file hệ thống.
@@ -69,25 +71,24 @@ Các kết quả âm được giữ nguyên:
 
 ## Cài đặt và sử dụng
 
-Đây là đúng luồng đã chạy trên máy ảo sạch:
+Các bước dưới đây đã được thử trên một máy ảo Windows sạch. Trên máy ảo đã chạy: `setup.cmd`, `scan --fast`, `dashboard` và `investigate`. Bản thử clone từ một git bundle của cùng nhánh này, và gọi thẳng python trong `.venv` (không dùng `Activate.ps1`, vì Windows mặc định có thể chặn script PowerShell). Các lệnh `watch` và `prevention list` chưa được thử trên máy ảo. Nếu máy cho phép chạy script PowerShell, có thể dùng `.venv\Scripts\Activate.ps1` rồi gõ `python -m dacn ...`; đây là tùy chọn, chưa thử trên máy ảo.
 
 1. Cài Python 3.12 từ python.org (đã thử 3.12.10). Lệnh `python` mặc định của Microsoft Store không dùng được; `setup.cmd` sẽ báo lỗi rõ nếu thiếu Python.
-2. Cài Git, rồi clone repo.
+2. Cài Git, rồi clone nhánh cuối: `git clone -b feat/task13-finalize <địa chỉ repo>`. Nhánh này chưa được merge vào `main`.
 3. Cài Ollama, rồi chạy `ollama pull qwen3.5:4b`. Ollama chỉ nghe trên 127.0.0.1.
 4. Xin nhóm file model LightGBM (`model_lightgbm.txt`). Model không nằm trong Git. Khi cài, hệ thống kiểm SHA-256 với `research/independent_static_ml/artifacts/model_manifest.json` và từ chối file sai, kể cả sai 1 byte.
 5. Trong thư mục repo, chạy:
 
 ```powershell
 .\setup.cmd C:\duong\dan\model_lightgbm.txt   # tạo .venv, cài thư viện, cài model, chạy self-test
-.\.venv\Scripts\Activate.ps1
-python -m dacn --home .\dacn_data scan --dir C:\path\to\folder --fast        # quét nhanh, chưa gọi AI
-python -m dacn --home .\dacn_data watch --dir .\lab --lab-root .\lab --fast --duration 600
-python -m dacn --home .\dacn_data dashboard                                  # mở http://127.0.0.1:8765/
-python -m dacn --home .\dacn_data investigate --file C:\path\to\file.exe     # có Agent, mặc định v5.2
-python -m dacn --home .\dacn_data prevention list                            # duyệt chặn chỉ qua CLI
+.\.venv\Scripts\python.exe -m dacn --home .\dacn_data scan --dir C:\path\to\folder --fast        # quét nhanh, chưa gọi AI
+.\.venv\Scripts\python.exe -m dacn --home .\dacn_data watch --dir .\lab --lab-root .\lab --fast --duration 600
+.\.venv\Scripts\python.exe -m dacn --home .\dacn_data dashboard                                  # mở http://127.0.0.1:8765/
+.\.venv\Scripts\python.exe -m dacn --home .\dacn_data investigate --file C:\path\to\file.exe     # có Agent, mặc định v5.2
+.\.venv\Scripts\python.exe -m dacn --home .\dacn_data prevention list                            # duyệt chặn chỉ qua CLI
 ```
 
-Agent cần GPU để chạy kịp. Trên máy ảo chỉ có CPU (6 lõi), lần điều tra bằng Agent hết giờ sau khoảng 100 s. Khi đó hệ thống ghi INVESTIGATION_INCOMPLETE và đề xuất người xem lại, chứ không tự kết luận. Quét nhanh `--fast` vẫn chạy bình thường. Trên máy dev có RTX 3070 8 GB, mỗi file mất khoảng 41–43 s (p50).
+Trên máy không có GPU, Agent có thể hết giờ: trên máy ảo 6 lõi CPU, lần điều tra hết giờ sau khoảng 100 s. Khi đó hệ thống ghi INVESTIGATION_INCOMPLETE và đề xuất người xem lại, chứ không tự kết luận. Quét nhanh `--fast` vẫn chạy bình thường. Trên máy dev có RTX 3070 8 GB, `scan` đầy đủ có Agent mất khoảng 41–43 s mỗi file (p50, TASK 11, DEV).
 
 Agent chỉ điều tra file tối đa 8 MiB. Prevention chỉ nhận file nằm trong `--lab-root`.
 
@@ -97,7 +98,7 @@ Không có sandbox mức OS; Job Object, timeout và giới hạn output không 
 
 File lớn hơn 8 MiB chỉ được định danh (SHA-256), không được phân tích. Malware raw PE vẫn BLOCKED nên chưa đo được bỏ sót trên malware thật; phía lành tính chủ yếu là file Microsoft có chữ ký. SLM 4B bám ràng buộc kém và đề xuất có thể khác nhau giữa các lần chạy; một trích dẫn hợp lệ không chứng minh câu viết là đúng. Process monitor có code nhưng đang tắt. MOTW có thể bị xóa hoặc giả.
 
-Giới hạn RAM dựa vào Job Object của Windows. Windows không bảo đảm luôn gửi thông báo khi chạm giới hạn, nên có ca chỉ thấy lỗi chung (vẫn fail-closed). Mức 640 MiB mới đo trên một máy dev và một máy ảo; trạng thái của mức này ghi ở [`docs/CONTRACTS.md`](docs/CONTRACTS.md). D5 kiểm SHA-256 của python trong venv, của Python gốc và của `pyvenv.cfg`, nhưng không kiểm DLL của Python, thư viện chuẩn và site-packages. Agent trên máy không có GPU sẽ hết giờ. Chưa có đánh giá của người: pilot chấm 11H dừng ở NOT_RUN.
+Giới hạn RAM dựa vào Job Object của Windows. Windows không bảo đảm luôn gửi thông báo khi chạm giới hạn, nên có ca chỉ thấy lỗi chung (vẫn fail-closed). Mức 640 MiB mới đo trên một máy dev và một máy ảo; trạng thái của mức này ghi ở [`docs/CONTRACTS.md`](docs/CONTRACTS.md). D5 kiểm SHA-256 của python trong venv, của Python gốc và của `pyvenv.cfg`, nhưng không kiểm DLL của Python, thư viện chuẩn và site-packages. Trên máy ảo 6 lõi CPU không có GPU, Agent hết giờ ở cả hai lần thử. Chưa có đánh giá của người: pilot chấm 11H dừng ở NOT_RUN.
 
 ## Lộ trình
 
