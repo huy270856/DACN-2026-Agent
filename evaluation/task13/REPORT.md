@@ -26,3 +26,25 @@ Chẩn đoán DEV (chỉ đọc trace `D:\dacn_task11\runs`; trace không bị s
 - Chỉ 1 claim đổi từ chấp nhận sang loại: `kernel32.dll\CreateRemoteThread` ở E1-042 seed 7, phạm vi VCRUNTIME140.dll. Các claim đổi còn lại chỉ đổi lý do loại, từ OUT_OF_SCOPE sang UNPARSEABLE; cả hai version đều loại.
 - 30 claim không chấm lại được, vì chúng bị loại trước bước xét phạm vi (UNKNOWN_SCOPE_REF, SCOPE_NOT_EXHAUSTED). v1.2 không đổi các claim này.
 - Số liệu này khác con số 220 claim / 262 báo cáo / 12 chấp nhận ghi trong plan. Con số 220 có lẽ gộp cả 198 câu absence dạng văn tự do, mà v1.2 không chấm.
+
+## 13A-1 Bậc 1b và 1c. Đọc có giới hạn và trạng thái cho file trên 8 MiB
+
+Engineering: xong, đang chờ review. Research: không áp dụng. Không giới hạn nào được tăng; Agent vẫn chỉ điều tra file tối đa 8 MiB.
+
+Bậc 1b:
+- `pe_extractor.extract_from_file(path, max_bytes=...)` kiểm kích thước bằng `fstat` rồi chỉ đọc tối đa `max_bytes + 1` byte. File lớn hơn giới hạn nhận trạng thái `TOO_LARGE` và không được phân tích.
+- `d5_adapter` truyền giới hạn 8 MiB, nên detector trong sản phẩm không còn đọc cả file vào RAM. Các script research vẫn giữ mặc định cũ.
+- `dacn/application.py::investigate_real` (đường legacy) có thêm cổng 8 MiB, đặt sau Node B và trước detector.
+
+Bậc 1c:
+- `prepare_t0` chạy Node B trước, rồi xét cổng 8 MiB dựa trên kích thước Node B ghi lại. Nếu không có kích thước thì coi là quá lớn (fail-closed).
+- File ≤ 8 MiB đi tiếp đúng như cũ. Test biên: file đúng 8 MiB vẫn qua cổng.
+- File > 8 MiB nhận kết quả `NOT_ANALYZED_TOO_LARGE`, không có lỗi, không có hành động đề xuất, không tạo yêu cầu chặn.
+- `--fast` dùng `triage-policy-v1.1`. Luồng v5.2 chỉ ghi scan record.
+- Dashboard thêm trạng thái "Chưa phân tích: file lớn hơn 8 MiB" (badge xám viền đứt, kèm chip lọc). Nút AI bị khóa, kèm câu lý do Owner đã duyệt; nếu vẫn gửi yêu cầu thì API trả 409 `FILE_TOO_LARGE`.
+
+Thay đổi hành vi so với TASK 12:
+- Trước đây file > 8 MiB thành `SCAN_ERROR`, không có case. Nay file có case và SHA-256.
+- Lệnh `investigate --case-id` trên một case lớn cũng bị từ chối theo cùng cổng này.
+
+Test: tests/test_task13a_large.py (10 test). Hai test cũ trong tests/test_task12_fast.py và tests/test_task12_web.py được cập nhật theo version `v1.1` và khóa `counts` mới.

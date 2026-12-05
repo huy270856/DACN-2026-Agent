@@ -17,7 +17,7 @@ Chạy: `python -m dacn --home <home> dashboard --port 8765`, rồi mở `http:/
 
 Dòng file: `id`, `name`, `status`, `status_text`, `scanned_at`, `mode` (`FAST`/`FULL`), `source`, `case_id`, `partial`, `investigated`.
 
-`status`: `ATTENTION` (Cần chú ý), `NO_ALERT` (Chưa thấy cảnh báo), `ERROR` (Lỗi quét). `NO_ALERT` chỉ xuất hiện khi detector báo benign và lần quét có quyết định hợp lệ. Detector báo malicious thì luôn là `ATTENTION`.
+`status`: `ATTENTION` (Cần chú ý), `NO_ALERT` (Chưa thấy cảnh báo), `ERROR` (Lỗi quét), `TOO_LARGE` (Chưa phân tích: file lớn hơn 8 MiB; thêm ở TASK 13A-1, chỉ bổ sung, `counts` có thêm khóa này). Với file lớn hơn 8 MiB, `investigation.allowed` là false và `POST .../investigate` trả 409 `FILE_TOO_LARGE`. `NO_ALERT` chỉ xuất hiện khi detector báo benign và lần quét có quyết định hợp lệ. Detector báo malicious thì luôn là `ATTENTION`.
 
 `signs`: `items[]` (tối đa 5), `rest[]`, `unexplained[]`, `disclaimer`. Mỗi dấu hiệu có `code`, `tone`, `seen`, `meaning`, `common`, `order_reason`, và `values[]` là chữ lấy từ file. Thứ tự tất định, theo ba tầng trong `dacn/web/explain_vi.py`: nguồn gốc file và chữ ký, rồi cấu trúc ít gặp, rồi dấu hiệu hay gặp.
 

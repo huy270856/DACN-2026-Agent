@@ -152,6 +152,8 @@ def scan_file_fast(config, path: str, *, triage: Optional[Callable] = None, lab_
            "agent_proposed_action": None, "risk_assessment": None, "t0_missing": res.get("t0_missing") or [],
            "report_paths": res.get("report_paths") or {}, "lab_root": str(lab_root) if lab_root else None,
            "latency_s": round(time.monotonic() - t0, 2)}
+    if res.get("size_bytes") is not None:
+        rec["size_bytes"] = res["size_bytes"]   # TASK 13A-1 (1c): NOT_ANALYZED_TOO_LARGE
     if intake_wait:
         rec["intake_wait"] = intake_wait   # TASK 12D: the file was busy before this scan
     _write_new(_dir(config, "scans") / f"{rec['scan_id']}.json", rec)
@@ -190,6 +192,8 @@ def scan_file(config, path: str, *, investigate: Optional[Callable] = None, lab_
             if comps and rec["overall_status"] == "COMPLETED" and cache_components(path) == comps:
                 _cache_store(config, comps, rec)
     rec["scan_mode"], rec["lab_root"] = SCAN_FULL, str(lab_root) if lab_root else None
+    if hit is None and res.get("size_bytes") is not None:
+        rec["size_bytes"] = res["size_bytes"]   # TASK 13A-1 (1c): NOT_ANALYZED_TOO_LARGE
     if rec["effective_action"]:
         from investigation_v4 import action_policy
         rec["policy"] = action_policy.POLICY_V21

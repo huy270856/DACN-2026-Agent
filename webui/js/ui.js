@@ -9,7 +9,7 @@ const PATHS = {
   check: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "m8 12.2 2.8 2.8L16 9.6"],
   file: ["M6 3h8l4 4v14H6z", "M14 3v4h4"],
 };
-const STATUS_ICON = { ATTENTION: "alert", NO_ALERT: "eye", ERROR: "cross" };
+const STATUS_ICON = { ATTENTION: "alert", NO_ALERT: "eye", ERROR: "cross", TOO_LARGE: "info" };
 const TONE_ICON = { NOTABLE: "alert", WEAK: "info", REASSURING: "check" };
 const TONE_TEXT = { NOTABLE: "Đáng để ý", WEAK: "Ít ý nghĩa", REASSURING: "Dấu hiệu tốt, chưa đủ để kết luận" };
 

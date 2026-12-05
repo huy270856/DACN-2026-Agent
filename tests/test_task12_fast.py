@@ -39,7 +39,7 @@ def _tool_trail(cfg, case_id):
                                                  (None, "ERROR", None), ("unknown", "ERROR", None)])
 def test_triage_status_table(label, status, action):
     r = TP.decide(label, OK)
-    assert (r["triage_status"], r["action"], r["t0_missing"], r["policy"]) == (status, action, [], "triage-policy-v1")
+    assert (r["triage_status"], r["action"], r["t0_missing"], r["policy"]) == (status, action, [], "triage-policy-v1.1")   # TASK 13A-1: v1.1 keeps these three states unchanged
     assert r["action"] not in ("ALLOW", "BLOCK_EXECUTION_PROPOSED")
 
 
@@ -64,7 +64,7 @@ def test_fast_no_network_same_t0_as_v5(cfg, tmp_path, monkeypatch):
     monkeypatch.setattr(v5.J, "run_judgments", refuse)
     rec = mvp.scan_file_fast(cfg, str(NOTEPAD))
     assert (rec["overall_status"], rec["triage_status"], rec["effective_action"]) == ("COMPLETED", "NO_ALERT", "MONITOR")
-    assert rec["scan_mode"] == "FAST_T0" and rec["policy"] == "triage-policy-v1" and rec["agent_status"] == "DEFERRED"
+    assert rec["scan_mode"] == "FAST_T0" and rec["policy"] == "triage-policy-v1.1" and rec["agent_status"] == "DEFERRED"
     assert "prevention_request" not in rec and not mvp.list_requests(cfg)
     state, tools, ledger = _tool_trail(cfg, rec["case_id"])
     assert tools == full_tools                                  # Node B collection, detector, then the six T0 tools

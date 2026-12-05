@@ -29,6 +29,7 @@ REQ_ID = re.compile(r"APR-[A-Za-z0-9-]{1,80}")
 REPORT_STEM = re.compile(r"(CASE-[0-9a-f]{32})-v5-[0-9a-f]{8}")
 CONFIRM = re.compile(r"[0-9a-f]{8}")
 MAX_SMALL_JSON = 1024 * 1024
+TOO_LARGE_BYTES = 8 * 1024 * 1024   # TASK 13A-1: same budget as investigation_v4 (the core is not imported here)
 _TEXT_FIELDS = ("detector_verdict", "effective_action", "triage_status", "scan_mode", "case_id", "lab_root")
 MAX_REPORTS, MAX_EVENTS = 10, 500
 BROKEN = (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError, OverflowError)
@@ -268,6 +269,10 @@ class Api:
             return 409, "CASE_CLOSED", "Hồ sơ của file này đã đóng."
         if state.get("target_type") != "FILE" or _d(X.latest(state, "format")).get("format") != "PE":
             return 409, "NOT_A_PE_FILE", "Chỉ điều tra được file chương trình Windows (PE)."
+        size = _d(_d(state.get("target_ref")).get("snapshot")).get("size_bytes")
+        if not isinstance(size, int) or isinstance(size, bool) or size > TOO_LARGE_BYTES:   # TASK 13A-1 (1c)
+            return (409, "FILE_TOO_LARGE", "AI chỉ điều tra file tối đa 8 MiB, vì các bước kiểm tra mà AI dựa vào chưa "
+                    "được kiểm chứng trên file lớn hơn.")
         reqs, bad = self._requests()
         if any(q["pending"] and q["case_id"] == case_id for q in reqs):
             return (409, "BLOCK_REQUEST_PENDING", "File này đang có yêu cầu chặn chờ duyệt. Điều tra sẽ cập nhật hồ sơ và "

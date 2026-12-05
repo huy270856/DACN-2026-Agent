@@ -314,7 +314,7 @@ def test_broken_data_is_reported_not_hidden(running, cfg):
     (Path(cfg.cases_dir) / case / "case_state.json").write_text("{}", encoding="utf-8")
     _, req, token, port = running()
     files = req("GET", "/api/v1/files")[1]
-    assert files["unreadable"] == 1 and files["counts"] == {"ATTENTION": 0, "NO_ALERT": 1, "ERROR": 1}
+    assert files["unreadable"] == 1 and files["counts"] == {"ATTENTION": 0, "NO_ALERT": 1, "ERROR": 1, "TOO_LARGE": 0}
     f = req("GET", f"/api/v1/files/{sid}")[1]
     assert f["case_error"] and not f["investigation"]["allowed"] and not f["signs"]["items"]
     assert post(req, token, port, case)[1]["error"]["code"] == "CASE_UNREADABLE"

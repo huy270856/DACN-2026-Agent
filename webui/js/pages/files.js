@@ -1,7 +1,8 @@
 import { getFiles } from "../api.js";
 import { badge, command, empty, failed, h, loading, notice, time } from "../ui.js";
 
-const FILTERS = [["ALL", "Tất cả"], ["ATTENTION", "Cần chú ý"], ["NO_ALERT", "Chưa thấy cảnh báo"], ["ERROR", "Lỗi quét"]];
+const FILTERS = [["ALL", "Tất cả"], ["ATTENTION", "Cần chú ý"], ["NO_ALERT", "Chưa thấy cảnh báo"], ["ERROR", "Lỗi quét"],
+  ["TOO_LARGE", "Chưa phân tích (file > 8 MiB)"]];
 const view = { filter: "ALL", query: "" }; // kept when the user comes back from a file
 
 function row(f) {

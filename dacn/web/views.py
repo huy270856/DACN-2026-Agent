@@ -8,8 +8,10 @@ from typing import Any, Dict, List, Optional
 
 from . import explain_vi as X
 
-ATTENTION, NO_ALERT, ERROR = "ATTENTION", "NO_ALERT", "ERROR"
-STATUS_VI = {ATTENTION: "Cần chú ý", NO_ALERT: "Chưa thấy cảnh báo", ERROR: "Lỗi quét"}
+ATTENTION, NO_ALERT, ERROR, TOO_LARGE = "ATTENTION", "NO_ALERT", "ERROR", "TOO_LARGE"
+STATUS_VI = {ATTENTION: "Cần chú ý", NO_ALERT: "Chưa thấy cảnh báo", ERROR: "Lỗi quét",
+             TOO_LARGE: "Chưa phân tích: file lớn hơn 8 MiB"}
+TOO_LARGE_STATUSES = ("NOT_ANALYZED_TOO_LARGE",)   # TASK 13A-1 (1c), scan record overall_status / triage_status
 ACTION_VI = {"BLOCK_EXECUTION_PROPOSED": "Đề xuất chặn file này", "QUARANTINE_PROPOSED": "Đề xuất cách ly file này",
              "MANUAL_REVIEW": "Cần người xem lại", "MONITOR": "Chỉ cần theo dõi",
              "ALLOW": "Không thấy lý do phải chặn"}
@@ -63,6 +65,8 @@ def mode_of(r: Dict[str, Any]) -> str:
 
 def status_of(r: Dict[str, Any]) -> str:
     """Never NO_ALERT without a benign detector result and a completed decision."""
+    if r.get("overall_status") in TOO_LARGE_STATUSES or r.get("triage_status") in TOO_LARGE_STATUSES:
+        return TOO_LARGE   # TASK 13A-1: no analyzer ran; neither an error nor "no alert"
     label, action = r.get("detector_verdict"), r.get("effective_action")
     if label not in ("benign", "malicious") or action not in ACTION_VI:
         return ERROR
@@ -74,6 +78,10 @@ def status_of(r: Dict[str, Any]) -> str:
 
 
 def conclusion(r: Dict[str, Any], status: str, codes=()):
+    if status == TOO_LARGE:
+        return ("File lớn hơn 8 MiB nên hệ thống chưa phân tích nội dung.",
+                "Hệ thống mới chỉ ghi nhận file và mã SHA-256 của nó. Chưa có kết luận nào về file, nên đừng coi là "
+                "file không có vấn đề. Nếu không rõ file từ đâu ra, hãy hỏi người phụ trách máy trước khi mở.")
     if status == ERROR and "file_open_for_writing" in str(r.get("error") or ""):
         return ("File đang được chương trình khác ghi, nên hệ thống chưa quét.",
                 "Chờ file chép hoặc tải xong rồi quét lại. Chưa có kết luận nào về file này.")

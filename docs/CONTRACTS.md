@@ -5,7 +5,7 @@ Kể từ TASK 10, mỗi luồng sản phẩm chỉ có **một** contract mặc
 | Luồng | Contract sản phẩm | Lệnh |
 |---|---|---|
 | Quét / giám sát / điều tra tự động | `investigation-v5.2` (`V52_CONFIG = investigation-v5.2-config-4`, action-policy-v2.1) | `scan`, `watch`, `investigate --agent-mode v5` |
-| Quét nhanh, opt-in (TASK 12, Owner duyệt 2026-12-05) | `triage-policy-v1` sau T0, chưa gọi Agent; không dùng scan cache, không tự tạo yêu cầu chặn | `scan --fast`, `watch --fast` |
+| Quét nhanh, opt-in (TASK 12, Owner duyệt 2026-12-05) | `triage-policy-v1` sau T0 (TASK 13A-1: `triage-policy-v1.1`), chưa gọi Agent; không dùng scan cache, không tự tạo yêu cầu chặn | `scan --fast`, `watch --fast` |
 | Hỏi đáp về một case | `investigation-v4.3` (query có chỉ mục + final hai bước) | `investigate --agent-mode v4.3` |
 
 `triage-policy-v1` không thay `action-policy-v2.1`; mặc định của `scan` và `watch` vẫn là v5.2. Scan record có thêm `scan_mode` và `policy`; record không có `scan_mode` là của luồng v5.2.
@@ -21,3 +21,10 @@ Rules `pe-structure-rules-v1.3` (RAW_PE): thời điểm phân tích không nằ
 Dashboard (TASK 12): API `dashboard-api-v1`, xem [`DASHBOARD_API_V1.md`](DASHBOARD_API_V1.md). Lớp này chỉ hiển thị, không phải contract điều tra.
 
 Verifier `absence-rules-v1.2` (TASK 13A-2, 2026-12-05) thay `absence-rules-v1.1`. Tên module có đuôi (`.dll`, `.exe`, `.sys`, `.drv`, `.ocx`, `.cpl`) được so nguyên tên. Tên không đuôi trùng gốc tên của bất kỳ module đã khai báo nào thì bị bác (CONTRADICTED); còn lại phải qua cả cách hiểu là module lẫn cách hiểu là API như v1.1. Dạng qualified (`module\API`, `module/API`, `module!API`, `module::API`, và `module.API` khi phần trước dấu chấm cuối là module đã khai báo hoặc DLL vừa truy vấn) cần phạm vi phủ đúng module đó; dấu chấm ở cuối bị bỏ; tên có dấu chấm hoặc khoảng trắng khác thì `UNPARSEABLE`, không bao giờ được chấp nhận. Bảng import bị cắt thì loại mọi claim module, mọi claim qualified và cả tên trơn (`TABLE_TRUNCATED`), vì tên trơn không tách được với gốc tên module. Vì vậy "tên API thuần giữ hành vi v1.1" chỉ đúng khi bảng import đầy đủ (Planner duyệt 2026-12-05). Contract v5.2 và v4.3 không đổi. Version này nằm trong khóa scan cache, nên cache cũ tự hết hiệu lực. Trace đã đóng băng không chấm lại.
+
+Giới hạn 8 MiB (TASK 13A-1, Bậc 1b/1c, 2026-12-05):
+- Detector đọc file có giới hạn. `d5_adapter` từ chối file trên 8 MiB trước khi đọc vào bộ nhớ.
+- Đường legacy `investigate --no-agent`/`v1` có thêm cổng 8 MiB.
+- File trên 8 MiB vẫn qua Node B, nên vẫn có case và SHA-256, nhưng không chạy analyzer và Agent. Kết quả có trạng thái `NOT_ANALYZED_TOO_LARGE`, dashboard hiện "Chưa phân tích: file lớn hơn 8 MiB". Trạng thái này không bao giờ là lỗi quét, cũng không bao giờ là "Chưa thấy cảnh báo".
+- `--fast` dùng `triage-policy-v1.1`: thêm đúng trạng thái này, ba trạng thái cũ giữ nguyên. Luồng v5.2 chỉ ghi scan record.
+- Contract v5.2 và v4.3 không đổi. Không giới hạn nào được tăng.

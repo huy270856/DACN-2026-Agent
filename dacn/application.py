@@ -303,6 +303,9 @@ def build_investigation_backend(config: AppConfig):
     return registry, orch
 
 
+LEGACY_MAX_BYTES = 8 * 1024 * 1024   # TASK 13A-1 (1b): same analyzer budget as investigation_v4
+
+
 def investigate_real(config: AppConfig, *, file: Optional[str] = None,
                      case_id: Optional[str] = None, agent_config=None, planner=None,
                      run_agent: bool = True) -> Dict[str, Any]:
@@ -341,8 +344,15 @@ def investigate_real(config: AppConfig, *, file: Optional[str] = None,
     if not case_file.exists():
         raise CaseNotFoundError(f"Case not found: {case_id}")
 
-    registry, orch = inv.build_detector_backend(config, manifest)
     state = cm.validate_case(cm.read_json(case_file))
+    # TASK 13A-1 (1b): the legacy path had no size gate, so the detector read any file whole. Same 8 MiB budget as
+    # the v4.3/v5 paths; the case and SHA-256 from Node B stay available. Unknown size is refused (fail-closed).
+    size = ((state.get("target_ref") or {}).get("snapshot") or {}).get("size_bytes")
+    if not isinstance(size, int) or size > LEGACY_MAX_BYTES:
+        return {"supported": True, "overall_status": "NOT_ANALYZED_TOO_LARGE", "case_id": case_id,
+                "size_bytes": size, "limit_bytes": LEGACY_MAX_BYTES,
+                "note": "File larger than the 8 MiB analyzer budget (or size unknown): detector and agent not run."}
+    registry, orch = inv.build_detector_backend(config, manifest)
 
     # 3. Deterministic real static prediction through D1-D9 -> Node C.
     prediction_record = inv.run_static_prediction(config, orch, case_file, state)
