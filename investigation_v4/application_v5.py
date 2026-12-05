@@ -95,15 +95,15 @@ def prepare_t0(config, *, file: Optional[str] = None, case_id: Optional[str] = N
     path = cm.case_path(config.cases_dir, case_id)
     state = cm.validate_case(cm.read_json(path))
     out = {"stop": None, "case_id": case_id, "path": path, "registry": None, "orch": None, "collection": []}
-    size = target_size(state)
-    if size is None or size > v43.MAX_BYTES:   # before any analyzer: same 8 MiB budget as before TASK 13
-        return dict(out, stop=too_large_result(case_id, size))
-    try:
+    try:   # format first (Node B already decided it), so a large non-PE file keeps the "PE only" outcome
         sf = inv.source_format_of(state)
     except ValueError as exc:
         raise app.ApplicationError(str(exc)) from exc
     if sf != "RAW_PE":
         raise app.ApplicationError("--agent-mode v5 accepts real PE files only")
+    size = target_size(state)
+    if size is None or size > v43.MAX_BYTES:   # before any analyzer: same 8 MiB budget as before TASK 13
+        return dict(out, stop=too_large_result(case_id, size))
     try:
         registry, orch = inv.build_detector_backend(config, include_imports_table=True, include_structure=True,
                                                     source_format=sf, evidence_tools=tuple(ET.TOOLS),

@@ -25,6 +25,7 @@ Verifier `absence-rules-v1.2` (TASK 13A-2, 2026-12-05) thay `absence-rules-v1.1`
 Giới hạn 8 MiB (TASK 13A-1, Bậc 1b/1c, 2026-12-05):
 - Detector đọc file có giới hạn. `d5_adapter` từ chối file trên 8 MiB trước khi đọc vào bộ nhớ.
 - Đường legacy `investigate --no-agent`/`v1` có thêm cổng 8 MiB.
-- File trên 8 MiB vẫn qua Node B, nên vẫn có case và SHA-256, nhưng không chạy analyzer và Agent. Kết quả có trạng thái `NOT_ANALYZED_TOO_LARGE`, dashboard hiện "Chưa phân tích: file lớn hơn 8 MiB". Trạng thái này không bao giờ là lỗi quét, cũng không bao giờ là "Chưa thấy cảnh báo".
+- Kiểm format (do Node B xác định) trước, kích thước sau. File không phải PE, dù lớn, vẫn nhận kết quả "chỉ nhận PE" như file nhỏ.
+- File PE trên 8 MiB vẫn qua Node B, nên vẫn có case và SHA-256, nhưng không chạy analyzer và Agent. Kết quả có trạng thái `NOT_ANALYZED_TOO_LARGE`, dashboard hiện "Chưa phân tích: file lớn hơn 8 MiB". Trạng thái này không bao giờ là lỗi quét, cũng không bao giờ là "Chưa thấy cảnh báo".
 - `--fast` dùng `triage-policy-v1.1`: thêm đúng trạng thái này, ba trạng thái cũ giữ nguyên. Luồng v5.2 chỉ ghi scan record.
 - Contract v5.2 và v4.3 không đổi. Không giới hạn nào được tăng.

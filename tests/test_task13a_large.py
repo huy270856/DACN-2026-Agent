@@ -23,10 +23,23 @@ def cfg(tmp_path):
     return AppConfig.from_home(tmp_path / "home")
 
 
+NOTEPAD = Path("C:/Windows/System32/notepad.exe")
+
+
 def _pe(tmp_path, size, name="big.exe"):
+    """A real benign PE (copy of notepad.exe, never executed) padded with zeros, or a stub if smaller."""
     p = tmp_path / name
+    head = NOTEPAD.read_bytes() if NOTEPAD.exists() and NOTEPAD.stat().st_size <= size else b"MZ" + b"\0" * 62
     with open(p, "wb") as f:
-        f.write(b"MZ" + b"\0" * 62)
+        f.write(head)
+        f.truncate(size)
+    return p
+
+
+def _text(tmp_path, size):
+    p = tmp_path / "big.exe"
+    with open(p, "wb") as f:
+        f.write(b"plain text, not a PE\n")
         f.truncate(size)
     return p
 
@@ -102,6 +115,7 @@ def test_exactly_8_mib_still_goes_to_the_analyzers(cfg, tmp_path, monkeypatch):
 def test_unknown_size_is_refused(cfg, tmp_path, monkeypatch):
     """A case whose Node B snapshot has no usable size is treated as too large (fail-closed), also via --case-id."""
     monkeypatch.setattr(inv, "build_detector_backend", _no_backend)
+    monkeypatch.setattr(inv, "source_format_of", lambda st: "RAW_PE")
     cid = app.intake_file(str(_pe(tmp_path, 1000)), cfg)["case_id"]
     path = cm.case_path(cfg.cases_dir, cid)
     st = cm.read_json(path)
@@ -151,3 +165,13 @@ def test_dashboard_refuses_ai_for_large_file(running, cfg):
     assert f["investigation"]["reason"] == want
     r = post(req, token, port, cid)
     assert r[0].status == 409 and r[1]["error"]["code"] == "FILE_TOO_LARGE"
+
+
+def test_large_non_pe_keeps_the_pe_only_outcome(cfg, tmp_path, monkeypatch):
+    """Format is checked before size: a large non-PE file is reported like a small one, not as 'too large'."""
+    monkeypatch.setattr(inv, "build_detector_backend", _no_backend)
+    p = _text(tmp_path, LIMIT + 1)
+    with pytest.raises(app.ApplicationError):
+        v5.investigate(cfg, file=str(p))
+    rec = mvp.scan_file_fast(cfg, str(p))
+    assert rec["overall_status"] == "SCAN_ERROR" and V.status_of(rec) == V.ERROR and "size_bytes" not in rec

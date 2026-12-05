@@ -38,7 +38,7 @@ Bậc 1b:
 - `dacn/application.py::investigate_real` (đường legacy) có thêm cổng 8 MiB, đặt sau Node B và trước detector.
 
 Bậc 1c:
-- `prepare_t0` chạy Node B trước, rồi xét cổng 8 MiB dựa trên kích thước Node B ghi lại. Nếu không có kích thước thì coi là quá lớn (fail-closed).
+- `prepare_t0` chạy Node B trước, kiểm format trước (file không phải PE giữ đúng kết quả "chỉ nhận PE", review Low), rồi xét cổng 8 MiB dựa trên kích thước Node B ghi lại. Nếu không có kích thước thì coi là quá lớn (fail-closed).
 - File ≤ 8 MiB đi tiếp đúng như cũ. Test biên: file đúng 8 MiB vẫn qua cổng.
 - File > 8 MiB nhận kết quả `NOT_ANALYZED_TOO_LARGE`, không có lỗi, không có hành động đề xuất, không tạo yêu cầu chặn.
 - `--fast` dùng `triage-policy-v1.1`. Luồng v5.2 chỉ ghi scan record.
