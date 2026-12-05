@@ -91,3 +91,22 @@ Kết quả, chạy từ `D:\dacn_task13\logs` với log ghi ra file và model �
 
 - Dòng `set "MODEL_SRC=%~f1"` được chuyển lên TRƯỚC `pushd "%~dp0"`, nên đường dẫn tương đối tính theo thư mục người gọi.
 - Test `test_setup_cmd_resolves_a_relative_model_path_from_the_callers_folder` chạy thật phần đầu của `setup.cmd` bằng `cmd.exe`, với thư mục hiện tại KHÁC thư mục repo. Test fail trên `setup.cmd` của 0c3c96b, pass sau khi sửa.
+
+## Lần 6: sau khi sửa D6 cho venv (commit a557615)
+
+Adapter nay chạy bằng `.venv\Scripts\python.exe -I`, còn worker vẫn là Python gốc. Chạy lại trên host: clone mới, venv mới, DACN_HOME trống. Đây vẫn không phải máy sạch.
+- `setup.cmd <model>`: PASS, unittest 130 OK. Bước kiểm giờ chạy bằng `.venv\Scripts\python.exe -I`, không kiểm Python gốc nữa.
+- `scan --fast` notepad: COMPLETED, benign, `t0_missing` rỗng, tức mọi analyzer đều SUCCESS.
+- Đo RAM theo 1a trong venv (`ram_measure_clone_venv2.json`, bộ `--worst`, mức 640 MiB):
+
+  | Công cụ | Đỉnh lớn nhất |
+  |---|---|
+  | detector | 303 MiB |
+  | structure | 303 MiB |
+  | imports | 208 MiB |
+  | evidence | 190 MiB |
+
+  - Số tiến trình trong Job tăng thêm 1 (detector 4, evidence 5), vì nay có launcher của venv.
+  - Đỉnh RAM gần như không đổi. Cờ breakaway luôn bằng 0, không lần nào ra `MEMORY_LIMIT`.
+  - Hai ca FAILED vẫn là hai ca đã biết: resource sâu 20 000 tầng, và bảng 100 000 import.
+- Score giống hệt từng bit giữa Python gốc và python của venv (`venv_equivalence.json`): detector 19/19 file DEV, 1000/1000 bản ghi EMBER; structure 19/19.
