@@ -6,9 +6,11 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
 import json
 import re
 import secrets
+import os
 import socket
 import sys
 import time
@@ -34,6 +36,7 @@ _FILE = re.compile(r"/api/v1/files/([A-Za-z0-9-]{1,64})")
 _REPORT = re.compile(r"/api/v1/files/([A-Za-z0-9-]{1,64})/report")
 _JOB = re.compile(r"/api/v1/jobs/([A-Za-z0-9-]{1,64})")
 _INVESTIGATE = re.compile(r"/api/v1/cases/([A-Za-z0-9-]{1,64})/investigate")
+_USER_JOB = re.compile(r"/api/v2/jobs/(UJOB-[0-9a-f]{32})")
 
 
 def static_files(root: Path = WEBUI):
@@ -136,6 +139,23 @@ class Handler(BaseHTTPRequestHandler):
                  "/api/v1/health": api.health, "/api/v1/session": lambda: {"token": self.server.token}}
         if path in plain:
             return self._json(200, plain[path]())
+        if path == "/api/v1/launch-ready":
+            if self.server.launch_secret is None:
+                raise ApiError(404, "NOT_FOUND", "Không có thao tác này.")
+            challenge = self.headers.get("X-DACN-Launch-Challenge", "")
+            if not re.fullmatch(r"[0-9a-f]{64}", challenge):
+                raise ApiError(400, "BAD_CHALLENGE", "Yêu cầu không hợp lệ.")
+            digest = hashlib.sha256(os.path.normcase(str(self.server.api.config.home)).encode("utf-8")).hexdigest()
+            body = {"contract": "launcher-readiness-v1", "home_digest": digest, "pid": os.getpid(), "challenge": challenge}
+            body["mac"] = hmac.new(self.server.launch_secret, json.dumps(body, sort_keys=True, separators=(",", ":")).encode(),
+                                   hashlib.sha256).hexdigest()
+            return self._json(200, body)
+        if path == "/api/v2/jobs":
+            return self._json(200, api.user_job_views())
+        if path == "/api/v2/watches":return self._json(200,api.watch_views())
+        if path == "/api/v2/lab":return self._json(200,api.lab_view())
+        if m := _USER_JOB.fullmatch(path):
+            return self._json(200, api.user_job_views(m.group(1)))
         if m := _FILE.fullmatch(path):
             return self._json(200, api.file(m.group(1)))
         if m := _JOB.fullmatch(path):
@@ -154,14 +174,32 @@ class Handler(BaseHTTPRequestHandler):
     def _post(self):
         path = self._guard(write=True)
         m = _INVESTIGATE.fullmatch(path)
-        if not m:
+        command = {"/api/v2/selections/pick": "pick", "/api/v2/scans": "scan", "/api/v2/jobs/cancel": "cancel",
+                   "/api/v2/watches/start":"watch_start","/api/v2/watches/stop":"watch_stop","/api/v2/investigations":"ai",
+                   "/api/v2/lab/request":"lab_request","/api/v2/lab/perform":"lab_perform","/api/v2/lab/recovery":"lab_recovery","/api/v2/lab/deliver":"lab_deliver"}.get(path)
+        if not m and command is None:
             raise ApiError(404, "NOT_FOUND", "Không có thao tác này.")
         if not secrets.compare_digest(self.headers.get(TOKEN_HEADER, "").encode("utf-8", "replace"), self.server.token.encode()):
             raise ApiError(403, "BAD_TOKEN", "Phiên làm việc đã cũ. Hãy tải lại trang.")
         n = self.headers.get("Content-Length", "")
-        if self.headers.get("Transfer-Encoding") or not re.fullmatch(r"[0-9]{1,4}", n) or int(n) > MAX_BODY:
+        if self.headers.get("Transfer-Encoding") or not re.fullmatch(r"[0-9]{1,4}", n) or int(n) > (4096 if command else MAX_BODY):
             raise ApiError(400, "BAD_BODY", "Yêu cầu không hợp lệ.")
-        if self.rfile.read(int(n)).strip() not in (b"", b"{}"):
+        raw = self.rfile.read(int(n))
+        if command:
+            if self.headers.get("Content-Type") != "application/json":
+                raise ApiError(400, "BAD_BODY", "Thao tác cần JSON.")
+            try:
+                def unique(pairs):
+                    out = {}
+                    for k, v in pairs:
+                        if k in out: raise ValueError("duplicate JSON key")
+                        out[k] = v
+                    return out
+                body = json.loads(raw, object_pairs_hook=unique, parse_constant=lambda _: (_ for _ in ()).throw(ValueError()))
+            except (ValueError, UnicodeError, RecursionError):
+                raise ApiError(400, "BAD_BODY", "Nội dung JSON không hợp lệ.")
+            return self._json(202, self.server.api.user_command(command, body))
+        if raw.strip() not in (b"", b"{}"):
             raise ApiError(400, "BAD_BODY", "Thao tác này không nhận tham số.")
         self._json(202, self.server.api.investigate(m.group(1)))
 
@@ -170,8 +208,9 @@ class DashboardServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = False   # on Windows SO_REUSEADDR would let another process share the port
 
-    def __init__(self, api: Api, port: int, static=None):
+    def __init__(self, api: Api, port: int, static=None, *, launch_secret=None):
         self.api, self.token = api, secrets.token_urlsafe(32)
+        self.launch_secret = launch_secret
         self.static = static_files() if static is None else static
         super().__init__((HOST, port), Handler)
 
@@ -184,7 +223,14 @@ class DashboardServer(ThreadingHTTPServer):
         pass   # a dropped connection is not an application error
 
 
-def serve(config, port: int, *, demo_replay: bool = False) -> int:
+def serve(config, port: int, *, demo_replay: bool = False, launcher_handshake=False) -> int:
+    launch_secret = None
+    if launcher_handshake:
+        raw = sys.stdin.buffer.readline(256).strip()
+        if not re.fullmatch(rb"[0-9a-f]{64}", raw):
+            print("dacn dashboard error: invalid launcher channel", file=sys.stderr)
+            return 7
+        launch_secret = bytes.fromhex(raw.decode("ascii"))
     replay = None
     if demo_replay:
         from .replay import load
@@ -194,7 +240,7 @@ def serve(config, port: int, *, demo_replay: bool = False) -> int:
             return 7
     api = Api(config, replay=replay)
     try:
-        srv = DashboardServer(api, port)
+        srv = DashboardServer(api, port, launch_secret=launch_secret)
     except OSError as exc:
         print(f"dacn dashboard error: cannot open {HOST}:{port} ({exc})", file=sys.stderr)
         return 7
@@ -204,6 +250,6 @@ def serve(config, port: int, *, demo_replay: bool = False) -> int:
     except KeyboardInterrupt:
         pass
     finally:
-        api.jobs.shutdown()   # no investigation process is left behind
+        api.shutdown()
         srv.server_close()
     return 0

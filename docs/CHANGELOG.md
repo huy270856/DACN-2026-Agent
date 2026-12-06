@@ -51,7 +51,7 @@ Mỗi mục tóm tắt trong 1–2 dòng. Chi tiết nằm trong REPORT của t�
   - Demo E2E chạy thật với prevention mock.
   - README viết lại.
 - **TASK 10 (commit d289fb8):** ổn định MVP. `investigate` mặc định chạy v5.2; `pe-structure-rules-v1.3`; protocol E1–E4 được freeze. Độ lặp lại quyết định 3/5 file (DEV, n = 5).
-- **TASK 11 (commit ca18431; sửa chữ b1241df):** E1–E4 trên 100 file lành tính, Qwen thật, DEV. AI làm tăng số file phải xem (31/32 so với detector 0); E2 KHÔNG ĐẠT; E3 BLOCKED; W2 PENDING.
+- **TASK 11 (commit ca18431; sửa chữ b1241df; đính chính nhãn ở TASK 13):** E1/E2/E4-benign, Qwen thật, INDEPENDENT_CONFIRMATORY theo protocol freeze và run manifests; E1 gồm 100 file giả định lành tính theo nguồn, không phải nhãn độc lập. AI làm tăng số file phải xem (31/32 so với detector 0); E2 KHÔNG ĐẠT; E3 BLOCKED; W2 PENDING. Không đổi frozen artifacts hoặc số liệu.
 - **TASK 11C (commit 6e57651):** SLM đọc mã dịch ngược, cổng 1A FAIL (rule 105, SLM 92 trên 120).
 - **TASK 11C-R (commit 1c22e86):** INSUFFICIENT_DATA (18 báo nhầm, dưới mức 30).
 - **TASK 11H (commit 0a90588):** pilot chấm của người, NOT_RUN.

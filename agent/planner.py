@@ -11,6 +11,7 @@ import json
 import math
 import time
 import urllib.request
+from urllib.parse import urlsplit
 from dataclasses import dataclass
 from typing import Any, Dict, List, Mapping, Optional, Protocol
 
@@ -90,11 +91,40 @@ DEFAULT_DECODING = DecodingOptions()
 
 
 class _RejectRedirects(urllib.request.HTTPRedirectHandler):
-    """Schema-aware evaluation calls never follow an endpoint redirect."""
+    """No Ollama request may forward evidence to a redirected endpoint."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         # Refuse before urllib can construct a request to the redirect target.
         raise PlannerError("Ollama redirects are forbidden")
+
+
+def local_ollama_json(host: str, endpoint: str, *, data=None, timeout: float = 2.0,
+                      max_bytes: Optional[int] = None):
+    """Proxy-free, redirect-free local transport shared by inference and cache metadata.
+
+    Validate the actual URL at every send, not only when a config was constructed.
+    Endpoint names are trusted constants; callers cannot use this as a URL proxy.
+    """
+    try:
+        from types import SimpleNamespace
+        local = AgentConfig.is_local_loopback(SimpleNamespace(ollama_host=host))
+        port = urlsplit(host).port
+        local = local and (port is None or 1 <= port <= 65535)
+    except (ValueError, TypeError, AttributeError):
+        local = False
+    if not local:
+        raise PlannerError("Ollama host must be a local loopback address")
+    if endpoint not in ("/api/chat", "/api/tags", "/api/version", "/api/show"):
+        raise PlannerError("Ollama endpoint is not allowlisted")
+    req = urllib.request.Request(host.rstrip("/") + endpoint,
+                                 data=None if data is None else json.dumps(data).encode("utf-8"),
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.build_opener(urllib.request.ProxyHandler({}), _RejectRedirects()).open(
+            req, timeout=timeout) as resp:
+        raw = resp.read() if max_bytes is None else resp.read(max_bytes + 1)
+        if max_bytes is not None and len(raw) > max_bytes:
+            raise PlannerError("Ollama metadata exceeds its output budget")
+        return json.loads(raw.decode("utf-8"))
 
 
 class OllamaPlanner:
@@ -109,7 +139,7 @@ class OllamaPlanner:
         self._decoding = decoding or DEFAULT_DECODING
 
     def decide(self, context: Mapping[str, Any]) -> PlanResult:
-        # Frozen v1 request contract and transport behaviour remain the default.
+        # Request body stays compatible; all entry points enforce the same transport boundary.
         return self._decide(context, OLLAMA_FORMAT_SCHEMA)
 
     def decide_with_schema(self, context: Mapping[str, Any], format_schema: Mapping[str, Any]) -> PlanResult:
@@ -125,10 +155,9 @@ class OllamaPlanner:
             local = False
         if not local:
             raise PlannerError("Ollama host must be a local loopback address")
-        return self._decide(context, format_schema, reject_redirects=True)
+        return self._decide(context, format_schema)
 
-    def _decide(self, context: Mapping[str, Any], format_schema: Mapping[str, Any],
-                *, reject_redirects: bool = False) -> PlanResult:
+    def _decide(self, context: Mapping[str, Any], format_schema: Mapping[str, Any]) -> PlanResult:
         cfg = self._cfg
         body = {
             "model": cfg.model,
@@ -141,17 +170,10 @@ class OllamaPlanner:
             "format": format_schema,   # constrained decoding when supported
             "options": self._decoding.options(cfg.temperature, min(cfg.num_predict, context.get("output_token_limit", cfg.num_predict))),
         }
-        req = urllib.request.Request(
-            cfg.ollama_host.rstrip("/") + "/api/chat",
-            data=json.dumps(body).encode("utf-8"),
-            headers={"Content-Type": "application/json"})
         t0 = time.time()
         try:
-            handlers = [urllib.request.ProxyHandler({})]
-            if reject_redirects:
-                handlers.append(_RejectRedirects())
-            with urllib.request.build_opener(*handlers).open(req, timeout=min(cfg.inference_timeout_s, context.get("remaining_s", cfg.inference_timeout_s))) as resp:
-                payload = json.loads(resp.read().decode("utf-8"))
+            payload = local_ollama_json(cfg.ollama_host, "/api/chat", data=body,
+                                       timeout=min(cfg.inference_timeout_s, context.get("remaining_s", cfg.inference_timeout_s)))
         except Exception as exc:  # transport/timeout/http
             raise PlannerError(f"Ollama inference failed: {type(exc).__name__}: {exc}") from exc
         latency = round(time.time() - t0, 2)

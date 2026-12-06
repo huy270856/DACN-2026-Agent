@@ -17,56 +17,36 @@ explicitly by trusted, Windows-hosted integration code:
 (``orchestrator.core`` and ``orchestrator.provider_install`` transitively import
 the Windows executor, hence are submodule-only like D5/D6.)
 """
-from orchestrator.registry import (
-    ToolRegistry,
-    RegistryError,
-    ToolUnknownError,
-    ToolDisabledError,
-    DuplicateToolError,
-    ProviderMismatchError,
-    ProviderUnavailableError,
-    TargetUnsupportedError,
-)
-from orchestrator.input_validator import (
-    validate_tool_call,
-    ValidationError,
-)
-from orchestrator.result_validator import (
-    validate_tool_result,
-    normalize_ember_result,
-    ResultValidationError,
-)
-from orchestrator.case_bridge import (
-    CaseBridge,
-    CaseBridgeError,
-    StaleRevisionError,
-    DeniedToolResultCommitError,
-    ReceiptIntegrityError,
-    TargetMismatchBridgeError,
-    ToolMappingError,
-)
-from orchestrator.policy_engine import (
-    PolicyEngine,
-    PolicyConfig,
-    PolicyError,
-)
-from orchestrator.trust import (
-    TrustedSigner,
-    MockSigner,
-    KeyProvider,
-    InMemoryKeyProvider,
-    DpapiKeyProvider,
-    ApprovalService,
-    AnalystAuthenticator,
-    LocalOsAuthenticator,
-    StaticAuthenticator,
-    TrustError,
-    AuthenticationError,
-    ApprovalExpiredError,
-    ApprovalMismatchError,
-    KeyCustodyError,
-)
-from orchestrator.workflow import WorkflowEngine
+from importlib import import_module as _import_module
+
+# Preserve the public API without importing the whole workflow in a protected
+# receipt worker that needs only D8/D9. Validators/dependencies are unchanged.
+_MODULE_EXPORTS = {
+    "registry": ("ToolRegistry", "RegistryError", "ToolUnknownError", "ToolDisabledError", "DuplicateToolError",
+                 "ProviderMismatchError", "ProviderUnavailableError", "TargetUnsupportedError"),
+    "input_validator": ("validate_tool_call", "ValidationError"),
+    "result_validator": ("validate_tool_result", "normalize_ember_result", "ResultValidationError"),
+    "case_bridge": ("CaseBridge", "CaseBridgeError", "StaleRevisionError", "DeniedToolResultCommitError",
+                    "ReceiptIntegrityError", "TargetMismatchBridgeError", "ToolMappingError"),
+    "policy_engine": ("PolicyEngine", "PolicyConfig", "PolicyError"),
+    "trust": ("TrustedSigner", "MockSigner", "KeyProvider", "InMemoryKeyProvider", "DpapiKeyProvider",
+              "ApprovalService", "AnalystAuthenticator", "LocalOsAuthenticator", "StaticAuthenticator", "TrustError",
+              "AuthenticationError", "ApprovalExpiredError", "ApprovalMismatchError", "KeyCustodyError"),
+    "workflow": ("WorkflowEngine",),
+}
+_EXPORTS = {name: module for module, names in _MODULE_EXPORTS.items() for name in names}
+
+
+def __getattr__(name):
+    if name not in _EXPORTS:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    value = getattr(_import_module(f"{__name__}.{_EXPORTS[name]}"), name)
+    globals()[name] = value
+    return value
+
+
+def __dir__():
+    return sorted(set(globals()) | set(__all__))
 
 __all__ = [
     # D2 - Tool Registry

@@ -10,6 +10,7 @@ import hmac
 import base64
 import secrets
 from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timezone
 import json
 import os
@@ -24,6 +25,7 @@ from bc_contracts import target_ref_from_context, validate_target_ref, same_targ
 
 MAX_JSON_BYTES = 8 * 1024 * 1024
 CASE_RE = re.compile(r'^CASE-[a-f0-9]{32}$')
+_CASE_IO = ContextVar('trusted_native_case_io', default=None)
 STATUSES = {'SUCCESS', 'DEGRADED', 'FAILED', 'UNAVAILABLE'}
 LIFECYCLES = {'READY_FOR_INVESTIGATION', 'NEEDS_CONTEXT', 'INVESTIGATING', 'AWAITING_APPROVAL', 'CLOSED'}
 
@@ -42,17 +44,24 @@ def now():
 
 
 def read_json(path):
+    native = _CASE_IO.get()
+    if native is not None:
+        return native.read(path)
     path = Path(path)
-    if path.stat().st_size > MAX_JSON_BYTES:
+    with path.open('rb') as f:
+        raw = f.read(MAX_JSON_BYTES + 1)
+    if len(raw) > MAX_JSON_BYTES:
         raise ValueError('JSON artifact exceeds 8 MiB limit')
-    with path.open('r', encoding='utf-8-sig') as f:
-        obj = json.load(f)
+    obj = json.loads(raw.decode('utf-8-sig'))
     if not isinstance(obj, dict):
         raise ValueError('JSON root must be an object')
     return obj
 
 
 def write_atomic(path, obj):
+    native = _CASE_IO.get()
+    if native is not None:
+        return native.write(path,obj)
     path = Path(path)
     data = json.dumps(obj, ensure_ascii=False, indent=2, allow_nan=False).encode('utf-8') + b'\n'
     if len(data) > MAX_JSON_BYTES:
@@ -71,6 +80,19 @@ def write_atomic(path, obj):
 
 @contextmanager
 def locked_case(path, wait_seconds=5):
+    native = _CASE_IO.get()
+    if native is not None:
+        lock_id = native.lock(path)
+        try:
+            yield
+        finally:
+            # A long-lived native intent may release its lock in a later private
+            # call. Use that call's current correlation, never a stale adapter.
+            current = _CASE_IO.get()
+            if current is None:
+                raise RuntimeError('Native CaseState IO scope lost; recovery required')
+            current.unlock(path,lock_id)
+        return
     """Simple cross-platform lock; abandoned .lock requires manual inspection/removal."""
     path = Path(path)
     lock = path.with_suffix(path.suffix + '.lock')
@@ -89,6 +111,16 @@ def locked_case(path, wait_seconds=5):
         yield
     finally:
         lock.unlink(missing_ok=True)
+
+
+@contextmanager
+def trusted_case_io(adapter):
+    """Private D9 storage binding only; never read from a payload or public CLI."""
+    token = _CASE_IO.set(adapter)
+    try:
+        yield
+    finally:
+        _CASE_IO.reset(token)
 
 
 def case_path(root, case_id):
@@ -460,6 +492,8 @@ def _assessment(state, data):
 
 
 def _response(state, data):
+    if data.get('schema_version') in ('response-audit-v2', 'response-audit-v3', 'response-audit-lab-v1'):
+        return _response_receipt(state, data)
     if state['lifecycle_status'] not in {'AWAITING_APPROVAL', 'INVESTIGATING'}:
         raise ValueError('Response record requires investigation')
     if data.get('human_approved') is not True or not isinstance(data.get('approver'), str) or not data['approver'].strip():
@@ -475,6 +509,50 @@ def _response(state, data):
         'approver': data['approver'], 'recorded_at': now(),
         'note': 'Audit record only; no operating-system response was executed by Node C.'})
     return {'response_count': len(state['response_history'])}
+
+
+def _receipt_payload(state, data):
+    from response.control.contract import fingerprint, validate_receipt
+    required = {'schema_version', 'receipt', 'receipt_sha256', 'commit_revision', 'audit_only', 'human_approved', 'approver'}
+    if (set(data) != required or data.get('schema_version') not in ('response-audit-v2', 'response-audit-v3', 'response-audit-lab-v1')
+            or data.get('schema_version') != data.get('receipt', {}).get('schema_version') or data.get('audit_only') is not True):
+        raise ValueError('Invalid response audit envelope')
+    receipt = validate_receipt(data['receipt'])
+    if (data.get('human_approved') is not True or data['approver'] != receipt['approval_event']['authenticated_subject']
+            or data['receipt_sha256'] != fingerprint(receipt)):
+        raise ValueError('Response receipt digest/approver mismatch')
+    if (receipt['case_id'] != state['case_id'] or not same_target_ref(state['target_ref'], receipt['target_ref'])
+            or receipt['approved_at_revision'] > state['revision']):
+        raise ValueError('Response receipt case/target/revision mismatch')
+    return receipt
+
+
+def _receipt_duplicate(state, data):
+    receipt = _receipt_payload(state, data)
+    for prior in state['response_history']:
+        if prior.get('receipt_id') == receipt['receipt_id'] or prior.get('action_id') == receipt['action_id']:
+            if (prior.get('receipt_id') != receipt['receipt_id'] or prior.get('receipt_sha256') != data['receipt_sha256']
+                    or prior.get('receipt') != receipt):
+                raise ValueError('RESPONSE_RECEIPT_ID_CONFLICT')
+            return {'case_id': state['case_id'], 'revision': state['revision'], 'duplicate': True,
+                    'response_count': len(state['response_history']), 'receipt_id': receipt['receipt_id']}
+    return None
+
+
+def _response_receipt(state, data):
+    receipt = _receipt_payload(state, data)
+    if type(data['commit_revision']) is not int or data['commit_revision'] != state['revision']:
+        raise StaleRevisionError('Response audit commit revision mismatch')
+    # This is an audit of an already completed operation, not approval of a new
+    # response. A later stale assessment does not erase that historical receipt.
+    state['response_history'].append({'response_id': receipt['receipt_id'], 'receipt_id': receipt['receipt_id'],
+        'action_id': receipt['action_id'], 'receipt_sha256': data['receipt_sha256'], 'receipt': receipt,
+        'approved_at_revision': receipt['approved_at_revision'], 'audit_commit_revision': state['revision'] + 1,
+        'status': receipt['status'], 'approver': data['approver'], 'recorded_at': now(),
+        'note': ('Historical MOCK receipt only; Node C executed no OS action and grants no OS authority.'
+                 if receipt['schema_version'] == 'response-audit-v2' else
+                 'Historical native receipt audit; Node C executed no OS action and grants no OS authority.')})
+    return {'response_count': len(state['response_history']), 'receipt_id': receipt['receipt_id'], 'duplicate': False}
 
 
 OPERATIONS = {'collection': _append_collection, 'register-tool': _register_tool,
@@ -498,13 +576,25 @@ def apply_update(path, operation, payload, *, source_path=None, authorization=No
         raise ValueError('expected_revision must be a positive integer or None')
     with locked_case(path):
         state = validate_case(read_json(path))
+        receipt_audit = operation == 'response' and payload.get('schema_version') in ('response-audit-v2', 'response-audit-v3', 'response-audit-lab-v1')
+        if receipt_audit:
+            if state['lifecycle_status'] == 'CLOSED':
+                raise ValueError('Case is closed and immutable')
+            # Verify a fresh D8 envelope even for an ACK retry. No duplicate writes,
+            # nonce append, history append or revision bump occur on the return path.
+            auth_record = _verify_proof(state, operation, payload, authorization, trusted_keys)
+            duplicate = _receipt_duplicate(state, payload)
+            if duplicate is not None:
+                return duplicate
         if expected_revision is not None and state.get('revision', 1) != expected_revision:
             raise StaleRevisionError(
                 f'Case revision is {state.get("revision", 1)}, expected {expected_revision}; '
                 f'write aborted under lock to prevent lost update')
         if state['lifecycle_status'] == 'CLOSED':
             raise ValueError('Case is closed and immutable')
-        if operation in ('tool-result', 'response', 'resolve-conflict'):
+        if receipt_audit:
+            pass   # already verified, under the same case lock
+        elif operation in ('tool-result', 'response', 'resolve-conflict'):
             auth_record = _verify_proof(state, operation, payload, authorization, trusted_keys)
         else:
             auth_record = None

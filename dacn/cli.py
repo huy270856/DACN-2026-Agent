@@ -60,6 +60,7 @@ def build_parser() -> argparse.ArgumentParser:
     pvt.add_argument("--file", help="Path to a PE file to investigate (read-only; never executed)")
     pvt.add_argument("--case-id", help="Investigate an existing case id instead of a new file")
     pv.add_argument("--max-iters", type=int, default=None, help="Max investigation iterations")
+    pv.add_argument("--worker-ticket", default=None, help=argparse.SUPPRESS)
     pv.add_argument("--think", action="store_true", help="Enable Qwen thinking mode")
     pv.add_argument("--no-agent", action="store_true",
                     help="Run detector + report only, skip the SLM assessment")
@@ -89,11 +90,12 @@ def build_parser() -> argparse.ArgumentParser:
                    help="Stop after Node B + LightGBM + T0 tools (triage-policy-v1.1); the Agent is NOT called and can be "
                          "run later with investigate --case-id. No block request is created")
     w.add_argument("--duration", type=float, default=120.0, help="Seconds to watch (bounded)")
-    w.add_argument("--drain-timeout", type=float, default=None,
-                   help="On stop, seconds to keep processing queued files (default: until the queue is empty); "
+    w.add_argument("--drain-timeout", type=float, default=5.0,
+                   help="On stop, seconds to wait for accepted jobs (default: 5; maximum: 30); "
                         "files left are reported as pending_at_stop")
     db = sub.add_parser("dashboard", help="Local web dashboard on 127.0.0.1 (read-only; can only ask for an investigation)")
     db.add_argument("--port", type=int, default=8765, help="Loopback port (default 8765; 0 = any free port)")
+    db.add_argument("--launcher-handshake", action="store_true", help=argparse.SUPPRESS)
     db.add_argument("--demo-replay", action="store_true",
                     help="Also show one illustrative alert case replayed read-only from a frozen TASK 08 trace")
     pr = sub.add_parser("prevention", help="Execution-block requests: list / request / approve / rollback")
@@ -116,6 +118,29 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv=None) -> int:
+    args = build_parser().parse_args(argv)
+    if args.command not in ("scan", "investigate"):
+        return _main(argv)
+    from dacn.work_lock import WorkStore
+    import uuid
+    config, owner = AppConfig.from_home(args.home), "CLI-" + uuid.uuid4().hex
+    store = WorkStore(config.home)
+    delegated = getattr(args, "worker_ticket", None)
+    if delegated:
+        if not store.redeem_ticket(delegated, args.case_id):
+            print("dacn: invalid or replayed worker delegation", file=sys.stderr)
+            return 8
+        return _main(argv)   # parent retains/releases the heavy claim
+    if not store.claim(owner):
+        print("dacn: another scan/investigation is running; try again when it finishes", file=sys.stderr)
+        return 8
+    try:
+        return _main(argv)
+    finally:
+        store.release(owner)
+
+
+def _main(argv=None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.command == "scan" and args.fast and args.use_cache:
@@ -190,7 +215,7 @@ def main(argv=None) -> int:
             if not 0 <= args.port <= 65535:
                 parser.error("--port must be 0..65535")
             from .web.server import serve   # optional layer: the rest of the CLI never imports it
-            return serve(config, args.port, demo_replay=args.demo_replay)
+            return serve(config, args.port, demo_replay=args.demo_replay, launcher_handshake=args.launcher_handshake)
 
         if args.command in ("scan", "watch", "prevention"):
             return _mvp(args, config)
@@ -203,36 +228,43 @@ def main(argv=None) -> int:
 
 
 def _mvp(args, config) -> int:
+    return _mvp_command(args, config)
+
+
+def _mvp_command(args, config) -> int:
     from dacn import mvp
+    from dacn.commands import scan_one, scan_folder
     try:
         if args.command == "scan":
             if args.file and args.fast:
-                rec = mvp.scan_file_fast(config, args.file, lab_root=args.lab_root)
+                rec = scan_one(config, args.file, fast=True, lab_root=args.lab_root)
                 _print(rec)
                 return 0 if rec["overall_status"] == "COMPLETED" else 4
             if args.file:
-                _print(mvp.scan_file(config, args.file, lab_root=args.lab_root, use_cache=args.use_cache))
+                _print(scan_one(config, args.file, lab_root=args.lab_root, use_cache=args.use_cache))
                 return 0
-            res = mvp.scan_dir(config, args.dir, lab_root=args.lab_root, max_files=args.max_files,
+            res = scan_folder(config, args.dir, lab_root=args.lab_root, max_files=args.max_files,
                                use_cache=args.use_cache, fast=args.fast)
             print(f"Ranked triage of {res['n_files']} file(s) in {res['folder']} (trusted action, then model risk):")
             print(f"{'#':>2}  {'effective':<26} {'risk':<6} {'detector':<9} {'agent proposed':<26} file")
             for i, r in enumerate(res["ranked"], 1):
                 print(f"{i:>2}  {str(r.get('effective_action')):<26} {str(r.get('risk_assessment')):<6} "
                       f"{str(r.get('detector_verdict')):<9} {str(r.get('agent_proposed_action')):<26} {Path(r['path']).name}")
-            _print({"ranked": res["ranked"]})
+            _print({"ranked": res["ranked"], "counts": res["counts"]})
             return 0
         if args.command == "watch":
             import time as _t
-            from monitoring.pipeline import MonitoringPipeline
-            from monitoring.schemas import MonitorConfig
-            sink = mvp.InvestigateSink(config, lab_root=args.lab_root, fast=args.fast,
-                                       on_result=lambda r: _print({k: r.get(k) for k in (
-                                           "path", "case_id", "scan_mode", "overall_status", "detector_verdict", "agent_proposed_action",
-                                           "effective_action", "prevention_request", "latency_s", "watch_latency_ms")}))
-            pipe = MonitoringPipeline(MonitorConfig(watch_dirs=[str(Path(args.dir).resolve())],
-                                                    enable_process_monitor=False), sink=sink)
-            pipe.start()
+            import math
+            from dacn.user_jobs import UserJobs
+            from dacn.watch import WatchManager
+            if not math.isfinite(args.duration) or not 0<args.duration<=86400 or not math.isfinite(args.drain_timeout) or not 0<=args.drain_timeout<=30:
+                raise ValueError("watch duration must be 0..86400 seconds; drain timeout 0..30")
+            jobs=UserJobs(config,picker=lambda _:str(Path(args.dir).absolute()))
+            watches=WatchManager(jobs,lab_root=args.lab_root)
+            chosen=jobs.pick("FOLDER")["selection"]["selection_id"]
+            watching=watches.start(chosen,"FAST" if args.fast else "FULL","cli-watch-"+__import__('uuid').uuid4().hex)
+            if watching["state"]=="FAILED":
+                _print(watching);jobs.shutdown();return 1
             print(f"watching {args.dir} for {args.duration:.0f} s (Ctrl+C to stop)", flush=True)
             try:
                 end = _t.monotonic() + args.duration
@@ -241,12 +273,11 @@ def _mvp(args, config) -> int:
             except KeyboardInterrupt:
                 pass
             finally:
-                metrics = pipe.stop(drain=True, drain_timeout=args.drain_timeout)
-                busy = sink.close()   # files still open for writing get a SCAN_ERROR record now
-                metrics["pending_at_stop"] = metrics.get("pending_at_stop", 0) + busy
-                metrics["busy_at_stop"] = busy
-                metrics["sink_errors"] = metrics.get("sink_errors", 0) + sink.errors
-            _print({"scanned": len(sink.results), "metrics": metrics})
+                watches.stop(watching["watch_id"])
+                deadline=_t.monotonic()+args.drain_timeout
+                while watches.get(watching["watch_id"])["pending_jobs"] and _t.monotonic()<deadline:_t.sleep(.1)
+                _print(watches.get(watching["watch_id"]))
+                jobs.shutdown()
             return 0
         if args.pcmd == "list":
             _print({"requests": mvp.list_requests(config)})

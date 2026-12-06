@@ -9,10 +9,10 @@ export class ApiError extends Error {
   }
 }
 
-async function call(path, options = {}) {
+async function call(path, options = {}, base = BASE) {
   let res, body;
   try {
-    res = await fetch(BASE + path, { cache: "no-store", ...options });
+    res = await fetch(base + path, { cache: "no-store", ...options });
     body = await res.json();
   } catch {
     throw new ApiError("OFFLINE", "Không kết nối được với dashboard. Hãy kiểm tra cửa sổ dòng lệnh đang chạy dashboard.", 0);
@@ -31,17 +31,32 @@ export const getActivity = () => call("/activity");
 export const getHealth = () => call("/health");
 export const getJob = (job) => call(`/jobs/${id(job)}`);
 export const reportUrl = (file) => `${BASE}/files/${id(file)}/report`;
+export const getUserJobs = () => call("/jobs", {}, "/api/v2");
+export const getWatches = () => call("/watches", {}, "/api/v2");
 
-export async function investigate(caseId) {
+async function userCommand(path, body) {
   for (let attempt = 0; ; attempt++) {
     token ??= (await call("/session")).token;
     try {
-      return await call(`/cases/${id(caseId)}/investigate`, {
-        method: "POST", body: "{}", headers: { "Content-Type": "application/json", "X-DACN-Token": token },
-      });
+      return await call(path, { method: "POST", body: JSON.stringify(body),
+        headers: { "Content-Type": "application/json", "X-DACN-Token": token } }, "/api/v2");
     } catch (e) {
       if (e.code !== "BAD_TOKEN" || attempt) throw e;
-      token = null; // the dashboard was restarted: fetch the new session token once
+      token = null;
     }
   }
+}
+export const pickTarget = (kind) => userCommand("/selections/pick", { kind });
+export const submitScan = (selection_id, mode, limit, idempotency_key) =>
+  userCommand("/scans", { selection_id, mode, limit, idempotency_key });
+export const cancelUserJob = (job_id) => userCommand("/jobs/cancel", { job_id });
+export const startWatch = (selection_id,mode,idempotency_key) => userCommand("/watches/start",{selection_id,mode,idempotency_key});
+export const stopWatch = (watch_id) => userCommand("/watches/stop",{watch_id});
+export const labRequest = (case_id,action,restores_receipt_id=null) => userCommand("/lab/request",{case_id,action,restores_receipt_id,idempotency_key:crypto.randomUUID()});
+export const labPerform = (action_id) => userCommand("/lab/perform",{action_id});
+export const labRecovery = (action_id) => userCommand("/lab/recovery",{action_id});
+export const labDeliver = (receipt_id) => userCommand("/lab/deliver",{receipt_id});
+
+export async function investigate(caseId) {
+  return userCommand("/investigations",{case_id:caseId,idempotency_key:crypto.randomUUID()});
 }

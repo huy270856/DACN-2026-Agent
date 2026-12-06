@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import threading
 import time
 import uuid
@@ -61,7 +62,48 @@ def _journal(config, entry: Dict[str, Any]) -> None:
 
 
 # ----------------------------------------------------------------------------------------------- scan cache
-SCAN_CACHE_VERSION = "scan-cache-v1"   # TASK 10: bump when the record layout or key semantics change
+SCAN_CACHE_VERSION = "scan-cache-v2"   # TASK 13: SLM manifest digest/runtime/config snapshots; v1 entries miss
+
+
+def _ollama_identity(cfg) -> Optional[Dict[str, Any]]:
+    """Read local metadata only; no inference, pull, redirect, proxy or tag-only fallback.
+
+    A digest identifies Ollama's model manifest (weights and model configuration), not a
+    calibrated/repeatable inference result. Resolve again after metadata and after a scan.
+    """
+    from agent.planner import local_ollama_json
+
+    def get(endpoint, data=None):
+        return local_ollama_json(cfg.ollama_host, endpoint, data=data, timeout=1.0, max_bytes=1024 * 1024)
+
+    def model_digest():
+        models = get("/api/tags")["models"]
+        if not isinstance(models, list):
+            raise ValueError("invalid model list")
+        matches = [m for m in models if isinstance(m, dict) and m.get("name") == cfg.model]
+        if len(matches) != 1 or matches[0].get("model", cfg.model) != cfg.model:
+            raise ValueError("model identity is not unique")
+        value = matches[0].get("digest")
+        if not isinstance(value, str) or not re.fullmatch(r"(?:sha256:)?[0-9a-f]{64}", value):
+            raise ValueError("model digest unavailable")
+        return value.removeprefix("sha256:")
+
+    try:
+        before = model_digest()
+        version = get("/api/version")["version"]
+        show = get("/api/show", {"model": cfg.model})
+        if not isinstance(version, str) or not version.strip() or len(version) > 128:
+            return None
+        if not isinstance(show, dict) or not isinstance(show.get("template"), str):
+            return None
+        # The model manifest digest already binds these settings; retain a bounded
+        # fingerprint as well so an observable configuration change always misses.
+        settings = {k: show.get(k) for k in ("template", "parameters", "system", "details", "model_info", "capabilities")}
+        if model_digest() != before:
+            return None
+        return {"model_digest": before, "runtime_version": version, "model_settings_sha256": digest(settings)}
+    except Exception:   # cache is optional: unavailable/malformed metadata disables reuse, not the scan
+        return None
 
 
 def _sha256_file(path: str) -> str:
@@ -82,18 +124,35 @@ def _motw_digest(path: str) -> Optional[str]:
 
 
 def cache_components(path: str) -> Optional[Dict[str, Any]]:
-    """Everything that can change a v5.2 scan result for the same bytes. None = not cacheable (fail-closed)."""
-    from agent.config import AgentConfig
+    """Versioned cache inputs; missing identity metadata disables reuse (fail-closed).
+
+    Trusted operator precondition: do not retarget model tags, restart or reconfigure
+    Ollama during lookup/scan. Metadata snapshots are not an atomic pin of loaded
+    weights; an A-B-A change between reads cannot be excluded. Evaluation keeps cache off.
+    """
+    from dataclasses import asdict
+    from agent.planner import DecodingOptions
     from dacn import investigation as inv
     from investigation_v4 import action_policy, contract, structure_rules, v5_judge, verifier
+    from investigation_v4 import application as v43
+    from investigation_v4.config import V4Config
     try:
+        # scan_file calls application_v5.investigate with its DEFAULT config, not
+        # AgentConfig.from_env(). Fingerprint the configuration actually executed.
+        cfg = v43.agent_config()
+        identity = _ollama_identity(cfg)
+        if identity is None:
+            return None
         manifest = json.loads(inv.MANIFEST_PATH.read_text(encoding="utf-8"))
         detector = manifest["model_sha256"]
-    except (OSError, ValueError, KeyError):
+    except (OSError, ValueError, KeyError, TypeError):
         return None
     return {"cache_version": SCAN_CACHE_VERSION, "target_sha256": _sha256_file(path),
             "path": os.path.normcase(str(Path(path).resolve())), "motw_sha256": _motw_digest(path),
-            "slm_model": AgentConfig.from_env().model, "detector_model_sha256": detector,
+            "slm_model": cfg.model, "slm_identity": identity, "agent_config": asdict(cfg),
+            "decoding": asdict(DecodingOptions(seed=42, num_ctx=12288)),
+            "v4_config": asdict(V4Config(retrieval_mode="QUERY", contract_version="4.3")),
+            "v5_config": asdict(v5_judge.V52_CONFIG), "detector_model_sha256": detector,
             "rules": structure_rules.RULES_VERSION_13, "absence_rules": verifier.ABSENCE_RULES_VERSION,
             "policy": f"{action_policy.POLICY_V21}/{action_policy.FLAG_CLASSES_VERSION}",
             "contract": f"{contract.VERSION_52}/{v5_judge.V52_CONFIG.version}"}

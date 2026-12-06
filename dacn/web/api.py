@@ -83,6 +83,106 @@ class Api:
         self._cache: Dict[str, Any] = {}
         # On Windows an open reader makes Node C's atomic replace fail, so a case is never read while its job runs.
         self._case_io = threading.RLock()
+        self._user_jobs = None
+        self._watches = None
+        self._watch_lock = threading.Lock()
+        self._user_jobs_lock = threading.Lock()
+        self._lab_control=None
+        self._lab_lock=threading.Lock()
+        if (self.home / "jobs" / "user-jobs.sqlite3").is_file():
+            self.user_jobs()   # startup recovery, never implicit GET initialization
+
+    def user_jobs(self):
+        # Lazy: v1 read-only dashboard GETs never initialize the user command store.
+        with self._user_jobs_lock:
+            if self._user_jobs is None:
+                from dacn.user_jobs import UserJobs
+                self._user_jobs = UserJobs(self.config)
+            return self._user_jobs
+
+    def user_command(self, operation, body):
+        allowed = {"pick": {"kind"}, "scan": {"selection_id", "mode", "limit", "idempotency_key"}, "cancel": {"job_id"},
+                   "watch_start":{"selection_id","mode","idempotency_key"},"watch_stop":{"watch_id"},
+                   "ai":{"case_id","idempotency_key"}}
+        allowed.update({"lab_request":{"case_id","action","idempotency_key","restores_receipt_id"},
+                        "lab_perform":{"action_id"},"lab_recovery":{"action_id"},"lab_deliver":{"receipt_id"}})
+        if not isinstance(body, dict) or operation not in allowed or set(body) != allowed[operation]:
+            raise ApiError(400, "BAD_COMMAND", "Tham số thao tác không hợp lệ.")
+        try:
+            if operation.startswith("lab_"):
+                lab=self.lab_control()
+                if operation=="lab_request":
+                    cid=body['case_id']
+                    if not isinstance(cid,str) or not CASE_ID.fullmatch(cid) or not any(r.get('case_id')==cid for r in self._records()[0]):raise ApiError(404,'NOT_FOUND','Không tìm thấy hồ sơ này.')
+                    return {'lab':lab.request(cid,body['action'],idempotency_key=body['idempotency_key'],restores_receipt_id=body['restores_receipt_id'])}
+                if operation=="lab_perform":
+                    receipt=lab.perform(body['action_id'])
+                    try:audit=lab.deliver(receipt['receipt_id'])
+                    except (ValueError,OSError,RuntimeError):audit={'state':'PENDING_AUDIT'}
+                    return {'receipt':{'receipt_id':receipt['receipt_id'],'mode':receipt['mode'],'status':receipt['status']},'audit':audit}
+                if operation=="lab_deliver":return {'audit':lab.deliver(body['receipt_id'])}
+                return {'recovery':lab.recovery(body['action_id'])}
+            jobs = self.user_jobs()
+            if operation == "pick": return jobs.pick(body["kind"])
+            if operation == "scan":
+                return {"job": jobs.submit(body["selection_id"], body["mode"], body["limit"], body["idempotency_key"])}
+            if operation == "watch_start":return {"watch":self.watches().start(body["selection_id"],body["mode"],body["idempotency_key"])}
+            if operation == "watch_stop":return {"watch":self.watches().stop(body["watch_id"])}
+            if operation == "ai":
+                cid=body["case_id"]
+                if not isinstance(cid,str) or not CASE_ID.fullmatch(cid):raise ApiError(404,"NOT_FOUND","Không tìm thấy hồ sơ này.")
+                record=next((r for r in self._records()[0] if r.get("case_id")==cid),None)
+                if record is None:raise ApiError(404,"NOT_FOUND","Không tìm thấy hồ sơ này.")
+                active=jobs.latest_for_case(cid)
+                if active and active["state"] in ("QUEUED","RUNNING","STOPPING"):return {"job":self._user_ai_view(active)}
+                if self.jobs.active_case()==cid:raise self._busy(self.jobs.latest_for(cid),cid)
+                state=self._case(cid);ref=self._refusal(cid,state)
+                if ref:raise ApiError(*ref)
+                if not self._ollama()["reachable"]:raise ApiError(503,"OLLAMA_OFFLINE","AI trên máy chưa chạy. Hãy chạy Ollama rồi thử lại.")
+                return {"job":self._user_ai_view(jobs.submit_ai(cid,body["idempotency_key"],scan_id=record["scan_id"]))}
+            return {"job": jobs.cancel(body["job_id"])}
+        except (ValueError, OSError, RuntimeError) as exc:
+            raise ApiError(409, "COMMAND_REFUSED", "Không thực hiện được thao tác: " + clean(str(exc), 240)) from exc
+
+    def lab_control(self):
+        with self._lab_lock:
+            if self._lab_control is None:
+                from dacn.commands import open_lab_control
+                self._lab_control=open_lab_control(self.config)
+            return self._lab_control
+
+    def lab_view(self,cid=None):
+        if self._lab_control is not None:return {'mode':'LAB_REAL','configured':True,'validation':'VM_EFFECT_NOT_RUN','actions':self._lab_control.views(cid)}
+        from dacn.commands import lab_snapshot
+        return lab_snapshot(self.config,cid)
+
+    def watches(self):
+        with self._watch_lock:
+            if self._watches is None:
+                from dacn.watch import WatchManager
+                self._watches=WatchManager(self.user_jobs())
+            return self._watches
+
+    def watch_views(self):
+        if self._watches is None and self._user_jobs is not None:
+            with self._user_jobs.store.tx() as db:exists=db.execute("SELECT 1 FROM sqlite_master WHERE name='watch_sessions'").fetchone()
+            if exists:self.watches()
+        return {"watches":self._watches.all() if self._watches is not None else []}
+
+    def user_job_views(self, job_id=None):
+        # No store creation on GET before the first user POST.
+        if self._user_jobs is None:
+            return {"jobs": []} if job_id is None else {"job": None}
+        try:
+            return {"jobs": self._user_jobs.all()} if job_id is None else {"job": self._user_jobs.get(job_id)}
+        except ValueError as exc:
+            raise ApiError(404, "NOT_FOUND", "Không tìm thấy tác vụ.") from exc
+
+    def shutdown(self):
+        if self._watches is not None:self._watches.shutdown()
+        if self._user_jobs is not None:
+            self._user_jobs.shutdown()
+        self.jobs.shutdown()
 
     # ------------------------------------------------------------------ raw readers
     def _cached(self, path: Path, load):
@@ -117,7 +217,9 @@ class Api:
             raise ValueError("bad case id")
         path = cm.case_path(self.config.cases_dir, case_id)
         with self._case_io:
-            if self.jobs.active_case() == case_id or Path(str(path) + ".lock").exists():
+            durable = self._user_jobs.latest_for_case(case_id) if self._user_jobs is not None else None
+            updating = durable and durable["state"] in ("RUNNING", "STOPPING")
+            if updating or self.jobs.active_case() == case_id or Path(str(path) + ".lock").exists():
                 hit = self._cache.get(str(path))
                 if not hit:
                     raise ValueError("case is being updated")
@@ -133,12 +235,10 @@ class Api:
         return sorted(ps, key=lambda p: p.stat().st_mtime, reverse=True)
 
     def _report(self, path: Path) -> Dict[str, Any]:
-        def load(p):
-            r = cm.read_json(p)
-            if r.get("case_id") != REPORT_STEM.fullmatch(p.stem).group(1):
-                raise ValueError("report case mismatch")
-            return report_view(p.stem, datetime.fromtimestamp(p.stat().st_mtime, timezone.utc).isoformat(), r)
-        return self._cached(path, load)
+        from dacn.investigation_reports import read_bound_report
+        cid=REPORT_STEM.fullmatch(path.stem).group(1)
+        r=read_bound_report(path,self._case(cid))
+        return report_view(path.stem,datetime.fromtimestamp(path.stat().st_mtime,timezone.utc).isoformat(),r)
 
     def _requests(self):
         """(request views, unreadable count). Unreadable requests make K3 refuse (fail-closed)."""
@@ -182,7 +282,11 @@ class Api:
                 "partial": bool(r.get("t0_missing")), "investigated": case_id in investigated}
 
     def _investigated(self) -> set:
-        return {REPORT_STEM.fullmatch(p.stem).group(1) for p in self._report_paths()}
+        valid=set()
+        for p in self._report_paths():
+            try:self._report(p);valid.add(REPORT_STEM.fullmatch(p.stem).group(1))
+            except BROKEN:pass
+        return valid
 
     def files(self) -> Dict[str, Any]:
         recs, bad = self._records()
@@ -226,7 +330,7 @@ class Api:
                 "notes": [f"Lần quét này chưa kiểm được: {TOOL_VI.get(t) or clean(t, 60)}." for t in missing],
                 "case_error": case_error, "signs": {**sg, "disclaimer": X.DISCLAIMER},
                 "prevention": self._prevention_for(r, row, state), "investigation": self._investigation_for(row, state),
-                "reports": self._reports_for(row["case_id"]), "technical": technical(r, state)}
+                "reports": self._reports_for(row["case_id"]), "technical": technical(r, state),'lab_control':self.lab_view(row['case_id'])}
 
     def _reports_for(self, case_id: Optional[str]) -> List[Dict[str, Any]]:
         out = []
@@ -286,7 +390,19 @@ class Api:
         if not row["case_id"]:
             return {"allowed": False, "reason": "Lần quét này không tạo được hồ sơ nên chưa thể điều tra.", "job": None}
         ref, job = self._refusal(row["case_id"], state), self.jobs.latest_for(row["case_id"])
+        if self._user_jobs is not None:
+            durable=self._user_jobs.latest_for_case(row["case_id"])
+            if durable:job=self._user_ai_view(durable)
         return {"allowed": ref is None, "reason": ref[2] if ref else None, "job": self._job_view(job) if job else None}
+
+    @staticmethod
+    def _user_ai_view(job):
+        state={"COMPLETED":"DONE","PARTIAL":"INCOMPLETE","CANCELLED":"STOPPED"}.get(job["state"],job["state"])
+        message={"QUEUED":"AI đang chờ lượt; tác vụ được lưu trên máy.","RUNNING":"AI đang điều tra.","STOPPING":"Đang dừng AI và chờ tiến trình thoát.",
+                 "DONE":"AI đã điều tra xong.","INCOMPLETE":"AI có báo cáo cần người xem lại.","STOPPED":"Đã dừng điều tra.",
+                 "INTERRUPTED":"Điều tra bị gián đoạn; không tự chạy lại.","FAILED":"Không điều tra được hồ sơ này."}.get(state,state)
+        return {"job_id":job["job_id"],"case_id":job["case_id"],"state":state,"message":message,"detail":job["error"],
+                "report_id":job.get("report_id"),"elapsed_s":job["elapsed_s"],"timeout_s":900,"started_at":None,"ended_at":None}
 
     @staticmethod
     def _job_view(job):
@@ -316,6 +432,9 @@ class Api:
                 raise self._busy(exc.job, case_id) from exc
 
     def _running(self):
+        if self._user_jobs is not None:
+            queued=next((j for j in self._user_jobs.all() if j["kind"]=="INVESTIGATE" and j["state"] in ("RUNNING","STOPPING","QUEUED")),None)
+            if queued:return self._user_ai_view(queued)
         return next((j for j in reversed(self.jobs.all()) if j["state"] in ("RUNNING", "STOPPING")), None)
 
     def _busy(self, job, case_id) -> ApiError:
@@ -323,6 +442,8 @@ class Api:
                         "AI đang điều tra một file khác. Hãy chờ xong rồi thử lại.", job=self._job_view(job))
 
     def job(self, job_id: str) -> Dict[str, Any]:
+        if isinstance(job_id,str) and re.fullmatch(r"UJOB-[a-f0-9]{32}",job_id) and self._user_jobs is not None:
+            return {"api_version":API_VERSION,"job":self._user_ai_view(self._user_jobs.get(job_id))}
         j = self.jobs.get(job_id) if JOB_ID.fullmatch(job_id) else None
         if j is None:
             raise ApiError(404, "NOT_FOUND", "Không tìm thấy lượt điều tra này. Có thể dashboard đã khởi động lại.")
