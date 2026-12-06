@@ -2,108 +2,204 @@
 
 ## Tổng quan
 
-Đây là một prototype nghiên cứu (đồ án) để kiểm tra file Windows PE mà không chạy file. Khi có file mới xuất hiện trên máy, hệ thống băm và định danh file, chạy bộ phát hiện LightGBM (feature EMBER2018 v2) cùng sáu công cụ đọc file tất định, rồi ghi toàn bộ bằng chứng vào một case. Người dùng xem kết quả trên một dashboard chạy trên chính máy đó. Nếu muốn, họ có thể nhờ một mô hình ngôn ngữ nhỏ (Qwen 3.5 4B, chạy local qua Ollama) đọc lại bằng chứng và viết nhận xét có trích dẫn. Việc chặn một file luôn cần người duyệt, và trong sản phẩm hiện chỉ là mô phỏng.
+DACN-2026-Agent là prototype nghiên cứu cho bài toán phát hiện và điều tra file Windows PE mà không thực thi file cần phân tích. Hệ thống định danh file bằng SHA-256, chạy bộ phát hiện LightGBM sử dụng đặc trưng EMBER2018 v2, thu thập bằng chứng tĩnh từ nhiều công cụ và lưu toàn bộ kết quả vào một hồ sơ (case).
 
-Agent chỉ được đề xuất. Nó không tự chọn đường dẫn, không tự ghi bằng chứng, không tự duyệt. Mọi lần chạy công cụ đi qua lớp trusted D1–D9 (allowlist mặc định từ chối, chạy trên bản copy đã khóa và kiểm SHA-256, kiểm kết quả, commit). Điểm của LightGBM là raw score, không phải xác suất.
+Người dùng thao tác qua dashboard chạy cục bộ trên máy: chọn file hoặc thư mục để quét, theo dõi thư mục, xem kết quả, xem bằng chứng và yêu cầu AI điều tra thêm khi cần. Thành phần AI sử dụng Qwen 3.5 4B chạy local qua Ollama để đọc lại bằng chứng và viết nhận xét có trích dẫn; AI chỉ đưa ra đánh giá, không tự chọn file, không tự sửa evidence và không tự phê duyệt hành động.
 
-Kiến trúc cuối, phần thêm ở TASK 12 tô xanh, phần thêm ở TASK 13 tô tím (chi tiết ở [`docs/ARCHITECTURE_TASK12.md`](docs/ARCHITECTURE_TASK12.md) và [`docs/CONTRACTS.md`](docs/CONTRACTS.md)):
+Mọi analyzer đều đi qua lớp kiểm soát D1–D9: allowlist mặc định từ chối, kiểm định danh file, giới hạn tài nguyên, kiểm kết quả và commit vào Node C. Điểm LightGBM được hiển thị dưới dạng raw score, không được diễn giải như xác suất.
+
+## Kiến trúc
 
 ```mermaid
 flowchart LR
-  W[watch / scan] --> NB[Node B 1.2.1<br/>SHA-256, PE header, format] --> NC[(Node C<br/>CaseState, evidence)]
-  NC --> G{"≤ 8 MiB?"}:::t13
-  G -->|không| TL[Chưa phân tích:<br/>file lớn hơn 8 MiB]:::t13
-  G -->|có| D[D1–D9 + T0<br/>LightGBM và 6 công cụ chỉ đọc<br/>mỗi lần chạy trong một Job giới hạn RAM] --> NC
-  D -->|mặc định| AG[Agent v5.2] --> AP[action-policy-v2.1]
-  D -->|--fast| TP[triage-policy-v1.1<br/>chưa gọi AI]:::new
-  AP --> ST[(scan record, báo cáo, journal)]
-  TP --> ST
-  AP -->|BLOCK, hoặc người dùng yêu cầu| D8[D8 duyệt, chỉ qua CLI] --> PV[prevention MOCK]:::mock
-  ST -->|chỉ đọc| BE[dacn/web<br/>API trên 127.0.0.1]:::new
-  NC -->|chỉ đọc| BE
-  BE <--> FE[webui/]:::new
-  BE -->|Nhờ AI điều tra: chạy đúng lệnh CLI có sẵn| AG
-  classDef new fill:#e3eefc,stroke:#2563eb,color:#123
-  classDef mock fill:#fff4d6,stroke:#c90,color:#333
-  classDef t13 fill:#efe6fb,stroke:#7c3aed,color:#213
+  UI[Dashboard local\nQuét / Watch / Danh sách / Nhật ký] --> CMD[User command API\n127.0.0.1]
+  CMD --> S[Scan / Watch]
+  S --> NB[Node B\nSHA-256, PE header, format]
+  NB --> NC[(Node C\nCaseState + evidence)]
+
+  NC --> G{"File PE ≤ 8 MiB?"}
+  G -->|Không| TL[Chưa phân tích\nchỉ giữ định danh]
+  G -->|Có| D[D1–D9 + T0\nexecution control]
+
+  D --> ML[LightGBM]
+  D --> TOOLS[6 công cụ tĩnh]
+  ML --> P{Chế độ}
+  TOOLS --> P
+
+  P -->|FAST| TRIAGE[triage-policy-v1.1]
+  P -->|FULL / yêu cầu AI| AI[Agent v5.2\nQwen 3.5 4B]
+  AI --> POLICY[action-policy-v2.1]
+
+  TRIAGE --> R[(Scan record / report)]
+  POLICY --> R
+  R --> UI
+  NC --> UI
+
+  UI -. yêu cầu phản ứng .-> RESP[Response]
+  RESP --> MOCK[MOCK / dry-run]
+  RESP --> LAB[LAB_REAL\nchỉ lab VM đã đăng ký]
 ```
 
-## Tuần này (TASK 12 → 13)
+Chi tiết contract và các boundary kỹ thuật nằm trong [`docs/CONTRACTS.md`](docs/CONTRACTS.md) và [`docs/FINAL_REPORT.md`](docs/FINAL_REPORT.md).
 
-- TASK 12 có dashboard local tiếng Việt và chế độ quét nhanh `--fast`, chỉ dùng detector và công cụ tĩnh, khoảng 6,3 s mỗi file (DEV). AI chỉ chạy khi người dùng bấm "Nhờ AI điều tra".
-- File lớn hơn 8 MiB nay có trạng thái riêng "Chưa phân tích: file lớn hơn 8 MiB", có case và SHA-256, thay vì báo lỗi quét. Có tính tới chuyện nâng giới hạn (Bậc 2), nhưng thử theo protocol đăng ký trước thì ra INSUFFICIENT_DATA (nhóm 8–32 MiB chỉ có 200 mẫu độc hại, cần 300), nên giữ nguyên 8 MiB ([REPORT](evaluation/task13/REPORT.md)).
-- Mỗi lần chạy công cụ, cả nhóm tiến trình nằm trong một Job giới hạn RAM 640 MiB; đỉnh đo được là 303 MiB trên bộ ca xấu nhất ([CONTRACTS](docs/CONTRACTS.md)).
-- Sửa bộ kiểm câu "không thấy module" (`absence-rules-v1.2`), vì bản cũ chấp nhận sai một số câu.
-- Cài được trên một máy ảo Windows sạch: `setup.cmd` cài thư viện, cài model có kiểm SHA-256 và chạy self-test ([VM_INSTALL](evaluation/task13/VM_INSTALL.md)).
-- Toàn bộ test: 1509 passed, 0 failed, 4 skipped.
+## Chức năng chính
+
+- **Quét file hoặc thư mục** từ giao diện. Folder scan chỉ xét `.exe` và `.dll`, không đệ quy.
+- **FAST scan**: Node B + LightGBM + các công cụ tĩnh, không gọi AI.
+- **FULL scan / AI investigation**: Agent v5.2 đọc evidence và tạo báo cáo điều tra khi được yêu cầu.
+- **Theo dõi thư mục (watch)**: nhận file mới hoặc thay đổi và đưa vào hàng đợi quét; trạng thái tác vụ được lưu cục bộ.
+- **Dashboard local**: xem danh sách file, chi tiết case, bằng chứng, báo cáo AI và nhật ký hoạt động.
+- **Giới hạn file 8 MiB**: file lớn hơn vẫn được băm và tạo case nhưng không chạy detector/Agent.
+- **Giới hạn tài nguyên analyzer**: các tiến trình phân tích chạy trong Windows Job Object với giới hạn RAM 640 MiB.
+- **Response**: đường sản phẩm cũ hỗ trợ MOCK/dry-run; source hiện có thêm đường `LAB_REAL` dành riêng cho thử nghiệm block/restore trên VM lành tính đã đăng ký.
+
+`LAB_REAL` chưa được xem là cơ chế phòng vệ production. Tài liệu hiện tại vẫn ghi native dialog, thay đổi ACL mục tiêu và kiểm tra direct launch trên VM cho bản này là `NOT_RUN`; xem [`evaluation/task13/LAB_NATIVE_RUNBOOK.md`](evaluation/task13/LAB_NATIVE_RUNBOOK.md).
 
 ## Demo
 
 ![Danh sách file đã quét](docs/img/task12/danh-sach.png)
 
-![Chi tiết một file, sau khi AI điều tra](docs/img/task12/chi-tiet.png)
+![Chi tiết một file sau khi AI điều tra](docs/img/task12/chi-tiet.png)
 
-Ảnh chụp thật từ dashboard trên một file lành tính của Windows. Kịch bản trình diễn khoảng 5 phút nằm ở [`evaluation/task12/DEMO_SCRIPT.md`](evaluation/task12/DEMO_SCRIPT.md). Demo E2E bằng CLI cũ (watch, Agent, yêu cầu chặn, D8, prevention mock, rollback) vẫn có ở [`evaluation/demo/DEMO_E2E.md`](evaluation/demo/DEMO_E2E.md).
+Hai ảnh trên là ảnh dashboard đã lưu trong repository. Giao diện hiện tại đã bổ sung trang quét file/thư mục, watch và quản lý tác vụ nhưng repository chưa có bộ ảnh chụp mới tương ứng.
+
+Kịch bản demo cũ của dashboard nằm ở [`evaluation/task12/DEMO_SCRIPT.md`](evaluation/task12/DEMO_SCRIPT.md). Các lệnh và contract sản phẩm mới hơn nằm ở [`evaluation/task13/PRODUCT_COMMANDS.md`](evaluation/task13/PRODUCT_COMMANDS.md).
 
 ## Một file đi qua hệ thống thế nào
 
-File được thả vào thư mục đang `watch`, hoặc đưa thẳng vào `scan`. Nếu file còn đang được chép, `watch` chờ đến khi mở được và kích thước đứng yên rồi mới quét; quá 120 s thì ghi lại là chưa quét chứ không bỏ im lặng. Node B băm SHA-256 và đọc header, Node C tạo case. LightGBM và sáu công cụ (cấu trúc PE, import, strings, chữ ký Authenticode/catalog, version info, vị trí và Mark-of-the-Web) chạy qua D1–D9, kết quả được commit vào case. File không bao giờ được chạy.
+File được chọn trực tiếp từ giao diện hoặc xuất hiện trong thư mục đang được theo dõi. Node B định danh file, tính SHA-256, đọc PE header và tạo dữ liệu đầu vào cho Node C. File không được thực thi trong quá trình phân tích.
 
-Với `--fast`, hệ thống dừng ở đây và `triage-policy-v1.1` đặt trạng thái theo detector: "Cần chú ý", "Chưa thấy cảnh báo" (không bao giờ viết là "an toàn") hoặc "Lỗi quét". File lớn hơn 8 MiB nhận trạng thái thứ tư "Chưa phân tích: file lớn hơn 8 MiB", được quyết trước khi chạy detector. Không có `--fast`, hoặc khi người dùng bấm "Nhờ AI điều tra", Agent v5.2 đánh giá từng nhóm dấu hiệu (mỗi nhóm hỏi 3 lần, lấy đa số), viết nhận xét kèm handle bằng chứng, rồi `action-policy-v2.1` (code tất định) quyết định đề xuất cuối. Nếu kết quả là chặn hoặc người dùng tự yêu cầu, D8 tạo request chờ duyệt bằng mã xác nhận; prevention chạy mock hoặc dry-run, có journal và hoàn tác được.
+Nếu file hợp lệ và không vượt quá 8 MiB, hệ thống chạy LightGBM cùng sáu nhóm công cụ tĩnh: cấu trúc PE, imports, strings, chữ ký Authenticode/catalog, version information và thông tin vị trí/MOTW. Mọi tool call đều đi qua lớp D1–D9 trước khi kết quả được commit vào case.
 
-## Kết quả
+Ở chế độ **FAST**, `triage-policy-v1.1` tạo trạng thái quét từ detector và evidence mà không gọi AI. Ở chế độ **FULL**, hoặc khi người dùng bấm **Nhờ AI điều tra**, Agent v5.2 đọc evidence theo từng nhóm, chạy nhiều lượt đánh giá và chuyển kết quả sang `action-policy-v2.1` để tạo đề xuất cuối cùng.
 
-Mọi kết quả về Agent là DEV. Chưa có đánh giá nào trên malware raw PE.
+Nếu người dùng muốn thử chức năng response, MOCK chỉ ghi nhận hành động mô phỏng. `LAB_REAL` là luồng thử nghiệm riêng cho VM lành tính đã chuẩn bị trước; nó không được dùng để tuyên bố hệ thống đã có khả năng antivirus production.
 
-Detector LightGBM trên EMBER2018 test (200k feature record, ngưỡng chọn trên validation): AUC 0.993, precision 0.989, recall 0.917, FPR 0.010, FNR 0.083 ([REPORT](research/independent_static_ml/REPORT.md)). Trên raw PE mới thử với file lành tính.
+## Kết quả nghiên cứu
 
-Các kết quả âm được giữ nguyên:
-- TASK 05C: Agent không bắt được lỗi nào của detector (0/50 ca detector sai) ([REPORT](evaluation/task05c/REPORT.md)).
-- TASK 07B: query import có chỉ mục giúp đọc import, nhưng câu "không thấy" không có scope tăng lên, nên tiêu chí đăng ký trước (hàng 1) không đạt ([REPORT](evaluation/task07b/REPORT.md)).
-- TASK 08: khi có fact cấu trúc, Agent không hơn rule tất định, chênh lệch nằm trong nhiễu ([REPORT](evaluation/task08/REPORT.md)).
-- TASK 11: trên 100 file lành tính, số file cần xem lại là detector 0, rule 96, Agent 31/32 (hai seed); 66/100 file đổi hành động giữa hai seed ([REPORT](evaluation/task11/REPORT.md)).
-- TASK 11 E2 (nhạy với ngữ cảnh vị trí): KHÔNG ĐẠT. Đối chứng bị nâng mức 9/10 trong khi ngưỡng là ≤ 1/10, và có 1 ca đề xuất BLOCK trên file lành tính đặt dưới tên file hệ thống.
-- TASK 11C cổng 1A: FAIL. Số hàm đúng hoàn toàn trên 120: rule 105, SLM có mã 92 ([REPORT](evaluation/task11c/REPORT.md)). 11C-R: INSUFFICIENT_DATA. 11H: NOT_RUN.
+Các kết quả về Agent được xem là kết quả nghiên cứu/DEV, không phải chứng nhận khả năng phát hiện malware trong thực tế.
 
-Đến nay chưa có bằng chứng SLM 4B cộng thêm giá trị phát hiện so với rule hay detector. Trong sản phẩm nó được giữ ở vai trò đọc lại và viết nhận xét khi người dùng yêu cầu.
+Detector LightGBM trên EMBER2018 test set 200.000 feature record, với threshold chọn trên validation, đạt:
 
-Đo vận hành: `scan --fast` trung vị khoảng 6,3 s mỗi file (6,6 s nếu tính cả khởi động CLI; DEV, 20 file lành tính System32, đo 1 lần; [fast_timing.json](evaluation/task12/fast_timing.json)). `scan` đầy đủ với Agent v5.2 (không phải bấm từ dashboard) có p50/p95 là 41,1/56,8 s (seed 42) và 43,4/61,6 s (seed 7) trên 100 file lành tính, RTX 3070 8 GB ([TASK 11 REPORT](evaluation/task11/REPORT.md)).
+- AUC: **0.993**
+- Precision: **0.989**
+- Recall: **0.917**
+- FPR: **0.010**
+- FNR: **0.083**
 
-## Cài đặt và sử dụng
+Nguồn: [`research/independent_static_ml/REPORT.md`](research/independent_static_ml/REPORT.md).
 
-Các bước dưới đây đã được thử trên một máy ảo Windows sạch. Trên máy ảo đã chạy: `setup.cmd`, `scan --fast`, `dashboard` và `investigate`. Bản thử clone từ một git bundle của cùng nhánh này, và gọi thẳng python trong `.venv` (không dùng `Activate.ps1`, vì Windows mặc định có thể chặn script PowerShell). Các lệnh `watch` và `prevention list` chưa được thử trên máy ảo. Nếu máy cho phép chạy script PowerShell, có thể dùng `.venv\Scripts\Activate.ps1` rồi gõ `python -m dacn ...`; đây là tùy chọn, chưa thử trên máy ảo.
+Một số kết quả quan trọng của phần Agent:
 
-1. Cài Python 3.12 từ python.org (đã thử 3.12.10). Lệnh `python` mặc định của Microsoft Store không dùng được; `setup.cmd` sẽ báo lỗi rõ nếu thiếu Python.
-2. Cài Git, rồi clone nhánh cuối: `git clone -b feat/task13-finalize <địa chỉ repo>`. Nhánh này chưa được merge vào `main`.
-3. Cài Ollama, rồi chạy `ollama pull qwen3.5:4b`. Ollama chỉ nghe trên 127.0.0.1.
-4. Xin nhóm file model LightGBM (`model_lightgbm.txt`). Model không nằm trong Git. Khi cài, hệ thống kiểm SHA-256 với `research/independent_static_ml/artifacts/model_manifest.json` và từ chối file sai, kể cả sai 1 byte.
-5. Trong thư mục repo, chạy:
+- TASK 05C: Agent không phát hiện được lỗi nào trong 50 trường hợp detector sai.
+- TASK 08: khi đã có fact cấu trúc PE, Agent không cho thấy lợi thế rõ ràng so với rule tất định.
+- TASK 11 E1: trên 100 file giả định lành tính theo nguồn, detector yêu cầu xem lại 0 file, rule 96 file, Agent 31/32 file ở hai seed; 66/100 file đổi hành động giữa hai seed.
+- TASK 11 E2: kiểm tra độ nhạy với ngữ cảnh vị trí không đạt tiêu chí đặt trước.
+- TASK 11C cổng 1A: rule đúng hoàn toàn 105/120 hàm, SLM 92/120.
+- Human grading 11H: `NOT_RUN`.
+
+Vì vậy, Qwen 3.5 4B hiện được giữ ở vai trò **đọc lại evidence và hỗ trợ viết nhận xét**, không thay thế detector hay rule engine.
+
+Mốc kiểm thử được ghi nhận trong báo cáo TASK 13B là **1509 passed, 0 failed, 4 skipped**. Đây là unit/integration test, không phải kết quả đánh giá malware.
+
+## Cài đặt
+
+### Yêu cầu
+
+- Windows
+- Python **3.12**
+- Git
+- Ollama
+- Model `qwen3.5:4b`
+- File model LightGBM `model_lightgbm.txt` do nhóm lưu ngoài Git
+
+Clone nhánh hiện tại:
 
 ```powershell
-.\setup.cmd C:\duong\dan\model_lightgbm.txt   # tạo .venv, cài thư viện, cài model, chạy self-test
-.\.venv\Scripts\python.exe -m dacn --home .\dacn_data scan --dir C:\path\to\folder --fast        # quét nhanh, chưa gọi AI
-.\.venv\Scripts\python.exe -m dacn --home .\dacn_data watch --dir .\lab --lab-root .\lab --fast --duration 600
-.\.venv\Scripts\python.exe -m dacn --home .\dacn_data dashboard                                  # mở http://127.0.0.1:8765/
-.\.venv\Scripts\python.exe -m dacn --home .\dacn_data investigate --file C:\path\to\file.exe     # có Agent, mặc định v5.2
-.\.venv\Scripts\python.exe -m dacn --home .\dacn_data prevention list                            # duyệt chặn chỉ qua CLI
+git clone -b feat/task13-finalize https://github.com/huy270856/DACN-2026-Agent.git
+cd DACN-2026-Agent
 ```
 
-Trên máy không có GPU, Agent có thể hết giờ: trên máy ảo 6 lõi CPU, lần điều tra hết giờ sau khoảng 100 s. Khi đó hệ thống ghi INVESTIGATION_INCOMPLETE và đề xuất người xem lại, chứ không tự kết luận. Quét nhanh `--fast` vẫn chạy bình thường. Trên máy dev có RTX 3070 8 GB, `scan` đầy đủ có Agent mất khoảng 41–43 s mỗi file (p50, TASK 11, DEV).
+Cài Qwen local:
 
-Agent chỉ điều tra file tối đa 8 MiB. Prevention chỉ nhận file nằm trong `--lab-root`.
+```powershell
+ollama pull qwen3.5:4b
+```
+
+Cài môi trường và model LightGBM:
+
+```powershell
+.\setup.cmd C:\duong\dan\model_lightgbm.txt
+```
+
+`setup.cmd` tạo `.venv`, cài dependency, kiểm SHA-256 của model và chạy self-test. Model LightGBM không nằm trong Git.
+
+## Sử dụng
+
+### Cách đơn giản nhất
+
+Sau khi setup thành công:
+
+```powershell
+.\start.cmd
+```
+
+Launcher khởi động dashboard trên loopback và mở trang quét trong trình duyệt. Dữ liệu mặc định được lưu cục bộ trong application home.
+
+Từ giao diện có thể:
+
+1. Chọn **file** hoặc **thư mục**.
+2. Chọn **Quét nhanh** hoặc **Quét đầy đủ**.
+3. Theo dõi trạng thái tác vụ và mở kết quả.
+4. Mở một case để xem evidence.
+5. Yêu cầu **AI điều tra** khi cần.
+6. Với lab đã đăng ký, xem các thao tác response thử nghiệm trong trang chi tiết.
+
+### CLI
+
+```powershell
+# Quét nhanh một thư mục
+.\.venv\Scripts\python.exe -m dacn --home .\dacn_data scan --dir C:\path\to\folder --fast
+
+# Quét một file với pipeline đầy đủ
+.\.venv\Scripts\python.exe -m dacn --home .\dacn_data scan --file C:\path\to\file.exe
+
+# Theo dõi thư mục
+.\.venv\Scripts\python.exe -m dacn --home .\dacn_data watch --dir C:\path\to\folder --fast --duration 600
+
+# Điều tra một file bằng Agent v5.2
+.\.venv\Scripts\python.exe -m dacn --home .\dacn_data investigate --file C:\path\to\file.exe
+
+# Mở dashboard trực tiếp
+.\.venv\Scripts\python.exe -m dacn --home .\dacn_data dashboard
+```
+
+Trên máy không có GPU, Qwen có thể hết timeout. Trong thử nghiệm VM 6 CPU không GPU được ghi trong TASK 13, Agent hết giờ khoảng 97–105 giây và hệ thống chuyển sang `INVESTIGATION_INCOMPLETE` / `MANUAL_REVIEW` thay vì tự đưa ra kết luận thành công.
 
 ## Giới hạn
 
-Không có sandbox mức OS; Job Object, timeout và giới hạn output không phải sandbox, và không có phân tích động. Chặn thực thi trong sản phẩm là mô phỏng; NTFS thật bị khóa và chỉ chạy trong lab VM. D8 còn hạn chế: key nằm trong bộ nhớ, approval chưa ghi vào Node C, request và journal chưa ký, và trên máy một người thì người yêu cầu và người duyệt là cùng một tài khoản.
-
-File lớn hơn 8 MiB chỉ được định danh (SHA-256), không được phân tích. Malware raw PE vẫn BLOCKED nên chưa đo được bỏ sót trên malware thật; phía lành tính chủ yếu là file Microsoft có chữ ký. SLM 4B bám ràng buộc kém và đề xuất có thể khác nhau giữa các lần chạy; một trích dẫn hợp lệ không chứng minh câu viết là đúng. Process monitor có code nhưng đang tắt. MOTW có thể bị xóa hoặc giả.
-
-Giới hạn RAM dựa vào Job Object của Windows. Windows không bảo đảm luôn gửi thông báo khi chạm giới hạn, nên có ca chỉ thấy lỗi chung (vẫn fail-closed). Mức 640 MiB mới đo trên một máy dev và một máy ảo; trạng thái của mức này ghi ở [`docs/CONTRACTS.md`](docs/CONTRACTS.md). D5 kiểm SHA-256 của python trong venv, của Python gốc và của `pyvenv.cfg`, nhưng không kiểm DLL của Python, thư viện chuẩn và site-packages. Trên máy ảo 6 lõi CPU không có GPU, Agent hết giờ ở cả hai lần thử. Chưa có đánh giá của người: pilot chấm 11H dừng ở NOT_RUN.
-
-## Lộ trình
-
-Dự án đã đóng về mặt kỹ thuật sau TASK 13. Tổng kết, gồm cả kết quả âm và việc còn mở, ở [`docs/FINAL_REPORT.md`](docs/FINAL_REPORT.md). Muốn kết luận rộng hơn về Agent cần malware raw PE được phép dùng (đang BLOCKED) và người chấm độc lập.
+- Hệ thống chủ yếu thực hiện **phân tích tĩnh**; không có sandbox phân tích động mức OS.
+- File cần phân tích không được chạy bởi pipeline scan/investigate.
+- Detector và Agent chỉ xử lý file tối đa **8 MiB**; file lớn hơn chỉ được định danh và ghi nhận trạng thái chưa phân tích.
+- LightGBM score là raw score, không phải xác suất malware.
+- Qwen 3.5 4B có thể cho kết quả khác nhau giữa các lần chạy và chưa chứng minh được giá trị phát hiện bổ sung so với detector/rule.
+- Malware raw PE chưa có đánh giá chính thức trong các kết quả nghiên cứu được tổng kết hiện tại.
+- `MOCK` không thay đổi Windows.
+- `LAB_REAL` chỉ dành cho VM lành tính đã đăng ký và chưa có bằng chứng live hoàn chỉnh cho phiên bản hiện tại.
+- Job Object, timeout và giới hạn output giúp kiểm soát analyzer nhưng không phải sandbox bảo mật hoàn chỉnh.
+- Giới hạn RAM 640 MiB được chọn từ các phép đo DEV/VM; Windows không bảo đảm mọi trường hợp chạm giới hạn đều phát notification theo cùng một cách.
+- Human evaluation vẫn chưa hoàn tất.
 
 ## Tài liệu
 
-Báo cáo tổng kết: [`docs/FINAL_REPORT.md`](docs/FINAL_REPORT.md). Audit dự án: [`docs/audit/PROJECT_AUDIT_2026-11-29.md`](docs/audit/PROJECT_AUDIT_2026-11-29.md); roadmap cũ (2026-11-29): [`docs/ROADMAP.md`](docs/ROADMAP.md). Kiến trúc: [`docs/ARCHITECTURE_TASK12.md`](docs/ARCHITECTURE_TASK12.md). Báo cáo TASK 12 và 13: [`evaluation/task12/REPORT.md`](evaluation/task12/REPORT.md), [`evaluation/task13/REPORT.md`](evaluation/task13/REPORT.md); cài đặt: [`evaluation/task13/VM_INSTALL.md`](evaluation/task13/VM_INSTALL.md). Contract: [`docs/CONTRACTS.md`](docs/CONTRACTS.md). Nhật ký khó khăn: [`docs/CHALLENGES_ARCHITECTURE.md`](docs/CHALLENGES_ARCHITECTURE.md), [`docs/CHALLENGES_TECHNICAL.md`](docs/CHALLENGES_TECHNICAL.md). Lịch sử các task: [`docs/CHANGELOG.md`](docs/CHANGELOG.md); README cũ giữ ở [`docs/HISTORY.md`](docs/HISTORY.md). Quy tắc cho Claude session: [`CLAUDE.md`](CLAUDE.md).
+- Tổng kết dự án: [`docs/FINAL_REPORT.md`](docs/FINAL_REPORT.md)
+- Contract kỹ thuật: [`docs/CONTRACTS.md`](docs/CONTRACTS.md)
+- Kiến trúc dashboard: [`docs/ARCHITECTURE_TASK12.md`](docs/ARCHITECTURE_TASK12.md)
+- API dashboard: [`docs/DASHBOARD_API_V1.md`](docs/DASHBOARD_API_V1.md)
+- TASK 13 product commands: [`evaluation/task13/PRODUCT_COMMANDS.md`](evaluation/task13/PRODUCT_COMMANDS.md)
+- TASK 13 report: [`evaluation/task13/REPORT.md`](evaluation/task13/REPORT.md)
+- Cài đặt VM: [`evaluation/task13/VM_INSTALL.md`](evaluation/task13/VM_INSTALL.md)
+- LAB_REAL runbook: [`evaluation/task13/LAB_NATIVE_RUNBOOK.md`](evaluation/task13/LAB_NATIVE_RUNBOOK.md)
+- Lịch sử thay đổi: [`docs/CHANGELOG.md`](docs/CHANGELOG.md)
+- Nhật ký khó khăn kỹ thuật: [`docs/CHALLENGES_TECHNICAL.md`](docs/CHALLENGES_TECHNICAL.md)
+- Nhật ký khó khăn kiến trúc: [`docs/CHALLENGES_ARCHITECTURE.md`](docs/CHALLENGES_ARCHITECTURE.md)
