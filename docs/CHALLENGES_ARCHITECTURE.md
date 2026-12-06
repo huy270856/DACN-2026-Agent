@@ -82,6 +82,17 @@ Mỗi mục: Task · Vấn đề · Bằng chứng · Quyết định/hướng x
 - **Vấn đề:** trên mọi fixture lành tính, kể cả bản svchost.exe giả có MOTW và NAME_MASQUERADE, Agent v5.1/v5.2 chỉ đề xuất MONITOR hoặc MANUAL_REVIEW. Luồng "Agent đề xuất BLOCK → người duyệt → chặn" vì vậy không thể minh hoạ bằng mẫu thật hiện có, và không được ép model.
 - **Quyết định (Owner):** demo dùng luồng do NGƯỜI DÙNG yêu cầu (`prevention request`, requester=USER), vẫn đi qua D8. Luồng AGENT chỉ được kiểm bằng MOCK planner. Luồng AGENT trên mẫu thật chờ có mẫu SOREL đã disarm và có văn bản cho phép.
 - **Trạng thái:** PARTIAL. Ngoài ra: rollback chưa có request D8 riêng, và file request/journal chưa được ký; phải xử lý cả hai trước khi bật live NTFS.
+- **TASK 13 tiếp quản:** 2A đã kiểm bằng MOCK durable SQLite/D9, restore có
+  challenge riêng và receipt immutable/dedup. 2C1 có source native dedicated virtual
+  account, DPAPI custody, protected runtime/IPC và Windows reauthentication; 2C2
+  đang nối intent trước OS effect, per-file lease và signed native receipt v3.
+  Đây chưa là bằng chứng live: deployment/auth/effect/restore/VM vẫn NOT_RUN;
+  không đóng giới hạn key isolation chỉ vì compile hoặc unit tests PASS.
+- **Owner điều chỉnh sau tiếp quản TASK 13:** service/CaseIO/token handoff được
+  PARKED, bảo toàn source PARTIAL và không đưa vào UI release path. Ưu tiên M1
+  quét/theo dõi/AI dùng chung; bước native tiếp theo là lab helper cùng user với
+  xác nhận native, không tuyên bố Windows reauthentication hay key isolation.
+  Chưa có bằng chứng block/restore thật ở milestone M1; A10 vẫn PARTIAL.
 
 ## A11. Quyết định của Agent không lặp lại giữa các lần quét
 - **Task:** 10

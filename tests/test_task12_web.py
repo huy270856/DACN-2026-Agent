@@ -69,8 +69,9 @@ def py(code):
 
 
 REPORT = ("import sys,json,pathlib;h,c=sys.argv[1:];d=pathlib.Path(h,'reports');d.mkdir(exist_ok=True);"
-          "(d/(c+'-v5-0000000a.json')).write_text(json.dumps({'case_id':c,'final':{'findings':[]},"
-          "'effective_recommendation':{'action':'MANUAL_REVIEW'}}));sys.exit(%d)")
+          "s=json.loads(pathlib.Path(h,'cases',c,'case_state.json').read_text(encoding='utf-8'));"
+          "(d/(c+'-v5-0000000a.json')).write_text(json.dumps({'case_id':c,'schema_version':'investigation-v5.2','status':'FINISHED',"
+          "'final':{'findings':[]},'final_state':s,'final_revision':s['revision'],'effective_recommendation':{'action':'MANUAL_REVIEW'}}));sys.exit(%d)")
 SLEEP = "import time;time.sleep(60)"
 
 
@@ -139,7 +140,11 @@ def _imports(path):
 
 
 def test_web_layer_imports_no_core_write_or_analyzer_code():
-    allowed = {"case_manager", "agent.config", "AgentConfig", "orchestrator.execution_control", "WindowsJob"}
+    # TASK13 v2 permits only normal-user command service/work serialization imports;
+    # analyzers, Node C writers, signing and prevention remain outside web handlers.
+    allowed = {"case_manager", "agent.config", "AgentConfig", "orchestrator.execution_control", "WindowsJob",
+               "dacn.user_jobs", "UserJobs", "dacn.work_lock", "WorkStore", "dacn.watch", "WatchManager", "dacn.investigation_jobs",
+               "dacn.investigation_reports", "read_bound_report", "dacn.commands", "open_lab_control", "lab_snapshot"}
     local = {p.stem for p in WEB.glob("*.py")}
     for p in WEB.glob("*.py"):
         for name in _imports(p):

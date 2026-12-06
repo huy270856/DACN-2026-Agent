@@ -3,22 +3,24 @@ import { icon } from "./ui.js";
 import { filesPage } from "./pages/files.js";
 import { detailPage } from "./pages/detail.js";
 import { activityPage } from "./pages/activity.js";
+import { scanPage } from "./pages/scan.js";
 
 const main = document.getElementById("main");
 let leave = null; // clean-up of the current page (timers)
 let first = true;
 
 function route() {
-  const [, page = "files", arg] = location.hash.split("/");
+  const [, page = "scan", arg] = location.hash.split("/");
   leave?.();
   const root = document.createElement("div");
   main.replaceChildren(root);
-  const current = page === "activity" ? "activity" : "files";
+  const current = page === "scan" ? "scan" : page === "activity" ? "activity" : "files";
   for (const a of document.querySelectorAll("nav a")) {
     if (a.dataset.page === current) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   }
-  if (page === "file" && arg) leave = detailPage(root, arg);
+  if (page === "scan") leave = scanPage(root);
+  else if (page === "file" && arg) leave = detailPage(root, arg);
   else if (page === "activity") leave = activityPage(root);
   else leave = filesPage(root);
   if (!first) {

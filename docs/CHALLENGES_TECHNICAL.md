@@ -91,3 +91,37 @@ Mỗi mục: Task · Vấn đề · Nguyên nhân · Cách xử lý · Bài họ
   - Self-test fail vì một test phụ thuộc thời gian (`test_08_process_exits_while_collecting`); đã sửa.
   - Agent hết giờ trên CPU và fail-closed; không nới timeout.
 - **Trạng thái:** RESOLVED. Clone sạch trên host PASS; máy ảo sạch chỉ có CPU PASS ở lần 2 (`VM_INSTALL.md`). Agent trên máy ảo hết giờ và fail-closed; chưa thử máy ảo có GPU.
+
+## T11. Broker riêng không thể dùng môi trường Python của ứng dụng làm trust boundary
+- **Task:** 13, native control 2C.
+- **Vấn đề:** broker cần private key/ledger và quyền Windows riêng, trong khi
+  Python/venv và application code hiện tại do operator ghi được. Kiểm hash sau
+  khi Python import stdlib là quá muộn. Import `orchestrator` còn kéo cả workflow,
+  và D8/D9 cần `jsonschema`/dependencies; không thể bỏ validator để làm worker chạy.
+- **Cách xử lý:** native host kiểm protected HKLM/CODE/runtime trước Process.Start;
+  account `NT SERVICE\DACNControl` tách operator; DPAPI key trong DATA riêng. Build
+  bundle byte-pin toàn host/runtime/app/vendor và installer yêu cầu independent
+  manifest SHA từ artifact được review. Lazy package exports giữ API D8/D9;
+  vendor/dependency phải được pin cùng bundle, không user-site/PYTHONPATH/.pth.
+- **Bằng chứng hiện có:** actual native Framework compile, readonly pipe/preflight,
+  pure ACL/authority deadline, synthetic native ledger và Node C/D9 tests. Host
+  không có .NET SDK, dùng compiler Framework có sẵn; PowerShell script invocation
+  bị execution policy, chỉ parse source. Không bypass policy hay cài service để thử.
+- **Bài học:** code/config/unit tests không thay được kiểm chứng account, token,
+  permissions và packaging trên môi trường Windows đích; tách build/source PASS
+  khỏi live gate, giữ mọi interrupted intent để reconciliation, không tự replay.
+- **Trạng thái:** PARTIAL — source và targeted tests đang hoàn thiện; protected
+  install/credential UI/native effect/restore/reboot/recovery trên VM NOT_RUN.
+- **Điều chỉnh ưu tiên của Owner:** nhánh service/CaseIO/token handoff hiện
+  PARKED, giữ source và các diagnostic âm, không nhận toàn integration hiện
+  tại là compile/runtime PASS. Không tiếp tục coi các tầng bảo vệ production
+  này là điều kiện để bàn giao UI học thuật dùng được. M1 dùng normal-user
+  jobs; lab helper cùng user sau M1 sẽ có contract/giới hạn riêng. T11 không
+  được đóng RESOLVED vì các test boundary trước đó không chứng minh OS custody.
+- **M2 native interop:** phát hiện Python 3.12/Node B dùng 64-bit NTFS serial
+  (`st_dev`), còn BY_HANDLE_FILE_INFORMATION chỉ trả 32-bit volume serial. MOCK
+  dùng `stat` nên che mismatch, đường native thật sẽ bị từ chối identity. Thêm
+  additive `volume_serial_64` từ FileIdInfo trên cùng pinned handle, giữ nghĩa
+  legacy volume_id32; LAB dùng full64 và kiểm lại sau pin. Test readonly native
+  đối chiếu trực tiếp stat/file ID và high-bit mutation; không nhận unit này
+  là bằng chứng effect/restore VM. Same-user lab không giải quyết key isolation.

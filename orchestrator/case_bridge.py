@@ -125,6 +125,45 @@ class CaseBridge:
         """Reverse lookup from legacy snake_case name to canonical tool ID."""
         return self._reverse_tool_map.get(legacy_name, legacy_name)
 
+    def commit_response_receipt(self, case_path, receipt, *, signer):
+        """D9 audit delivery. Fresh D8 audit envelope never reauthorizes effects.
+
+        Node C owns receipt deduplication under its case lock; an ACK lost after
+        commit is safely retried, even if a concurrent update advanced revision.
+        """
+        for _ in range(5):
+            state = cm.validate_case(cm.read_json(case_path))
+            signed = signer.historical_receipt_envelope(state, receipt)
+            try:
+                return cm.apply_update(case_path, "response", signed["payload"],
+                                       authorization=signed["authorization"], trusted_keys=signed["trusted_keys"],
+                                       expected_revision=state["revision"])
+            except cm.StaleRevisionError:
+                continue
+        raise StaleRevisionError("Response audit delivery contended; retry the same outbox receipt")
+
+    def start_manual_lab_investigation(self,case_path,*,event_id,reason,expected_revision):
+        """Narrow D9 lifecycle transition after the parent verified lab preflight.
+
+        Call without an outer Node C lock: apply_update owns that lock and CAS.
+        Stable event/reason make a crash retry idempotent; conflicting content
+        cannot reuse an event id. This grants no response or OS authority.
+        """
+        state=cm.validate_case(cm.read_json(case_path))
+        payload={'event_id':event_id,'action':'START_INVESTIGATION','actor':'MANUAL_LAB_REQUEST','reason':reason}
+        prior=next((item for item in state['action_history'] if item.get('event_id')==event_id),None)
+        if prior:
+            if any(prior.get(k)!=payload[k] for k in ('action','actor','reason')):raise ValueError('LAB_START_EVENT_CONFLICT')
+            return {'revision':expected_revision+1,'duplicate':True}
+        if state['lifecycle_status']!='READY_FOR_INVESTIGATION':raise ValueError('LAB_START_REQUIRES_READY_CASE')
+        try:return cm.apply_update(case_path,'action',payload,expected_revision=expected_revision)
+        except (cm.StaleRevisionError,ValueError):
+            current=cm.validate_case(cm.read_json(case_path))
+            prior=next((item for item in current['action_history'] if item.get('event_id')==event_id),None)
+            if prior and all(prior.get(k)==payload[k] for k in ('action','actor','reason')):
+                return {'revision':expected_revision+1,'duplicate':True}
+            raise
+
     def project_tool_result_to_node_c(
         self,
         tool_result: Dict[str, Any],

@@ -1,4 +1,4 @@
-import { getFile, getJob, investigate, reportUrl } from "../api.js";
+import { getFile, getJob, investigate, reportUrl, cancelUserJob, labRequest, labPerform, labRecovery, labDeliver } from "../api.js";
 import { badge, card, command, disclosure, failed, h, icon, loading, notice, raw, sign, time } from "../ui.js";
 
 const REPORTS_TITLE = "AI đã điều tra thế nào";
@@ -32,7 +32,7 @@ function prevention(f) {
     body.push(h("p", { class: "muted" }, "File nằm ngoài thư mục thử nghiệm, nên không tạo được yêu cầu chặn cho file này."));
   }
   if (p.unreadable) body.push(notice(`Có ${p.unreadable} yêu cầu chặn không đọc được.`, "warn"));
-  return card("Chặn file", body);
+  return card("Chặn mô phỏng (MOCK)", body);
 }
 
 const source = (s) => h("li", { class: "small muted" }, s.untrusted ? raw(s.text) : s.text);
@@ -75,16 +75,42 @@ function replayCard(f) {
 
 function reports(f) {
   if (!f.reports.length) return null;
+  const valid=f.reports.filter(r=>!r.unreadable),bad=f.reports.length-valid.length;
   return disclosure(REPORTS_TITLE, notice(`Bản nháp của AI, có thể sai.${f.mode === "FAST" ? " Kết quả này không thay đổi kết quả quét ở trên." : ""}`, "warn"),
-    report(f.reports[0]),
-    f.reports.length > 1 && h("details", { class: "inner" }, h("summary", null, `Xem ${f.reports.length - 1} lần điều tra trước`),
-      h("div", { class: "body stack" }, f.reports.slice(1).map(report))));
+    bad>0&&notice(`${bad} báo cáo không đọc được hoặc không khớp hồ sơ; không dùng làm đề xuất. File báo cáo cũ vẫn được giữ.`,"warn"),
+    valid.length>0&&report(valid[0]),
+    valid.length > 1 && h("details", { class: "inner" }, h("summary", null, `Xem ${valid.length - 1} lần điều tra trước`),
+      h("div", { class: "body stack" }, valid.slice(1).map(report))));
 }
 
 export function detailPage(root, id) {
   let timer = null, gone = false;
   document.title = "Chi tiết file";
   root.append(loading());
+
+  function labControl(f) {
+    const control=f.lab_control||{},status=h('div',{role:'status','aria-live':'polite'});
+    const actions=h('div',{class:'stack'});
+    const execute=async button=>{
+      button.disabled=true;status.textContent='Đang chờ cửa sổ xác nhận native trên máy. Kiểm tra path, SHA-256, SID và hành động; bấm Không để hủy.';
+      try{const result=await button.action();if(!gone){if(result?.recovery){status.replaceChildren(raw(JSON.stringify(result.recovery)));button.disabled=false;}else await load();}}
+      catch(error){if(!gone){status.replaceChildren(notice(error.message,'error'));button.disabled=false;}}
+    };
+    const button=(label,action)=>{const b=h('button',{type:'button'},label);b.action=action;b.onclick=()=>execute(b);return b;};
+    if(control.configured)actions.append(button('Tạo yêu cầu chặn LAB_REAL',async()=>{await labRequest(f.case_id,'BLOCK_FILE_EXECUTION');await load();}));
+    for(const item of control.actions||[]) {
+      const row=[h('p',null,h('strong',null,item.action),' — ',raw(item.state)),raw(item.action_id)];
+      if(item.state==='LAB_PENDING')row.push(button('Mở xác nhận native và áp dụng',()=>labPerform(item.action_id)));
+      if(item.receipt_id&&!item.audit_delivered)row.push(button('Gửi lại receipt vào hồ sơ (không chặn lại)',()=>labDeliver(item.receipt_id)));
+      if(item.receipt_id&&item.restore_available)row.push(button('Tạo yêu cầu khôi phục riêng',()=>labRequest(f.case_id,'ROLLBACK_BLOCK_EXECUTION',item.receipt_id)));
+      if(['LAB_RECOVERY_REQUIRED','LAB_INTENT_DURABLE'].includes(item.state))row.push(button('Kiểm tra recovery chỉ đọc',()=>labRecovery(item.action_id)));
+      actions.append(h('div',{class:'stack'},row));
+    }
+    return card('Chặn / khôi phục trong lab',
+      notice(control.configured?'LAB_REAL — thử nghiệm cùng tài khoản, chỉ VM lành tính đã đăng ký. Chưa có bằng chứng VM live cho bản này.':'UNAVAILABLE — chưa đăng ký lab hợp lệ.'),
+      h('p',null,'Xác nhận ở cửa sổ native, không nhập mật khẩu trên web. Đây không phải đăng nhập lại, MFA hay bảo vệ khóa ở tài khoản khác. Chủ file có thể tự sửa quyền; không phải phần mềm phòng vệ production.'),
+      !control.configured&&h('p',{class:'muted'},control.reason||'Cần chuẩn bị VM và manifest file lành tính trước khi dùng.'),actions,status);
+  }
 
   function askAi(f) {
     const inv = f.investigation;
@@ -103,8 +129,9 @@ export function detailPage(root, id) {
       const tick = () => { clock.textContent = `Đã chạy ${Math.round((performance.now() - started) / 1000)} giây.`; };
       tick();
       box.replaceChildren(
-        h("div", { class: "row" }, h("span", { class: "spinner", "aria-hidden": "true" }), h("strong", null, job.state === "STOPPING" ? job.message : "AI đang điều tra"), clock),
-        h("p", { class: "muted" }, "Thường mất khoảng một phút. Hệ thống không đo được còn bao lâu. Bạn có thể rời trang này, việc điều tra vẫn tiếp tục."));
+        h("div", { class: "row" }, h("span", { class: "spinner", "aria-hidden": "true" }), h("strong", null, job.state === "QUEUED" ? "AI đang chờ lượt" : job.state === "STOPPING" ? job.message : "AI đang điều tra"), clock),
+        h("p", { class: "muted" }, "Tác vụ được lưu trên máy. Hệ thống không đoán phần trăm hay thời gian còn lại. Bạn có thể rời trang rồi quay lại."),
+        job.job_id.startsWith("UJOB-")&&h("button",{type:"button",disabled:job.state==="STOPPING",onclick:async()=>{try{await cancelUserJob(job.job_id);await load(true);}catch(e){idle(notice(e.message,"error"));}}},"Dừng điều tra"));
       let beat = 0;
       const poll = async () => {
         if (gone) return;
@@ -113,7 +140,7 @@ export function detailPage(root, id) {
           try {
             const now = (await getJob(job.job_id)).job;
             if (gone) return;
-            if (now.state !== "RUNNING" && now.state !== "STOPPING") return load(true);
+            if (!["QUEUED","RUNNING","STOPPING"].includes(now.state)) return load(true);
           } catch (e) {
             if (gone) return;
             if (e.status === 404) return load(true);
@@ -136,7 +163,7 @@ export function detailPage(root, id) {
     });
 
     const job = inv.job;
-    if (job && (job.state === "RUNNING" || job.state === "STOPPING")) running(job);
+    if (job && ["QUEUED","RUNNING","STOPPING"].includes(job.state)) running(job);
     else if (job) {
       idle(notice(job.message, job.state === "DONE" ? "" : job.state === "INCOMPLETE" ? "warn" : "error"),
         job.state !== "DONE" && job.detail && h("p", { class: "small" }, raw(job.detail)));
@@ -157,7 +184,7 @@ export function detailPage(root, id) {
       h("div", { class: "stack" }, h("span"), f.notes.map((n) => notice(n, "warn")),
         f.mode === "FAST" && latest && notice(`AI đã điều tra thêm sau lần quét. Đề xuất: ${latest.action_text}. ${f.status === "ATTENTION" ? KEPT : ""}Xem phần "${REPORTS_TITLE}".`,
           latest.needs_review || f.status === "ATTENTION" ? "warn" : "")),
-      why(f), ...(f.replay ? [replayCard(f)] : [prevention(f), askAi(f), reports(f) || ""]),
+      why(f), ...(f.replay ? [replayCard(f)] : [labControl(f), prevention(f), askAi(f), reports(f) || ""]),
       disclosure("Chi tiết kỹ thuật", h("p", { class: "muted small" }, "Nội dung lấy từ file là dữ liệu chưa được tin cậy (UNTRUSTED_CONTENT)."),
         h("dl", { class: "kv" }, f.technical.flatMap((t) => [h("dt", null, t.label), h("dd", null, raw(t.value))]))));
   }

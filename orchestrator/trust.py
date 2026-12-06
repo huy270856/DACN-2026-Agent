@@ -281,6 +281,11 @@ def os_account_name() -> str:
 class ApprovalService:
     """Issues and verifies authenticated analyst approvals for response actions."""
 
+    _event_version = "d0-v1"
+
+    def _validate_event(self, event):
+        validate("approval_event", event)
+
     def __init__(self, *, ttl_seconds: int = 120):
         self._ttl = ttl_seconds
 
@@ -327,7 +332,7 @@ class ApprovalService:
             raise ApprovalMismatchError("decision must be APPROVED or REJECTED")
         subject, method = authenticator.authenticate()
         event = {
-            "schema_version": "d0-v1",
+            "schema_version": self._event_version,
             "request_id": request["request_id"],
             "case_id": request["case_id"],
             "action_id": request["action_id"],
@@ -339,7 +344,7 @@ class ApprovalService:
             "case_revision": int(request["expected_revision"]),
             "action_digest_sha256": digest(self.canonical_action(request)),
         }
-        validate("approval_event", event)
+        self._validate_event(event)
         return event
 
     def authorize_response(self, case_snapshot: Mapping[str, Any],
@@ -351,7 +356,19 @@ class ApprovalService:
         Returns {'payload', 'authorization', 'trusted_keys'} for
         cm.apply_update('response', ...). Fails closed on any mismatch/expiry.
         """
-        validate("approval_event", event)
+        self._check_response_binding(case_snapshot, request, event)
+        # D8 sets the approver to the authenticated subject, never Agent input.
+        payload = dict(response_payload)
+        payload["approver"] = event["authenticated_subject"]
+        payload["human_approved"] = True
+        proof = cm.sign_for_trusted_boundary(
+            case_snapshot["case_id"], "response", payload, key_provider.approval_key())
+        return {"payload": payload, "authorization": proof,
+                "trusted_keys": {"approval": key_provider.approval_key()}}
+
+    def _check_response_binding(self, case_snapshot, request, event):
+        """Validate binding without producing a signing capability or returning keys."""
+        self._validate_event(event)
         # 1. Must be an approval, for this exact request/action/case.
         if event["decision"] != "APPROVED":
             raise ApprovalMismatchError("Approval event is not APPROVED")
@@ -370,11 +387,76 @@ class ApprovalService:
         if event["case_revision"] != current_rev or request["expected_revision"] != current_rev:
             raise ApprovalMismatchError(
                 f"Case revision changed since approval (approved {event['case_revision']}, now {current_rev})")
-        # 5. D8 sets the approver to the AUTHENTICATED subject; Agent input is ignored.
-        payload = dict(response_payload)
-        payload["approver"] = event["authenticated_subject"]
-        payload["human_approved"] = True
-        proof = cm.sign_for_trusted_boundary(
-            case_snapshot["case_id"], "response", payload, key_provider.approval_key())
-        return {"payload": payload, "authorization": proof,
-                "trusted_keys": {"approval": key_provider.approval_key()}}
+
+
+class MockResponseApprovalService(ApprovalService):
+    """Distinct MOCK event version; never valid as a production d0-v1 approval.
+
+    The same digest/expiry/revision checks run, but synthetic identity is labelled
+    explicitly instead of impersonating a local_os_account authentication method.
+    """
+    _event_version = "control-mock-approval-v1"
+
+    def _validate_event(self, event):
+        from response.control.contract import validate_mock_approval
+        validate_mock_approval(event)
+
+    def authorize_response(self, *args, **kwargs):
+        raise ApprovalMismatchError("MOCK_APPROVAL_CANNOT_AUTHORIZE_LEGACY_RESPONSE")
+
+    def validate_mock_binding(self, case_snapshot, request, event):
+        # No KeyProvider argument, proof generation, keys or OS authority returned.
+        self._check_response_binding(case_snapshot, request, event)
+
+
+class LabConfirmationService:
+    """D8 records a same-user native confirmation; never a login/MFA proof.
+
+    Only the trusted lab parent calls this after its pinned native helper
+    returns READY. It cannot emit legacy response or service OS authority.
+    """
+    def record_confirmation(self,state,operation,ready):
+        from response.control.lab_contract import validate_operation,APPROVAL,METHOD
+        from response.control.contract import fingerprint
+        validate_operation(operation)
+        if (state['case_id']!=operation['case_id'] or state['revision']!=operation['expected_revision']
+            or state['target_ref']!=operation['target_ref'] or state['lifecycle_status']=='CLOSED'
+            or (state.get('assessment') or {}).get('validity')=='STALE_CONFLICT'):
+            raise ApprovalMismatchError('LAB_CASE_CHANGED_BEFORE_CONFIRMATION')
+        if (not isinstance(ready,dict) or set(ready)!={'schema_version','status','operation_digest','operator_sid','method'}
+            or ready['schema_version']!='control-lab-ready-v1' or ready['status']!='CONFIRMED_READY'
+            or ready['operation_digest']!=fingerprint(operation) or ready['operator_sid']!=operation['target_sid'] or ready['method']!=METHOD):
+            raise ApprovalMismatchError('LAB_NATIVE_CONFIRMATION_BINDING')
+        now=_now()
+        if now>=datetime.fromisoformat(operation['expires_at']):raise ApprovalExpiredError('LAB_APPROVAL_EXPIRED')
+        return {'schema_version':APPROVAL,'action_id':operation['action_id'],'case_id':operation['case_id'],
+            'case_revision':operation['expected_revision'],'operation_digest':fingerprint(operation),
+            'authenticated_subject':ready['operator_sid'],'authentication_method':METHOD,'decision':'APPROVED',
+            'decided_at':now.isoformat(),'expires_at':operation['expires_at'],'nonce':operation['nonce']}
+
+
+class ResponseAuditSigner:
+    """D8 capability for D9 to record an immutable historical receipt only.
+
+    This does NOT issue or renew any OS authority. Broker-owned key material is
+    exposed only to trusted D9 for Node C verification, never to web/Agent/tools.
+    The broker must supply receipts from its trusted immutable outbox.
+    """
+    def __init__(self, key_provider: KeyProvider):
+        self.__keys = key_provider
+
+    def historical_receipt_envelope(self, state, receipt):
+        from response.control.contract import fingerprint, validate_receipt
+        from bc_contracts import same_target_ref
+        validate_receipt(receipt)
+        if state["case_id"] != receipt["case_id"] or not same_target_ref(state["target_ref"], receipt["target_ref"]):
+            raise ApprovalMismatchError("Historical receipt target/case mismatch")
+        if receipt["approved_at_revision"] > state["revision"]:
+            raise ApprovalMismatchError("Receipt approval revision is in the future")
+        # Current commit CAS is separate from the frozen approval base revision.
+        payload = {"schema_version": receipt["schema_version"], "receipt": receipt, "receipt_sha256": fingerprint(receipt),
+                   "commit_revision": state["revision"], "audit_only": True, "human_approved": True,
+                   "approver": receipt["approval_event"]["authenticated_subject"]}
+        key = self.__keys.approval_key()
+        return {"payload": payload, "authorization": cm.sign_for_trusted_boundary(state["case_id"], "response", payload, key),
+                "trusted_keys": {"approval": key}}
