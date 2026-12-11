@@ -2,7 +2,7 @@
 
 Stdlib only, Python 3.12. Reads file bytes only: never executes, opens with a shell, or
 imports anything from the scanned folders. Prints counts only, never paths.
-Rules are frozen in PROTOCOL.md (protocol task14-v1).
+Rules are frozen in PROTOCOL.md (protocol task14-v1.1).
 """
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import argparse
 import csv
 import datetime as dt
 import hashlib
+import io
 import json
 import os
 import stat
@@ -17,7 +18,8 @@ import struct
 import sys
 from pathlib import Path
 
-SCRIPT_VERSION = 'task14-build-corpus-v1'
+SCRIPT_VERSION = 'task14-build-corpus-v1.1'
+PROTOCOL_ID = 'task14-v1.1'
 DUAL_USE_FAMILIES = ('ConnectWise', 'ScreenConnect', 'AnyDesk', 'TeamViewer', 'NetSupport', 'Atera',
                      'AteraAgent', 'SimpleHelp', 'RemoteUtilities', 'CoinMiner', 'XMRig', 'NiceHash')
 DUAL_USE_LOWER = frozenset(x.lower() for x in DUAL_USE_FAMILIES)
@@ -162,24 +164,28 @@ def check_root(value: str, name: str) -> Path:
     return path
 
 
-def walk_files(root: Path, counters: dict):
-    """Yield (path, size) for regular files; never descends into or yields links/reparse points."""
+def walk_files(root: Path, notes: dict):
+    """Yield (path, size) for regular files; never descends into or yields links/reparse points.
+
+    Directory entries that are skipped (links, unreadable dirs/entries) go to `notes`, not to the
+    per-file exclusion counters, so files_seen == sum(per-file exclusions) + selected holds.
+    """
     stack = [root]
     while stack:
         current = stack.pop()
         try:
             entries = sorted(os.scandir(current), key=lambda e: e.name)
         except OSError:
-            counters['UNREADABLE'] = counters.get('UNREADABLE', 0) + 1
+            bump(notes, 'UNREADABLE_DIR')
             continue
         for entry in entries:
             try:
                 st = entry.stat(follow_symlinks=False)
             except OSError:
-                counters['UNREADABLE'] = counters.get('UNREADABLE', 0) + 1
+                bump(notes, 'UNREADABLE_ENTRY')
                 continue
             if _is_link(Path(entry.path), st):
-                counters['REPARSE_OR_SYMLINK'] = counters.get('REPARSE_OR_SYMLINK', 0) + 1
+                bump(notes, 'REPARSE_OR_SYMLINK')
                 continue
             if stat.S_ISDIR(st.st_mode):
                 stack.append(Path(entry.path))
@@ -187,10 +193,12 @@ def walk_files(root: Path, counters: dict):
                 yield Path(entry.path), st.st_size
 
 
-def scan_side(root: Path, max_bytes: int, counters: dict, group_of=None):
-    """Hash and header-parse every regular file. Returns list of candidate dicts."""
+def scan_side(root: Path, max_bytes: int, counters: dict, notes: dict, group_of=None):
+    """Hash and header-parse every regular file. Returns (candidates, files_seen)."""
     out = []
-    for path, size in walk_files(root, counters):
+    seen = 0
+    for path, size in walk_files(root, notes):
+        seen += 1
         group = None
         if group_of is not None:
             group = group_of(path)
@@ -212,7 +220,7 @@ def scan_side(root: Path, max_bytes: int, counters: dict, group_of=None):
         verdict, machine, is_dotnet = parse_pe_header(data)
         out.append(dict(path=path, sha256=hashlib.sha256(data).hexdigest(), size_bytes=len(data),
                         pe=verdict, machine=machine, is_dotnet=is_dotnet, group=group))
-    return out
+    return out, seen
 
 
 def bump(counter: dict, key: str, n: int = 1):
@@ -243,13 +251,15 @@ def build(args) -> dict:
 
     mal_excl: dict = {}
     ben_excl: dict = {}
+    mal_notes: dict = {}
+    ben_notes: dict = {}
 
     def product_of(path: Path):
         rel = path.relative_to(benign_root)
         return rel.parts[0] if len(rel.parts) >= 2 else None
 
-    mal = scan_side(malware_root, args.max_bytes, mal_excl)
-    ben = scan_side(benign_root, args.max_bytes, ben_excl, product_of)
+    mal, mal_seen = scan_side(malware_root, args.max_bytes, mal_excl, mal_notes)
+    ben, ben_seen = scan_side(benign_root, args.max_bytes, ben_excl, ben_notes, product_of)
 
     # 1) LABEL_CONFLICT: same bytes on both sides -> drop every copy on both sides.
     conflict = {r['sha256'] for r in mal} & {r['sha256'] for r in ben}
@@ -272,8 +282,9 @@ def build(args) -> dict:
     mal = pe_gate(mal, mal_excl)
     ben = pe_gate(ben, ben_excl)
 
-    # 3) Malware metadata from MalwareBazaar CSV(s), merged by sha256 (streamed, only needed rows kept).
-    wanted = {r['sha256'] for r in mal}
+    # 3) MalwareBazaar CSV(s), merged by sha256 (streamed; only rows of scanned files are kept).
+    #    Malware needs metadata; a benign file whose sha256 is listed there is dropped.
+    wanted = {r['sha256'] for r in mal} | {r['sha256'] for r in ben}
     meta: dict = {}
     meta_conflict: set = set()
     csv_info = []
@@ -311,8 +322,14 @@ def build(args) -> dict:
         r.update(group=family, first_seen=first_seen, dual_use=is_dual_use(family))
         kept.append(r)
     mal = kept
+    kept = []
     for r in ben:
+        if r['sha256'] in meta or r['sha256'] in meta_conflict:
+            bump(ben_excl, 'BENIGN_IN_MALWAREBAZAAR')
+            continue
         r.update(first_seen='', dual_use=False)
+        kept.append(r)
+    ben = kept
 
     # 4) One copy per sha256 per side (benign copy shared by products -> first product by name).
     def dedupe(side, excl):
@@ -373,8 +390,8 @@ def build(args) -> dict:
         raise BuildError('CORPUS_TOO_LARGE')
     corpus_sha = hashlib.sha256(corpus_bytes).hexdigest()
 
-    auth_doc_name_ok = auth_doc is None or (auth_doc.name == 'MALWARE_DATA_AUTHORIZATION.md'
-                                            and auth_doc.parent.name.lower() == 'docs')
+    auth_doc_name_ok = auth_doc is not None and (auth_doc.name == 'MALWARE_DATA_AUTHORIZATION.md'
+                                                 and auth_doc.parent.name.lower() == 'docs')
     authorization = {
         'schema_version': 'static-corpus-authorization-v1',
         'status': 'NOT_GRANTED',
@@ -393,11 +410,15 @@ def build(args) -> dict:
     }
     report = {
         'script_version': SCRIPT_VERSION,
-        'protocol': 'task14-v1',
+        'protocol': PROTOCOL_ID,
         'parameters': dict(min_first_seen=min_first_seen.isoformat(), cap=args.cap, max_bytes=args.max_bytes,
                            dual_use_families=list(DUAL_USE_FAMILIES)),
         'bazaar_csv_inputs': csv_info,
+        'files_seen': dict(MALICIOUS=mal_seen, BENIGN=ben_seen),
         'excluded': dict(MALICIOUS=dict(sorted(mal_excl.items())), BENIGN=dict(sorted(ben_excl.items()))),
+        'walk_skipped_entries': dict(MALICIOUS=dict(sorted(mal_notes.items())), BENIGN=dict(sorted(ben_notes.items()))),
+        'accounting_ok': (mal_seen == sum(mal_excl.values()) + len(mal)
+                          and ben_seen == sum(ben_excl.values()) + len(ben)),
         'groups_before_cap': dict(MALICIOUS=mal_before, BENIGN=ben_before),
         'groups_after_cap': dict(MALICIOUS=mal_after, BENIGN=ben_after),
         'totals': dict(MALICIOUS=len(mal), BENIGN=len(ben), dual_use=sum(r['dual_use'] for r in mal),
@@ -406,15 +427,22 @@ def build(args) -> dict:
         'authorization_doc_name_accepted_by_runner': auth_doc_name_ok,
     }
 
+    labels_buf = io.StringIO(newline='')
+    writer = csv.DictWriter(labels_buf, fieldnames=['sample_id', 'sha256', 'label', 'group', 'dual_use',
+                                                    'is_dotnet', 'machine', 'size_bytes', 'first_seen'],
+                            lineterminator='\n')
+    writer.writeheader()
+    writer.writerows(label_rows)
+    labels_bytes = labels_buf.getvalue().encode('utf-8')
+    report['labels_export_sha256'] = hashlib.sha256(labels_bytes).hexdigest()
+    if not report['accounting_ok']:
+        raise BuildError('INTERNAL_ACCOUNTING_MISMATCH')
+
     out_dir.mkdir(parents=True, exist_ok=False)
     with (out_dir / 'corpus.json').open('xb') as f:
         f.write(corpus_bytes)
-    with (out_dir / 'labels_export.csv').open('x', encoding='utf-8', newline='') as f:
-        writer = csv.DictWriter(f, fieldnames=['sample_id', 'sha256', 'label', 'group', 'dual_use',
-                                               'is_dotnet', 'machine', 'size_bytes', 'first_seen'],
-                                lineterminator='\n')
-        writer.writeheader()
-        writer.writerows(label_rows)
+    with (out_dir / 'labels_export.csv').open('xb') as f:
+        f.write(labels_bytes)
     for name, obj in (('selection_report.json', report), ('authorization.draft.json', authorization)):
         with (out_dir / name).open('x', encoding='utf-8') as f:
             json.dump(obj, f, indent=2, ensure_ascii=True, allow_nan=False)
@@ -440,6 +468,9 @@ def main(argv=None) -> int:
         report = build(args)
     except BuildError as exc:
         print(json.dumps(dict(status='FAILED', code=str(exc))))
+        return 2
+    except Exception as exc:  # never print messages/tracebacks: they can carry paths
+        print(json.dumps(dict(status='FAILED', code='UNEXPECTED_' + type(exc).__name__)))
         return 2
     print(json.dumps(dict(status='CORPUS_BUILT', totals=report['totals'], excluded=report['excluded'],
                           corpus_sha256=report['corpus_sha256'],

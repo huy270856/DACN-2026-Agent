@@ -1,7 +1,7 @@
 """TASK 14 - pick the fixed list of MalwareBazaar SHA256 the Owner will download (runs in the VM).
 
 Stdlib only, Python 3.12. Reads metadata CSV only; it does NOT download anything and makes no
-network call. Selection rules are frozen in PROTOCOL.md (protocol task14-v1):
+network call. Selection rules are frozen in PROTOCOL.md (protocol task14-v1.1):
   1. keep rows with file_type_guess in {exe, dll} and first_seen >= --min-first-seen,
      drop dual-use families; signature 'n/a' -> family UNATTRIBUTED (capped like any family);
   2. inside each family: ascending sha256, at most --per-family;
@@ -19,7 +19,8 @@ import json
 import sys
 from pathlib import Path
 
-SCRIPT_VERSION = 'task14-select-samples-v1'
+SCRIPT_VERSION = 'task14-select-samples-v1.1'
+PROTOCOL_ID = 'task14-v1.1'
 DUAL_USE_FAMILIES = ('ConnectWise', 'ScreenConnect', 'AnyDesk', 'TeamViewer', 'NetSupport', 'Atera',
                      'AteraAgent', 'SimpleHelp', 'RemoteUtilities', 'CoinMiner', 'XMRig', 'NiceHash')
 DUAL_USE_LOWER = frozenset(x.lower() for x in DUAL_USE_FAMILIES)
@@ -111,10 +112,13 @@ def select(args) -> dict:
     if any(not p.is_file() for p in csv_paths):
         raise SelectError('BAZAAR_CSV_MISSING')
 
-    # Pass 1 (streaming): row-level filters; keep the first record of each eligible sha256.
+    # Pass 1 (streaming): row-level filters; keep the first record of each eligible sha256 and
+    # how many eligible rows carry it. Every row lands in exactly one bucket, so
+    # rows_read == sum(excluded) + eligible_unique_sha256 (checked below).
     rows_read = 0
     excluded: dict = {}
     eligible: dict = {}
+    eligible_rows: dict = {}
     inputs = []
     for p in csv_paths:
         n = 0
@@ -129,26 +133,30 @@ def select(args) -> dict:
                 reason = 'TOO_OLD'
             elif is_dual_use(rec[1]):
                 reason = 'DUAL_USE'
-            elif rec[0] in eligible:
-                reason = 'DUPLICATE_ROW'
             else:
-                eligible[rec[0]] = rec[1:]
+                eligible.setdefault(rec[0], rec[1:])
+                eligible_rows[rec[0]] = eligible_rows.get(rec[0], 0) + 1
                 continue
             excluded[reason] = excluded.get(reason, 0) + 1
         rows_read += n
         inputs.append(dict(sha256=sha256_file(p), data_rows=n))
 
-    # Pass 2 (streaming): any row of an eligible sha256 with different metadata -> drop that sha256.
+    # Pass 2 (streaming): any row (eligible or not) of an eligible sha256 with different metadata
+    # -> drop that sha256; all its eligible rows count as METADATA_CONFLICT.
     conflicts: set = set()
     for p in csv_paths:
         for raw in iter_bazaar_rows(p):
             rec = normalize_bazaar_row(raw)
             if rec is not None and rec[0] in eligible and eligible[rec[0]] != rec[1:]:
                 conflicts.add(rec[0])
-    for sha in conflicts:
+    for sha in sorted(conflicts):
+        excluded['METADATA_CONFLICT'] = excluded.get('METADATA_CONFLICT', 0) + eligible_rows[sha]
         del eligible[sha]
-    if conflicts:
-        excluded['METADATA_CONFLICT_SHA'] = len(conflicts)
+    duplicates = sum(n - 1 for sha, n in eligible_rows.items() if sha in eligible)
+    if duplicates:
+        excluded['DUPLICATE_ROW'] = duplicates
+    if rows_read != sum(excluded.values()) + len(eligible):
+        raise SelectError('INTERNAL_ACCOUNTING_MISMATCH')
 
     families: dict = {}
     for sha, (family, first_seen, file_type) in eligible.items():
@@ -178,13 +186,15 @@ def select(args) -> dict:
         per_family_selected[r['family']] = per_family_selected.get(r['family'], 0) + 1
     report = {
         'script_version': SCRIPT_VERSION,
-        'protocol': 'task14-v1',
+        'protocol': PROTOCOL_ID,
         'parameters': dict(min_first_seen=min_first_seen.isoformat(), per_family=args.per_family,
                            max_total=args.max_total, dual_use_families=list(DUAL_USE_FAMILIES),
                            allowed_file_types=sorted(ALLOWED_TYPES)),
         'bazaar_csv_inputs': inputs,
         'rows_read': rows_read,
         'excluded': dict(sorted(excluded.items())),
+        'metadata_conflict_sha256_count': len(conflicts),
+        'accounting': 'rows_read == sum(excluded) + eligible_unique_sha256',
         'eligible_unique_sha256': len(eligible),
         'eligible_families': len(families),
         'selected_total': len(plan),
@@ -225,6 +235,9 @@ def main(argv=None) -> int:
         report = select(args)
     except SelectError as exc:
         print(json.dumps(dict(status='FAILED', code=str(exc))))
+        return 2
+    except Exception as exc:  # never print messages/tracebacks: they can carry paths
+        print(json.dumps(dict(status='FAILED', code='UNEXPECTED_' + type(exc).__name__)))
         return 2
     print(json.dumps({k: report[k] for k in ('rows_read', 'excluded', 'eligible_unique_sha256', 'eligible_families',
                                               'selected_total', 'selected_families', 'selected_unattributed',

@@ -1,10 +1,12 @@
 """TASK 14 - host-side metrics for the paired EMBER2018 / EMBER2024 static run.
 
-Runs on the host with the project .venv (numpy, scikit-learn). Inputs are data only:
-  --results  safe_export_*.zip (verify it FIRST with the kit's trusted export.py) or safe_results.json
-  --labels   labels_export.csv from build_corpus.py
-  --plan     optional selection_plan.csv from select_samples.py (UNAVAILABLE accounting)
-Rules are frozen in PROTOCOL.md (protocol task14-v1). Evidence class: RAW_PE_E2E static,
+Runs on the host with the project .venv (numpy, scikit-learn). Inputs are data only (no paths):
+  --results           safe_export_*.zip (verify it FIRST with the kit's trusted export.py)
+  --labels            labels_export.csv          (build_corpus.py)
+  --selection-report  selection_report.json      (build_corpus.py)
+  --plan              selection_plan.csv         (select_samples.py)
+  --plan-report       plan_report.json           (select_samples.py)
+Rules are frozen in PROTOCOL.md (protocol task14-v1.1). Evidence class: RAW_PE_E2E static,
 MalwareBazaar labels not independently verified, DEV - not confirmatory.
 """
 from __future__ import annotations
@@ -22,7 +24,20 @@ from pathlib import Path
 import numpy as np
 from sklearn.metrics import roc_auc_score
 
-SCRIPT_VERSION = 'task14-analyze-v1'
+SCRIPT_VERSION = 'task14-analyze-v1.1'
+PROTOCOL_ID = 'task14-v1.1'
+# Model identities pinned by the kit's export.py (MODELS).
+EXPECTED_MODELS = {'ember2018': '5db192ec1bda850d0e1873af705b57d05aad414aa35e8520c8315ece1c509609',
+                   'ember2024': '4252027863492ac138785c8c18576f43dad77d00faddc14e8c0072e8db419f99'}
+DUAL_USE_FAMILIES = ['ConnectWise', 'ScreenConnect', 'AnyDesk', 'TeamViewer', 'NetSupport', 'Atera',
+                     'AteraAgent', 'SimpleHelp', 'RemoteUtilities', 'CoinMiner', 'XMRig', 'NiceHash']
+PROTOCOL_BUILD_PARAMETERS = dict(min_first_seen='2025-01-01', cap=20, max_bytes=67108864,
+                                 dual_use_families=DUAL_USE_FAMILIES)
+PROTOCOL_PLAN_PARAMETERS = dict(min_first_seen='2025-01-01', per_family=10, max_total=600,
+                                dual_use_families=DUAL_USE_FAMILIES, allowed_file_types=['dll', 'exe'])
+MAX_ARCHIVE_BYTES = 12 * 1024 * 1024
+MAX_MEMBER_BYTES = 5 * 1024 * 1024
+MAX_SIDE_FILE_BYTES = 16 * 1024 * 1024
 LOCKED_THRESHOLD_2018 = 0.8321860386013389
 BOOTSTRAP_REPS = 2000
 BOOTSTRAP_SEED = 20261211
@@ -56,23 +71,43 @@ def strict_json(raw: bytes):
     return json.loads(raw.decode('utf-8-sig'), object_pairs_hook=pairs, parse_constant=bad_constant)
 
 
+def read_bounded(path: Path, limit: int) -> bytes:
+    if path.stat().st_size > limit:
+        raise AnalysisError('INPUT_TOO_LARGE')
+    with path.open('rb') as f:
+        raw = f.read(limit + 1)
+    if len(raw) > limit:
+        raise AnalysisError('INPUT_TOO_LARGE')
+    return raw
+
+
 def load_results(path: Path):
-    raw = path.read_bytes()
+    """Only the 3-member export zip is accepted (no bare JSON)."""
+    raw = read_bounded(path, MAX_ARCHIVE_BYTES)
     input_sha = hashlib.sha256(raw).hexdigest()
-    if zipfile.is_zipfile(io.BytesIO(raw)):
-        with zipfile.ZipFile(io.BytesIO(raw)) as z:
-            if {i.filename for i in z.infolist()} != EXPORT_MEMBERS or len(z.infolist()) != 3:
-                raise AnalysisError('EXPORT_ARCHIVE_MEMBERS')
-            data = z.read('safe_results.json')
-            manifest = strict_json(z.read('EXPORT_MANIFEST.json'))
-        if manifest.get('files', {}).get('safe_results.json') != hashlib.sha256(data).hexdigest():
-            raise AnalysisError('EXPORT_CHECKSUM')
-        source = 'zip'
-    else:
-        data, source = raw, 'json'
+    if not zipfile.is_zipfile(io.BytesIO(raw)):
+        raise AnalysisError('RESULTS_NOT_EXPORT_ZIP')
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        infos = z.infolist()
+        if len(infos) != 3 or {i.filename for i in infos} != EXPORT_MEMBERS:
+            raise AnalysisError('EXPORT_ARCHIVE_MEMBERS')
+        if any(i.file_size > MAX_MEMBER_BYTES or i.compress_size > MAX_MEMBER_BYTES for i in infos):
+            raise AnalysisError('EXPORT_MEMBER_TOO_LARGE')
+        with z.open('safe_results.json') as f:
+            data = f.read(MAX_MEMBER_BYTES + 1)
+        with z.open('EXPORT_MANIFEST.json') as f:
+            manifest_raw = f.read(MAX_MEMBER_BYTES + 1)
+    if len(data) > MAX_MEMBER_BYTES or len(manifest_raw) > MAX_MEMBER_BYTES:
+        raise AnalysisError('EXPORT_MEMBER_TOO_LARGE')
+    manifest = strict_json(manifest_raw)
+    if not isinstance(manifest, dict) or not isinstance(manifest.get('files'), dict) or \
+            manifest['files'].get('safe_results.json') != hashlib.sha256(data).hexdigest():
+        raise AnalysisError('EXPORT_CHECKSUM')
     obj = strict_json(data)
     if not isinstance(obj, dict) or obj.get('schema_version') != 'ember-static-safe-results-v1':
         raise AnalysisError('RESULTS_SCHEMA')
+    if obj.get('models') != EXPECTED_MODELS:
+        raise AnalysisError('RESULTS_MODEL_IDENTITY')
     if obj.get('threshold2018') != LOCKED_THRESHOLD_2018 or obj.get('threshold2024') is not None:
         raise AnalysisError('RESULTS_THRESHOLD')
     rows = obj.get('rows')
@@ -88,7 +123,7 @@ def load_results(path: Path):
                 if type(v) not in (int, float) or not math.isfinite(v) or not 0 <= v <= 1:
                     raise AnalysisError('RESULTS_SCORE')
         by_id[row['sample_id']] = row
-    meta = dict(source=source, input_sha256=input_sha, safe_results_sha256=hashlib.sha256(data).hexdigest(),
+    meta = dict(source='zip', input_sha256=input_sha, safe_results_sha256=hashlib.sha256(data).hexdigest(),
                 kit_manifest_sha256=obj.get('kit_manifest_sha256'), models=obj.get('models'),
                 counts=obj.get('counts'))
     return by_id, meta
@@ -101,7 +136,7 @@ def _bool(value: str) -> bool:
 
 
 def load_labels(path: Path):
-    raw = path.read_bytes()
+    raw = read_bounded(path, MAX_SIDE_FILE_BYTES)
     reader = csv.DictReader(io.StringIO(raw.decode('utf-8-sig')))
     if reader.fieldnames != LABEL_FIELDS:
         raise AnalysisError('LABELS_SCHEMA')
@@ -118,11 +153,45 @@ def load_labels(path: Path):
 
 
 def load_plan(path: Path):
-    raw = path.read_bytes()
+    raw = read_bounded(path, MAX_SIDE_FILE_BYTES)
     reader = csv.DictReader(io.StringIO(raw.decode('utf-8-sig')))
     if reader.fieldnames != ['sha256', 'family', 'first_seen', 'file_type']:
         raise AnalysisError('PLAN_SCHEMA')
     return {r['sha256'].lower(): r['family'] for r in reader}, hashlib.sha256(raw).hexdigest()
+
+
+def load_report(path: Path, code: str) -> dict:
+    obj = strict_json(read_bounded(path, MAX_SIDE_FILE_BYTES))
+    if not isinstance(obj, dict) or not isinstance(obj.get('parameters'), dict):
+        raise AnalysisError(code)
+    return obj
+
+
+def check_provenance(labels, labels_sha, plan_sha, build_rep, plan_rep):
+    """Hard binding between the files the Owner brought back; returns protocol deviations."""
+    if build_rep.get('labels_export_sha256') != labels_sha:
+        raise AnalysisError('LABELS_NOT_FROM_THIS_BUILD')
+    if plan_rep.get('selection_plan_sha256') != plan_sha:
+        raise AnalysisError('PLAN_NOT_FROM_THIS_SELECTION')
+    totals = build_rep.get('totals', {})
+    n_mal = sum(v['label'] == 'MALICIOUS' for v in labels.values())
+    if (totals.get('samples'), totals.get('MALICIOUS'), totals.get('BENIGN')) != (len(labels), n_mal, len(labels) - n_mal):
+        raise AnalysisError('LABEL_COUNT_MISMATCH')
+    deviations = []
+    for name, rep, expected in (('build_corpus', build_rep, PROTOCOL_BUILD_PARAMETERS),
+                                ('select_samples', plan_rep, PROTOCOL_PLAN_PARAMETERS)):
+        if rep.get('protocol') != PROTOCOL_ID:
+            deviations.append(f"{name}: protocol={rep.get('protocol')!r}, cần {PROTOCOL_ID!r}")
+        for key, value in expected.items():
+            if rep['parameters'].get(key) != value:
+                deviations.append(f"{name}: {key}={rep['parameters'].get(key)!r}, mặc định {value!r}")
+    if build_rep.get('accounting_ok') is not True:
+        deviations.append('build_corpus: accounting_ok khác true')
+    build_csv = sorted(x.get('sha256') for x in build_rep.get('bazaar_csv_inputs', []))
+    plan_csv = sorted(x.get('sha256') for x in plan_rep.get('bazaar_csv_inputs', []))
+    if build_csv != plan_csv:
+        deviations.append('build_corpus và select_samples không dùng cùng bộ CSV MalwareBazaar')
+    return deviations
 
 
 def join(results: dict, labels: dict) -> list[dict]:
@@ -131,6 +200,9 @@ def join(results: dict, labels: dict) -> list[dict]:
     joined = []
     for sid in sorted(labels):
         lab, res = labels[sid], results[sid]
+        scored = res['score2018'] is not None or res['score2024'] is not None or res['status'] == 'OK'
+        if scored and res['target_sha256'] is None:
+            raise AnalysisError('TARGET_SHA256_MISSING')  # export_target_sha256 must be true
         if res['target_sha256'] is not None and res['target_sha256'] != lab['sha256']:
             raise AnalysisError('TARGET_SHA256_MISMATCH')
         joined.append(dict(sample_id=sid, **lab, status=res['status'],
@@ -214,11 +286,8 @@ def describe(rows, thresholds):
     return out
 
 
-def analyze(rows, plan=None) -> dict:
-    off_plan = []
-    if plan is not None:
-        planned = set(plan)
-        off_plan = [r for r in rows if r['label'] == 'MALICIOUS' and not r['dual_use'] and r['sha256'] not in planned]
+def analyze(rows, plan: dict) -> dict:
+    off_plan = [r for r in rows if r['label'] == 'MALICIOUS' and not r['dual_use'] and r['sha256'] not in plan]
     off_ids = {r['sample_id'] for r in off_plan}
     primary = [r for r in rows if r['label'] == 'MALICIOUS' and not r['dual_use'] and r['sample_id'] not in off_ids]
     dual = [r for r in rows if r['label'] == 'MALICIOUS' and r['dual_use'] and r['sample_id'] not in off_ids]
@@ -230,14 +299,13 @@ def analyze(rows, plan=None) -> dict:
         benign=dict(n=len(benign), status=status_counts(benign)),
         off_plan_malware=dict(n=len(off_plan), status=status_counts(off_plan))))
 
-    if plan is not None:
-        in_corpus = {r['sha256'] for r in rows if r['label'] == 'MALICIOUS'}
-        unavailable = sum(1 for s in plan if s not in in_corpus)
-        detected = sum(alert18(r) for r in rows if r['label'] == 'MALICIOUS' and r['sha256'] in plan)
-        out['plan'] = dict(planned=len(plan), in_corpus=len(plan) - unavailable, unavailable=unavailable,
-                           note='UNAVAILABLE = planned SHA256 not present in corpus (not downloaded or excluded '
-                                'by build_corpus); never replaced.',
-                           tpr2018_locked_plan_itt=rate(detected, len(plan)))
+    in_corpus = {r['sha256'] for r in rows if r['label'] == 'MALICIOUS'}
+    unavailable = sum(1 for s in plan if s not in in_corpus)
+    detected = sum(alert18(r) for r in rows if r['label'] == 'MALICIOUS' and r['sha256'] in plan)
+    out['plan'] = dict(planned=len(plan), in_corpus=len(plan) - unavailable, unavailable=unavailable,
+                       note='UNAVAILABLE = planned SHA256 not present in corpus (not downloaded or excluded '
+                            'by build_corpus); never replaced.',
+                       tpr2018_locked_plan_itt=rate(detected, len(plan)))
 
     # M1 - EMBER2018 at locked threshold.
     p_ok = [r for r in primary if r['status'] == 'OK']
@@ -318,11 +386,30 @@ def render_md(res: dict) -> str:
     m1 = res['metrics']['M1_ember2018_locked']
     lines = [
         '# TASK 14 — Kết quả EMBER2018 vs EMBER2024 (detector tĩnh)', '',
+        '**Lần chạy hoàn chỉnh đầu tiên là kết quả chính; nếu có chạy lại phải báo cả hai.**', '',
         '**Loại bằng chứng:** RAW_PE_E2E, chỉ phân tích tĩnh (không chạy mẫu). Nhãn malware lấy từ MalwareBazaar '
         '(signature/first_seen), **chưa xác minh độc lập**. Nhãn benign = Owner tải từ trang chính thức của hãng. '
         '**DEV/diagnostic, không phải confirmatory.**', '',
-        f"Protocol: `{res['protocol']}` · script `{res['script_version']}` · results sha256 "
-        f"`{res['inputs']['results']['input_sha256']}` · labels sha256 `{res['inputs']['labels_sha256']}`", '',
+        f"Protocol: `{res['protocol']}` · script `{res['script_version']}`", '']
+    if res['protocol_deviations']:
+        lines += ['## ⚠ LỆCH PROTOCOL', '', '**Kết quả dưới đây KHÔNG theo đúng protocol đã khóa:**', '']
+        lines += [f'- **LỆCH PROTOCOL:** {d}' for d in res['protocol_deviations']] + ['']
+    else:
+        lines += ['Tham số khớp mặc định của protocol (không có LỆCH PROTOCOL).', '']
+    inp = res['inputs']
+    lines += ['## Tham số và nguồn dữ liệu thực tế', '',
+              '| Mục | Giá trị |', '|---|---|',
+              f"| build_corpus parameters | `{json.dumps(inp['build_parameters'], ensure_ascii=False)}` |",
+              f"| select_samples parameters | `{json.dumps(inp['plan_parameters'], ensure_ascii=False)}` |",
+              f"| corpus.json sha256 | `{inp['corpus_sha256']}` |",
+              f"| CSV MalwareBazaar (build_corpus) sha256 | {', '.join(f'`{x}`' for x in inp['build_csv_sha256'])} |",
+              f"| CSV MalwareBazaar (select_samples) sha256 | {', '.join(f'`{x}`' for x in inp['plan_csv_sha256'])} |",
+              f"| export zip sha256 | `{inp['results']['input_sha256']}` |",
+              f"| kit_manifest_sha256 | `{inp['results']['kit_manifest_sha256']}` |",
+              f"| labels_export.csv sha256 | `{inp['labels_sha256']}` |",
+              f"| selection_plan.csv sha256 | `{inp['plan_sha256']}` |",
+              f"| selection_report.json sha256 | `{inp['selection_report_sha256']}` |",
+              f"| plan_report.json sha256 | `{inp['plan_report_sha256']}` |", '',
         '## Mẫu số (đếm status theo nhãn)', '',
         '| Nhóm | n | Status |', '|---|---|---|']
     for key, title in (('primary_malware', 'Malware nhóm chính (không dual-use)'), ('dual_use_malware', 'Malware dual-use'),
@@ -389,13 +476,26 @@ def run(args) -> dict:
         raise AnalysisError('OUT_DIR_EXISTS')
     results, results_meta = load_results(Path(args.results))
     labels, labels_sha = load_labels(Path(args.labels))
-    plan, plan_sha = load_plan(Path(args.plan)) if args.plan else (None, None)
+    plan, plan_sha = load_plan(Path(args.plan))
+    build_rep = load_report(Path(args.selection_report), 'SELECTION_REPORT_SCHEMA')
+    plan_rep = load_report(Path(args.plan_report), 'PLAN_REPORT_SCHEMA')
+    deviations = check_provenance(labels, labels_sha, plan_sha, build_rep, plan_rep)
     rows = join(results, labels)
-    res = dict(script_version=SCRIPT_VERSION, protocol='task14-v1',
+    sha_of = lambda path: hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    res = dict(script_version=SCRIPT_VERSION, protocol=PROTOCOL_ID,
                evidence=dict(kind='RAW_PE_E2E', mode='static only', label_source='MalwareBazaar signature/first_seen '
                              '(not independently verified); benign = official vendor downloads',
-                             status='DEV/diagnostic, not confirmatory'),
-               inputs=dict(results=results_meta, labels_sha256=labels_sha, plan_sha256=plan_sha),
+                             status='DEV/diagnostic, not confirmatory',
+                             run_rule='first complete run is primary; any rerun must be reported alongside'),
+               protocol_deviations=deviations,
+               inputs=dict(results=results_meta, labels_sha256=labels_sha, plan_sha256=plan_sha,
+                           selection_report_sha256=sha_of(args.selection_report),
+                           plan_report_sha256=sha_of(args.plan_report),
+                           corpus_sha256=build_rep.get('corpus_sha256'),
+                           build_parameters=build_rep['parameters'], plan_parameters=plan_rep['parameters'],
+                           build_csv_sha256=[x.get('sha256') for x in build_rep.get('bazaar_csv_inputs', [])],
+                           plan_csv_sha256=[x.get('sha256') for x in plan_rep.get('bazaar_csv_inputs', [])],
+                           build_excluded=build_rep.get('excluded'), plan_excluded=plan_rep.get('excluded')),
                metrics=analyze(rows, plan))
     out_dir.mkdir(parents=True, exist_ok=False)
     with (out_dir / 'results.json').open('x', encoding='utf-8') as f:
@@ -409,7 +509,9 @@ def parse_args(argv=None):
     ap = argparse.ArgumentParser(description='TASK 14 host-side detector metrics.')
     ap.add_argument('--results', required=True)
     ap.add_argument('--labels', required=True)
-    ap.add_argument('--plan')
+    ap.add_argument('--selection-report', required=True)
+    ap.add_argument('--plan', required=True)
+    ap.add_argument('--plan-report', required=True)
     ap.add_argument('--out-dir', required=True)
     return ap.parse_args(argv)
 
@@ -421,7 +523,11 @@ def main(argv=None) -> int:
     except AnalysisError as exc:
         print(json.dumps(dict(status='FAILED', code=str(exc))))
         return 2
-    print(json.dumps(dict(status='ANALYZED', denominators=res['metrics']['denominators']), indent=1))
+    except Exception as exc:  # never print messages/tracebacks: they can carry paths
+        print(json.dumps(dict(status='FAILED', code='UNEXPECTED_' + type(exc).__name__)))
+        return 2
+    print(json.dumps(dict(status='ANALYZED', protocol_deviations=len(res['protocol_deviations']),
+                          denominators=res['metrics']['denominators']), indent=1))
     return 0
 
 
