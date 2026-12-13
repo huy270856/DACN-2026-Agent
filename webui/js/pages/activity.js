@@ -1,14 +1,29 @@
 import { getActivity } from "../api.js";
-import { badge, empty, failed, h, loading, notice, time } from "../ui.js";
+import { badge, emptyState, failed, h, icon, loading, notice, pageHeader, time } from "../ui.js";
 
-const KIND = { SCAN: "Quét", INVESTIGATION: "Điều tra", PREVENTION: "Chặn" };
+const KIND = { SCAN: ["Quét", "search"], INVESTIGATION: ["AI điều tra", "spark"], PREVENTION: ["Cách ly", "lock"] };
 const INV_LABELS = { DONE: "Đã điều tra", FLAGGED: "Cần xem lại", FAILED: "Thất bại", CANCELLED: "Đã hủy" };
+
+function event(e) {
+  const [kind, iconName] = KIND[e.kind] || [e.kind, "info"];
+  const what = e.kind === "SCAN"
+    ? badge(e.status, e.text.replace("Quét file: ", ""))
+    : e.kind === "INVESTIGATION" && e.status
+      ? h("span", { class: "row" }, badge(`INV-${e.status}`, INV_LABELS[e.status] || e.status), h("span", null, e.text))
+      : h("span", null, e.text);
+  return h("li", { class: "event" },
+    h("span", { class: "event-dot" }, icon(iconName)),
+    h("div", { class: "event-body" },
+      h("div", { class: "event-head" }, h("strong", null, kind), h("span", { class: "small muted time" }, time(e.at))),
+      h("div", { class: "row" }, what,
+        e.file_id ? h("a", { href: `#/file/${e.file_id}`, class: "raw-name" }, e.file_name) : h("span", { class: "muted small" }, "Không rõ file"))));
+}
 
 export function activityPage(root) {
   document.title = "Nhật ký";
   let gone = false;
   const list = h("div", { class: "stack" }, loading());
-  const refresh = h("button", { type: "button", onclick: () => load() }, "Tải lại");
+  const refresh = h("button", { type: "button", onclick: () => load() }, icon("clock"), "Tải lại");
 
   async function load() {
     try {
@@ -17,27 +32,16 @@ export function activityPage(root) {
       const body = [];
       if (data.unreadable) body.push(notice(`Có ${data.unreadable} bản ghi không đọc được nên không hiện ở đây.`, "warn"));
       if (data.total > data.events.length) body.push(notice(`Chỉ hiện ${data.events.length} việc mới nhất trong tổng số ${data.total}.`));
-      body.push(data.events.length ? h("div", { class: "table-wrap" }, h("table", null,
-        h("thead", null, h("tr", null, ["Thời gian", "Loại", "Việc đã xảy ra", "File"].map((t) => h("th", { scope: "col" }, t)))),
-        h("tbody", null, data.events.map((e) => h("tr", null,
-          h("td", { class: "time muted" }, time(e.at)),
-          h("td", null, KIND[e.kind] || e.kind),
-          h("td", null, e.kind === "SCAN"
-            ? badge(e.status, e.text.replace("Quét file: ", ""))
-            : (e.kind === "INVESTIGATION" && e.status
-              ? h("div", { class: "row" }, badge(`INV-${e.status}`, INV_LABELS[e.status] || e.status), h("span", null, e.text))
-              : e.text)),
-          h("td", { class: "name" }, e.file_id ? h("a", { href: `#/file/${e.file_id}` }, e.file_name) : h("span", { class: "muted" }, "Không rõ")))))))
-        : empty("Chưa có việc nào", "Các lần quét, điều tra, yêu cầu chặn và hoàn tác sẽ hiện ở đây."));
+      body.push(data.events.length
+        ? h("section", { class: "card" }, h("ol", { class: "plain feed" }, data.events.map(event)))
+        : emptyState("clock", "Chưa có việc nào", "Các lần quét, điều tra và cách ly sẽ hiện ở đây."));
       list.replaceChildren(...body);
     } catch (e) {
       if (!gone) list.replaceChildren(failed(e, load));
     }
   }
 
-  root.append(h("div", { class: "row between" }, h("h1", null, "Nhật ký"), refresh),
-    h("p", { class: "muted" }, "Các lần quét, điều tra, yêu cầu chặn và hoàn tác. Chặn và hoàn tác đều là mô phỏng."),
-    h("div", { class: "filters" }), list);
+  root.append(pageHeader("Nhật ký", "Các lần quét, AI điều tra và cách ly, mới nhất ở trên.", refresh), list);
   load();
   return () => { gone = true; };
 }

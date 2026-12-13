@@ -288,11 +288,11 @@ def report_view(stem: str, created_at: str, r: Dict[str, Any]) -> Dict[str, Any]
             "VALIDATION": "AI không viết được kết luận hợp lệ đúng định dạng yêu cầu (hoặc bị cắt ngắn).",
         }.get(failure_kind, "AI không viết được kết luận hợp lệ do gặp lỗi khi chạy.")
         step5 = (
-            "Không tạo được bài viết hợp lệ từ AI (lỗi kiểm tra định dạng hoặc phản hồi bị cắt ngắn), nên hệ thống giữ nguyên mức Cần người xem lại (fail-closed)."
+            "Không tạo được bài viết hợp lệ từ AI (lỗi kiểm tra định dạng hoặc phản hồi bị cắt ngắn), nên hệ thống giữ nguyên mức Cần người xem lại."
             if failure_kind == "VALIDATION"
-            else "Chưa kiểm tra bài viết của AI vì quá trình chạy bị gián đoạn trước khi AI tạo được kết luận hợp lệ. Hệ thống giữ mức Cần người xem lại (fail-closed)."
+            else "Chưa kiểm tra bài viết của AI vì quá trình chạy bị gián đoạn trước khi AI tạo được kết luận hợp lệ. Hệ thống giữ mức Cần người xem lại."
         )
-        step6 = (ACTION_VI.get(action, "Không rõ") + ". AI chưa tạo được kết luận hợp lệ nên hệ thống giữ mức Cần người xem lại (fail-closed).").strip()
+        step6 = (ACTION_VI.get(action, "Không rõ") + ". AI chưa tạo được kết luận hợp lệ nên hệ thống giữ mức Cần người xem lại.").strip()
     steps = [
         ("Thu thập bằng chứng", f"{ok}/{len(col)} công cụ đọc file chạy xong. File chỉ được đọc, không bao giờ được chạy."),
         ("AI tra cứu thêm", f"AI đọc thêm bằng chứng đã lưu {queries} lần." if queries
