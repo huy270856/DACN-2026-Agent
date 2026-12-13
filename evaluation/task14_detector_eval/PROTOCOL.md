@@ -94,7 +94,7 @@ header `Auth-Key`; đã đối chiếu tài liệu https://bazaar.abuse.ch/api/ 
   (`DUPLICATE_ROW`/`METADATA_CONFLICT`). Ký tự xuống dòng trong `file_name` được đổi thành dấu cách;
   `vtpercent` luôn là `n/a` vì API không có trường này.
 - `raw/NNNN_*.json`: response gốc của từng query, đặt tên theo số thứ tự.
-- `fetch_report.json` (bắt buộc mang về host, mục 8): thời điểm, danh sách query và tham số, `query_status`, số entry, sha256 của từng
+- `fetch_report.json` (bắt buộc mang về host, cuối mục 5): thời điểm, danh sách query và tham số, `query_status`, số entry, sha256 của từng
   file raw, sha256 của `recent.csv` và của CSV output, danh sách signature theo nguồn (a) và (b).
 
 **Giao thức gọi API:**
