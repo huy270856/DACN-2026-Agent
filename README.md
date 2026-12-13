@@ -1,5 +1,19 @@
 # DACN-2026-Agent
 
+# 🎬 DEMO
+
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=OxlgXa9t5HU&t=5s">
+    <img src="https://img.youtube.com/vi/OxlgXa9t5HU/maxresdefault.jpg" alt="DACN-2026-Agent Demo" width="100%">
+  </a>
+</p>
+
+<p align="center">
+  <b>▶ Nhấn vào hình ảnh để xem video demo hệ thống</b>
+</p>
+
+---
+
 ## Tổng quan
 
 DACN-2026-Agent là prototype nghiên cứu cho bài toán phát hiện và điều tra file Windows PE mà không thực thi file cần phân tích. Hệ thống định danh file bằng SHA-256, chạy bộ phát hiện LightGBM dùng model chính thức EMBER2024 (đặc trưng thrember v3), thu thập bằng chứng tĩnh từ nhiều công cụ và lưu toàn bộ kết quả vào một hồ sơ (case).
