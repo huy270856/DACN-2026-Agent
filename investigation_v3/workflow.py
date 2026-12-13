@@ -29,7 +29,8 @@ class InvestigationController(Controller):
             facet = FACET if spec["tool_id"] == TOOL_ID else "static.pe_malware_prediction"
             if (any(e.get("facet") == facet for e in state.get("evidence", []))
                     or spec["tool_id"].replace(".", "_") in attempted):
-                args = ARGUMENTS if spec["tool_id"] == TOOL_ID else {"feature_version": 2}
+                args = ARGUMENTS if spec["tool_id"] == TOOL_ID else {   # TASK 16: v2 input = EMBER2024 (feature v3)
+                    "feature_version": 3 if spec["input_schema_id"] == "pe-predict-input-v2" else 2}
                 self._seen_toolcalls.add(self._toolcall_key(spec["tool_id"], spec["tool_version"],
                                                           spec["provider"]["id"], args, state["target_ref"]))
 

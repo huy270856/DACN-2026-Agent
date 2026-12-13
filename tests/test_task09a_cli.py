@@ -13,7 +13,8 @@ WHOAMI = Path("C:/Windows/System32/whoami.exe")
 
 
 @pytest.fixture
-def cfg(tmp_path):
+def cfg(tmp_path, monkeypatch):
+    monkeypatch.setenv("DACN_DETECTOR", "ember2018")   # TASK 16: pins the 0.8322 (EMBER2018) summary text
     if not WHOAMI.exists():
         pytest.skip("Windows benign PE required")
     return AppConfig.from_home(tmp_path / "home")

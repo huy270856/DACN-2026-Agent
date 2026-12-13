@@ -1,0 +1,234 @@
+{
+  "script_version": "task16-threshold-v2-script-v2",
+  "evidence": "Official EMBER2024 PE test set (features + labels from the dataset authors), scored with the product extractor/model. Independent of TASK 14 run_001. Deterministic.",
+  "dataset": {
+    "repo": "https://huggingface.co/datasets/joyce8/EMBER2024",
+    "revision": "3d23efef7c0f0b702c5024400cfff4c3744a3832",
+    "inputs": [
+      {
+        "file": "Win32_test.zip",
+        "bytes": 2593425203,
+        "sha256": "c05f6562dee3ace4195087be918eb00181e33bc31464c671fb5ba00c9dd5dfdb"
+      },
+      {
+        "file": "Win64_test.zip",
+        "bytes": 1176459716,
+        "sha256": "52a5a05c1bfa5bb021bb8b44c2e0afcf8983dfa1c6c0a9d76db393e5c682ce10"
+      },
+      {
+        "file": "Dot_Net_test.zip",
+        "bytes": 220481493,
+        "sha256": "b74c4181dbd77565fce16ba47c8ab0f7c7044ae6d880d859ec2c27365dea6299"
+      }
+    ],
+    "counts": {
+      "Win32_test.zip": {
+        "rows": 720000,
+        "duplicate_rows": 360006,
+        "benign": 179994,
+        "malicious": 180000,
+        "unlabeled": 0,
+        "members": [
+          "2024-09-22_2024-09-28_Win32_test.jsonl",
+          "2024-09-29_2024-10-05_Win32_test.jsonl",
+          "2024-10-06_2024-10-12_Win32_test.jsonl",
+          "2024-10-13_2024-10-19_Win32_test.jsonl",
+          "2024-10-20_2024-10-26_Win32_test.jsonl",
+          "2024-10-27_2024-11-02_Win32_test.jsonl",
+          "2024-11-03_2024-11-09_Win32_test.jsonl",
+          "2024-11-10_2024-11-16_Win32_test.jsonl",
+          "2024-11-17_2024-11-23_Win32_test.jsonl",
+          "2024-11-24_2024-11-30_Win32_test.jsonl",
+          "2024-12-01_2024-12-07_Win32_test.jsonl",
+          "2024-12-08_2024-12-14_Win32_test.jsonl"
+        ]
+      },
+      "Win64_test.zip": {
+        "rows": 240000,
+        "duplicate_rows": 120007,
+        "benign": 59993,
+        "malicious": 60000,
+        "unlabeled": 0,
+        "members": [
+          "2024-09-22_2024-09-28_Win64_test.jsonl",
+          "2024-09-29_2024-10-05_Win64_test.jsonl",
+          "2024-10-06_2024-10-12_Win64_test.jsonl",
+          "2024-10-13_2024-10-19_Win64_test.jsonl",
+          "2024-10-20_2024-10-26_Win64_test.jsonl",
+          "2024-10-27_2024-11-02_Win64_test.jsonl",
+          "2024-11-03_2024-11-09_Win64_test.jsonl",
+          "2024-11-10_2024-11-16_Win64_test.jsonl",
+          "2024-11-17_2024-11-23_Win64_test.jsonl",
+          "2024-11-24_2024-11-30_Win64_test.jsonl",
+          "2024-12-01_2024-12-07_Win64_test.jsonl",
+          "2024-12-08_2024-12-14_Win64_test.jsonl"
+        ]
+      },
+      "Dot_Net_test.zip": {
+        "rows": 120000,
+        "duplicate_rows": 60047,
+        "benign": 29953,
+        "malicious": 30000,
+        "unlabeled": 0,
+        "members": [
+          "2024-09-22_2024-09-28_Dot_Net_test.jsonl",
+          "2024-09-29_2024-10-05_Dot_Net_test.jsonl",
+          "2024-10-06_2024-10-12_Dot_Net_test.jsonl",
+          "2024-10-13_2024-10-19_Dot_Net_test.jsonl",
+          "2024-10-20_2024-10-26_Dot_Net_test.jsonl",
+          "2024-10-27_2024-11-02_Dot_Net_test.jsonl",
+          "2024-11-03_2024-11-09_Dot_Net_test.jsonl",
+          "2024-11-10_2024-11-16_Dot_Net_test.jsonl",
+          "2024-11-17_2024-11-23_Dot_Net_test.jsonl",
+          "2024-11-24_2024-11-30_Dot_Net_test.jsonl",
+          "2024-12-01_2024-12-07_Dot_Net_test.jsonl",
+          "2024-12-08_2024-12-14_Dot_Net_test.jsonl"
+        ]
+      }
+    }
+  },
+  "model": {
+    "model_id": "ember2024-pe-lgbm-425202786349",
+    "model_sha256": "4252027863492ac138785c8c18576f43dad77d00faddc14e8c0072e8db419f99"
+  },
+  "extractor_sha256": {
+    "features.py": "58a085e9ad307aa2c52e165985ff80db8fd5b763891c0cba2d1758a4825f7273",
+    "pefile_warnings.txt": "a23a9d0a7a938b19390a75fe0eb024dbc9bad7a134bb1511a2913f365a52e5fb"
+  },
+  "n_scored": 539940,
+  "n_benign": 269940,
+  "n_malicious": 270000,
+  "roc_auc": 0.9981881478531581,
+  "seconds": 516.9,
+  "thresholds": {
+    "fpr_0.01": {
+      "target_fpr": 0.01,
+      "allowed_fp": 2699,
+      "threshold": 0.6343001279734934,
+      "test": {
+        "tpr": 0.9674333333333334,
+        "tp": 261207,
+        "n_malicious": 270000,
+        "fpr": 0.009998518189227236,
+        "fp": 2699,
+        "n_benign": 269940,
+        "tpr_wilson95": [
+          0.9667571349545543,
+          0.9680962309687473
+        ]
+      },
+      "test_by_file": {
+        "Win32_test.zip": {
+          "tpr": 0.9632444444444445,
+          "tp": 173384,
+          "n_malicious": 180000,
+          "fpr": 0.007339133526673112,
+          "fp": 1321,
+          "n_benign": 179994
+        },
+        "Win64_test.zip": {
+          "tpr": 0.9771166666666666,
+          "tp": 58627,
+          "n_malicious": 60000,
+          "fpr": 0.010617905422299269,
+          "fp": 637,
+          "n_benign": 59993
+        },
+        "Dot_Net_test.zip": {
+          "tpr": 0.9732,
+          "tp": 29196,
+          "n_malicious": 30000,
+          "fpr": 0.024738757386572295,
+          "fp": 741,
+          "n_benign": 29953
+        }
+      },
+      "run_001_DEV": {
+        "tpr": 0.9100642398286938,
+        "tp": 425,
+        "n_malicious": 467,
+        "fpr": 0.03731343283582089,
+        "fp": 5,
+        "n_benign": 134,
+        "tpr_wilson95": [
+          0.8806617544112149,
+          0.9327755349882602
+        ]
+      }
+    },
+    "fpr_0.001": {
+      "target_fpr": 0.001,
+      "allowed_fp": 269,
+      "threshold": 0.9557463926634185,
+      "test": {
+        "tpr": 0.8849111111111111,
+        "tp": 238926,
+        "n_malicious": 270000,
+        "fpr": 0.0009965177446840038,
+        "fp": 269,
+        "n_benign": 269940,
+        "tpr_wilson95": [
+          0.8837018908149176,
+          0.8861093788210378
+        ]
+      },
+      "test_by_file": {
+        "Win32_test.zip": {
+          "tpr": 0.8772777777777778,
+          "tp": 157910,
+          "n_malicious": 180000,
+          "fpr": 0.0005222396302098959,
+          "fp": 94,
+          "n_benign": 179994
+        },
+        "Win64_test.zip": {
+          "tpr": 0.9178166666666666,
+          "tp": 55069,
+          "n_malicious": 60000,
+          "fpr": 0.0014335005750670913,
+          "fp": 86,
+          "n_benign": 59993
+        },
+        "Dot_Net_test.zip": {
+          "tpr": 0.8649,
+          "tp": 25947,
+          "n_malicious": 30000,
+          "fpr": 0.0029713217373885754,
+          "fp": 89,
+          "n_benign": 29953
+        }
+      },
+      "run_001_DEV": {
+        "tpr": 0.734475374732334,
+        "tp": 343,
+        "n_malicious": 467,
+        "fpr": 0.0,
+        "fp": 0,
+        "n_benign": 134,
+        "tpr_wilson95": [
+          0.6926276388257309,
+          0.7724970775671804
+        ]
+      }
+    }
+  },
+  "dev_threshold_0_9": {
+    "threshold": 0.9,
+    "test": {
+      "tpr": 0.9220111111111111,
+      "tp": 248943,
+      "n_malicious": 270000,
+      "fpr": 0.002274579536193228,
+      "fp": 614,
+      "n_benign": 269940
+    },
+    "run_001_DEV": {
+      "tpr": 0.8029978586723768,
+      "tp": 375,
+      "n_malicious": 467,
+      "fpr": 0.0,
+      "fp": 0,
+      "n_benign": 134
+    }
+  }
+}

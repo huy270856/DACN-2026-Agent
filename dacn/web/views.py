@@ -158,6 +158,8 @@ def technical(r: Dict[str, Any], state: Optional[Dict[str, Any]]) -> List[Dict[s
         sig = _d(X.latest(state, "static.signature"))
         rows += [("Revision của hồ sơ", state.get("revision")),
                  ("SHA-256", _d(_d(state.get("target_ref")).get("verified_digest")).get("value")),
+                 ("Bộ phát hiện", _detector_name(pred)),
+                 ("Lưu ý về báo nhầm", inv_detector_note(pred)),
                  ("Điểm thô LightGBM (không phải xác suất)", pred.get("raw_score")),
                  ("Ngưỡng đã khóa", pred.get("threshold")),
                  ("Chữ ký", sig.get("status")), ("Người ký", sig.get("signer")),
@@ -167,6 +169,20 @@ def technical(r: Dict[str, Any], state: Optional[Dict[str, Any]]) -> List[Dict[s
         rows += [(f"Luật {_d(f).get('rule_id')}", json.dumps(_d(f).get("observed"), ensure_ascii=False))
                  for f in _l(_d(X.latest(state, "static.pe_structure")).get("facts"))]
     return [{"label": clean(k, 80), "value": clean(v, 1000)} for k, v in rows if v is not None]
+
+
+def inv_detector_note(pred: Dict[str, Any]) -> Optional[str]:
+    from dacn.commands import detector_note
+    return detector_note(pred)
+
+
+def _detector_name(pred: Dict[str, Any]) -> Optional[str]:
+    """TASK 16: static-prediction-v2 names its detector; a v1 payload (cases before TASK 16) is the EMBER2018 model."""
+    if not pred:
+        return None
+    if pred.get("detector") == "ember2024":
+        return "EMBER2024 (model chính thức EMBER2024_PE)"
+    return "EMBER2018 (model của nhóm, bản trước TASK 16)"
 
 
 def _source(lit: Dict[str, Any], rule: Optional[str]) -> Dict[str, Any]:

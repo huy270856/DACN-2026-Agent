@@ -189,16 +189,19 @@ def test_setup_cmd_verifies_sha256_in_check_model_branch(tmp_path):
         manifest = tmp_path / "manifest.json"
         good = b"valid-model-bytes"
         model.write_bytes(good)
-        manifest.write_text(json.dumps({"model_sha256": hashlib.sha256(good).hexdigest(), "feature_count": 2381}))
+        manifest.write_text(json.dumps({"model_sha256": hashlib.sha256(good).hexdigest(), "feature_count": 2381,
+                                        "feature_version": 2, "threshold_selection": {"primary_threshold": 0.83}}))
         probe = (
             "from pathlib import Path; import dacn.investigation as inv; "
             f"inv.MODEL_PATH = Path(r'{model}'); inv.MANIFEST_PATH = Path(r'{manifest}'); "
             "inv.load_model_manifest()"
         )
-        ok = subprocess.run([os.sys.executable, "-B", "-c", probe], cwd=REPO, capture_output=True)
+        ok = subprocess.run([os.sys.executable, "-B", "-c", probe], cwd=REPO, capture_output=True,
+                            env=dict(os.environ, DACN_DETECTOR="ember2018"))
         assert ok.returncode == 0
         model.write_bytes(b"Valid-model-bytes")  # 1 byte changed
-        bad = subprocess.run([os.sys.executable, "-B", "-c", probe], cwd=REPO, capture_output=True)
+        bad = subprocess.run([os.sys.executable, "-B", "-c", probe], cwd=REPO, capture_output=True,
+                            env=dict(os.environ, DACN_DETECTOR="ember2018"))
         assert bad.returncode != 0
 
 
@@ -294,6 +297,7 @@ def test_existing_model_verifier_rejects_missing_fixture(monkeypatch, tmp_path, 
     manifest.write_text(json.dumps({"model_sha256": hashlib.sha256(model.read_bytes()).hexdigest(), "feature_count": 2381}))
     monkeypatch.setattr(inv, "MODEL_PATH", model)
     monkeypatch.setattr(inv, "MANIFEST_PATH", manifest)
+    monkeypatch.setenv("DACN_DETECTOR", "ember2018")   # TASK 16: these fixtures are the 2018 detector's paths
     (model if missing == "model" else manifest).unlink()
     with pytest.raises(inv.DetectorUnavailableError, match="not found"):
         inv.load_model_manifest()

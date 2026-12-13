@@ -125,3 +125,9 @@ def quarantine_restore(config, request_id, confirm, confirmer=None):
         return mvp.rollback(config, request_id, confirm=confirm, confirmer=confirmer or native_confirm)
     except mvp.MvpError as exc:
         raise QuarantineRefused(str(exc)) from exc
+
+
+def detector_note(pred):
+    """TASK 16: trusted false-alarm note for an EMBER2024 verdict (read-only text; web reaches it only through here)."""
+    from dacn.investigation import detector_note as _note
+    return _note(pred)

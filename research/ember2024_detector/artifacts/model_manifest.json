@@ -1,0 +1,98 @@
+{
+  "task": "TASK 16 EMBER2024 product detector",
+  "detector": "ember2024",
+  "model_id": "ember2024-pe-lgbm-425202786349",
+  "model_file": "EMBER2024_PE.model",
+  "model_sha256": "4252027863492ac138785c8c18576f43dad77d00faddc14e8c0072e8db419f99",
+  "model_bytes": 3756042,
+  "feature_version": 3,
+  "feature_count": 2568,
+  "extractor": {
+    "name": "thrember",
+    "version": "0ef753e8",
+    "source_repo": "https://github.com/FutureComputing4AI/EMBER2024",
+    "source_revision": "0ef753e81d98bf209f71b03cd331dfc190b5b54d",
+    "vendored_files_sha256": {
+      "features.py": "58a085e9ad307aa2c52e165985ff80db8fd5b763891c0cba2d1758a4825f7273",
+      "pefile_warnings.txt": "a23a9d0a7a938b19390a75fe0eb024dbc9bad7a134bb1511a2913f365a52e5fb",
+      "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    "parser": "pefile 2024.8.26"
+  },
+  "model_source": {
+    "name": "Official EMBER2024 benchmark model EMBER2024_PE (malicious/benign, PE)",
+    "url": "https://huggingface.co/joyce8/EMBER2024-benchmark-models/resolve/e5b945dd90e1a1a1ec0cc07b3a17b52e9ba2d0c2/EMBER2024_PE.model",
+    "revision": "e5b945dd90e1a1a1ec0cc07b3a17b52e9ba2d0c2",
+    "model_card_sha256": "248806d42cf842e10992e3f5a6165a6f99f1e19148669a68ef5a000478baf03f",
+    "license": "Apache-2.0",
+    "paper": "https://arxiv.org/abs/2506.05074",
+    "provenance_record": "evaluation/ember2024_poc/provenance.json"
+  },
+  "dataset": {
+    "name": "EMBER2024 (PE subset), trained by the dataset authors; not retrained here"
+  },
+  "threshold_selection": {
+    "primary_threshold": 0.6343001279734934,
+    "version": "threshold-2024-v2",
+    "status": "LOCKED",
+    "approved": "Owner 2026-12-13: FPR 1% on the official test benign set is the product default",
+    "target_fpr": 0.01,
+    "source": {
+      "dataset": "EMBER2024 PE test set (Win32/Win64/Dot_Net), https://huggingface.co/datasets/joyce8/EMBER2024 revision 3d23efef7c0f0b702c5024400cfff4c3744a3832",
+      "dedup": "de-duplicated by sha256 (the official JSONL lists every file twice, differing only in capa caps)",
+      "n_benign": 269940,
+      "n_malicious": 270000,
+      "script": "evaluation/task16/threshold_v2.py (task16-threshold-v2-script-v2)",
+      "results": "evaluation/task16/threshold_v2_results.json"
+    },
+    "expected_false_alarms": "about 1% of clean PE files overall; about 2.5% for .NET files (test set); TASK 14 run_001 (DEV): 5 of 134 clean files",
+    "candidates": {
+      "fpr_0.01": {
+        "threshold": 0.6343001279734934,
+        "test_tpr": 0.9674,
+        "test_fp": 2699,
+        "test_benign": 269940,
+        "test_fpr_by_file": {
+          "Win32": 0.0073,
+          "Win64": 0.0106,
+          "Dot_Net": 0.0247
+        },
+        "run_001_DEV": {
+          "tpr": 0.91,
+          "fp": 5,
+          "benign_n": 134
+        }
+      },
+      "fpr_0.001": {
+        "threshold": 0.9557463926634185,
+        "test_tpr": 0.8849,
+        "test_fp": 269,
+        "test_benign": 269940,
+        "test_fpr_by_file": {
+          "Win32": 0.0005,
+          "Win64": 0.0014,
+          "Dot_Net": 0.003
+        },
+        "run_001_DEV": {
+          "tpr": 0.734,
+          "fp": 0,
+          "benign_n": 134
+        }
+      }
+    },
+    "history": [
+      {
+        "version": "threshold-2024-dev-v1",
+        "primary_threshold": 0.9,
+        "status": "DEV, superseded 2026-12-13",
+        "selection_data": "TASK 14 run_001 (evaluation/task14_detector_eval/run_001, commit 2000fc2): 134 benign OK, 467 malware OK. DEV: chosen on the same data it is measured on."
+      }
+    ],
+    "note": "No official threshold is published. The Agent is NOT shown to filter false alarms (TASK 05C: caught 0/50 detector errors)."
+  },
+  "label_semantics": {
+    "0": "benign",
+    "1": "malicious"
+  },
+  "score_is_calibrated_probability": false
+}

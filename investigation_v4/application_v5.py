@@ -208,6 +208,9 @@ def investigate(config, *, file: Optional[str] = None, case_id: Optional[str] = 
         "INVESTIGATION_INCOMPLETE / MANUAL_REVIEW: Agent không tạo được final hợp lệ "
         f"(failure: {report.get('failure')}). Kết luận detector ở trên vẫn là kết quả của LightGBM.")
     v5_md = renderer.render_v5_sections(judg, final, rec)
+    note = inv.detector_note((inv.read_prediction_evidence(final_state) or {}).get("value"))   # TASK 16
+    if note:
+        head = head + "\n" + note
     folder = config.home / "reports"
     folder.mkdir(exist_ok=True)
     target = folder / (report["case_id"] + "-v5-" + uuid.uuid4().hex[:8])

@@ -20,6 +20,19 @@ Rules `pe-structure-rules-v1.3` (RAW_PE): thời điểm phân tích không nằ
 
 Rules `pe-structure-rules-v1.4` (RAW_PE, TASK 15B, Planner duyệt 2026-12-12; nay là bản RAW_PE đang dùng): giống v1.3 nhưng không còn sinh fact `STR_EMBEDDED_MZ`. Lý do: đặc trưng EMBER `strings.MZ` đếm cặp byte "MZ" ở bất kỳ đâu trong file, nên khớp ngẫu nhiên khoảng 1 lần mỗi 64 KiB. Vì vậy nó không phải bằng chứng có PE nhúng. Ví dụ: `C:\Windows\System32\notepad.exe` có 7 lần, chỉ offset 0 là PE header thật. Enum `rules_version` trong schema `pe-structure-input/output-v1` được mở rộng theo kiểu thêm vào, không đổi trường nào. Khóa cache `scan` gồm version rules nên cache v1.3 tự hết hiệu lực. Kết quả đóng băng (TASK 08–13, gồm RULES arm của TASK 11) giữ v1–v1.3, không chấm lại.
 
+Detector sản phẩm EMBER2024 (TASK 16, Owner duyệt 2026-12-13):
+- **Model:** model chính thức `EMBER2024_PE.model` (sha `42520278…f419f99`, ngoài Git, khai trong `research/ember2024_detector/artifacts/model_manifest.json`). Không train lại.
+- **Đặc trưng:** EMBER feature version 3 (2568 chiều), lấy từ `features.py` và `pefile_warnings.txt` chính thức của thrember ở revision `0ef753e8`. Hai file được vendor nguyên văn (Apache-2.0); mỗi lần nạp đều kiểm SHA-256, và D5 pin cả hai.
+- **Contract:** thêm `static-prediction-v2` và `pe-predict-input-v2`, kiểu thêm vào. Payload v2 có `detector: "ember2024"`; extractor ghi `parser` (pefile) thay cho `lief_version`. Tool id giữ nguyên `static.pe_malware_predict`, tool version `0.2.0`, provider `dacn_lightgbm_ember2024`. D7 chỉ nhận cặp v1/v1 hoặc v2/v2. Case cũ mang v1 vẫn đọc được.
+- **Chọn detector:** mặc định `ember2024`. `--detector ember2018` hoặc `DACN_DETECTOR=ember2018` chuyển về detector 2018, không xóa gì. Luồng `FEATURE_RECORD_REPLAY` luôn dùng 2018, vì bản ghi là của EMBER2018.
+- **Ngưỡng:** khóa trong manifest. Thiếu ngưỡng hoặc ngưỡng không hợp lệ thì detector không chạy (fail closed). Khóa cache `scan` (`scan-cache-v3`) gồm tên detector, sha model và ngưỡng.
+  - **`threshold-2024-v2` = 0.6343001279734934 (mặc định, Owner chọn 2026-12-13)**, mốc FPR 1% trên phần benign của tập test PE chính thức EMBER2024. Nguồn: HF `joyce8/EMBER2024` revision `3d23efef`, gồm Win32/Win64/Dot_Net. Đã khử trùng theo sha256, vì JSONL chính thức liệt kê mỗi file hai lần, chỉ khác trường capa `caps`. Còn 269.940 benign và 270.000 malware. Script `evaluation/task16/threshold_v2.py`, kết quả ở `evaluation/task16/threshold_v2_results.json`.
+    - Mốc 1%: test TPR 0,967, FP 2699/269.940 (Win32 0,73%, Win64 1,06%, **.NET 2,47%**). run_001 (DEV): TPR 0,910, **FP 5/134**.
+    - Mốc 0,1% (không chọn, ghi để đối chiếu): ngưỡng 0,95575, test TPR 0,885, FP 269/269.940. run_001 (DEV): TPR 0,734, FP 0/134.
+    - **Báo nhầm kỳ vọng khoảng 1% file sạch, riêng .NET khoảng 2,5%.** Báo cáo và UI phải ghi rõ điều này. Chưa có bằng chứng Agent lọc được báo nhầm (TASK 05C: Agent bắt 0/50 lỗi của detector), nên không được nói vậy.
+  - Lịch sử: `threshold-2024-dev-v1` = 0.9, status DEV, chọn trên chính run_001 của TASK 14 (0 FP/134, TPR 0,803). Đã bị thay ngày 2026-12-13.
+- **Giới hạn:** score thô, không phải xác suất. Theo tác giả, model là baseline chưa tinh chỉnh. Luật cấu trúc vẫn dùng LIEF như trước; chỉ detector đổi parser.
+
 Receipt `response-audit-live-v1` và engine `prevention-live-v1` (TASK 15C, Planner duyệt phương án B ngày 2026-12-12):
 - **Nội dung:** đây là bản ghi audit của một lần cách ly file (`QUARANTINE_FILE`) hoặc khôi phục (`RESTORE_FILE`) đã làm thật trên Windows, sau khi D8 duyệt.
 - **Lý do cần version mới:** case sinh ra từ `scan`/`scan --fast` ở trạng thái `READY_FOR_INVESTIGATION`, còn `_response` kiểu cũ chỉ nhận `AWAITING_APPROVAL`/`INVESTIGATING`. Receipt là audit của thao tác đã xong nên đi qua đường receipt có chữ ký (`_response_receipt`) và **không đổi lifecycle**. Node C chỉ lưu, không thực hiện gì trên OS và không cấp quyền OS.

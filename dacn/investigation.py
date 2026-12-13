@@ -45,6 +45,46 @@ RECORD_ADAPTER_ID = "dacn_lightgbm_record_replay_adapter"
 CAPABILITY = "static.pe_prediction"
 PREDICTION_FACET = "static.pe_malware_prediction"
 
+# TASK 16: two detectors behind the same tool id. EMBER2024 is the product default; EMBER2018 stays available
+# (DACN_DETECTOR=ember2018 or `--detector ember2018`) and is the only one for FEATURE_RECORD_REPLAY (EMBER2018 records).
+EMBER2024_DIR = REPO_ROOT / "research" / "ember2024_detector"
+EMBER2024_ARTIFACT_DIR = EMBER2024_DIR / "artifacts"
+EMBER2024_MODEL_PATH = EMBER2024_ARTIFACT_DIR / "EMBER2024_PE.model"
+EMBER2024_MANIFEST_PATH = EMBER2024_ARTIFACT_DIR / "model_manifest.json"
+DEFAULT_DETECTOR = "ember2024"
+DETECTOR_ENV = "DACN_DETECTOR"
+
+
+def detector_spec(name: str) -> Dict[str, Any]:
+    """Trusted, code-owned description of one detector. Paths are read at call time (tests patch them)."""
+    if name == "ember2018":
+        return {"name": "ember2018", "model_path": MODEL_PATH, "manifest_path": MANIFEST_PATH,
+                "adapter_script": ADAPTER_SCRIPT, "tool_version": TOOL_VERSION, "provider_id": PROVIDER_ID,
+                "adapter_id": ADAPTER_ID, "input_schema_id": "pe-predict-input-v1",
+                "output_schema_id": "static-prediction-v1", "feature_version": 2, "feature_count": 2381,
+                "extra_pins": (),
+                "description": "Real EMBER v2 + LightGBM static PE malware prediction (read-only)"}
+    if name == "ember2024":
+        return {"name": "ember2024", "model_path": EMBER2024_MODEL_PATH, "manifest_path": EMBER2024_MANIFEST_PATH,
+                "adapter_script": EMBER2024_DIR / "d5_adapter.py", "tool_version": "0.2.0",
+                "provider_id": "dacn_lightgbm_ember2024", "adapter_id": "dacn_lightgbm_ember2024_adapter",
+                "input_schema_id": "pe-predict-input-v2", "output_schema_id": "static-prediction-v2",
+                "feature_version": 3, "feature_count": 2568,
+                "extra_pins": (EMBER2024_DIR / "__init__.py", EMBER2024_DIR / "extractor.py",
+                               EMBER2024_DIR / "vendor" / "thrember" / "features.py",
+                               EMBER2024_DIR / "vendor" / "thrember" / "pefile_warnings.txt"),
+                "description": "Official EMBER2024_PE LightGBM static PE malware prediction, "
+                               "EMBER feature version 3 (read-only)"}
+    raise DetectorUnavailableError(f"unknown detector: {name!r} (expected ember2024 or ember2018)")
+
+
+def active_detector() -> str:
+    """The detector chosen by the trusted operator (env / CLI flag), never by the agent or the target."""
+    import os
+    name = (os.environ.get(DETECTOR_ENV) or DEFAULT_DETECTOR).strip().lower()
+    detector_spec(name)   # fail closed on an unknown name
+    return name
+
 
 class DetectorUnavailableError(Exception):
     """The TASK 05A model artifact is missing, unreadable, or digest-mismatched."""
@@ -58,30 +98,39 @@ def _sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def load_model_manifest() -> Dict[str, Any]:
-    """Load + verify the TASK 05A model artifact. Fail closed (no mock fallback)."""
-    if not MODEL_PATH.exists():
+def load_model_manifest(detector: Optional[str] = None) -> Dict[str, Any]:
+    """Load + verify the active detector's model artifact. Fail closed (no mock fallback)."""
+    spec = detector_spec(detector or active_detector())
+    model_path, manifest_path = Path(spec["model_path"]), Path(spec["manifest_path"])
+    if not model_path.exists():
         raise DetectorUnavailableError(
-            f"model artifact not found: {MODEL_PATH} "
-            f"(train it via research.independent_static_ml.train_lightgbm)")
-    if not MANIFEST_PATH.exists():
-        raise DetectorUnavailableError(f"model manifest not found: {MANIFEST_PATH}")
-    manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
-    computed = _sha256_file(MODEL_PATH)
+            f"model artifact not found: {model_path} "
+            f"(install it with: python -m dacn.install_model --detector {spec['name']} <model file>)")
+    if not manifest_path.exists():
+        raise DetectorUnavailableError(f"model manifest not found: {manifest_path}")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    computed = _sha256_file(model_path)
     if computed != manifest.get("model_sha256"):
         raise DetectorUnavailableError(
             f"model digest mismatch: file={computed} manifest={manifest.get('model_sha256')}")
-    if int(manifest.get("feature_count", 0)) != 2381:
-        raise DetectorUnavailableError("model manifest feature_count must be 2381")
+    if int(manifest.get("feature_count", 0)) != spec["feature_count"]:
+        raise DetectorUnavailableError(f"model manifest feature_count must be {spec['feature_count']}")
+    if int(manifest.get("feature_version", 0)) != spec["feature_version"]:
+        raise DetectorUnavailableError(f"model manifest feature_version must be {spec['feature_version']}")
+    threshold = (manifest.get("threshold_selection") or {}).get("primary_threshold")
+    if not isinstance(threshold, (int, float)) or isinstance(threshold, bool) or not 0.0 < threshold < 1.0:
+        raise DetectorUnavailableError(f"{spec['name']} threshold is not locked in {manifest_path.name}")
+    manifest = dict(manifest, detector=spec["name"])
     return manifest
 
 
-def _tool_spec(provider: Dict[str, Any]) -> Dict[str, Any]:
+def _tool_spec(provider: Dict[str, Any], det: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    det = det or detector_spec("ember2018")
     return {
-        "schema_version": "d0-v1", "tool_id": TOOL_ID, "tool_version": TOOL_VERSION,
+        "schema_version": "d0-v1", "tool_id": TOOL_ID, "tool_version": det["tool_version"],
         "capability": CAPABILITY,
-        "description": "Real EMBER v2 + LightGBM static PE malware prediction (read-only)",
-        "input_schema_id": "pe-predict-input-v1", "output_schema_id": "static-prediction-v1",
+        "description": det["description"],
+        "input_schema_id": det["input_schema_id"], "output_schema_id": det["output_schema_id"],
         "provider": provider,
         "effects": {"reads_target": True, "executes_foreign_code": False,
                     "writes_filesystem": False, "mutates_target": False,
@@ -111,38 +160,43 @@ def build_detector_backend(config: AppConfig, manifest: Optional[Dict[str, Any]]
     from orchestrator.pe_prediction_result import pe_prediction_result_from_execution
 
     config.ensure_dirs()
-    manifest = manifest or load_model_manifest()
+    # TASK 08 opt-in: source_format comes from Node B's format facet (trusted caller), never from the model.
+    if source_format not in ("RAW_PE", "EMBER_FEATURE_RECORD"):
+        raise ValueError("unknown source_format")
+    replay = source_format == "EMBER_FEATURE_RECORD"
+    # TASK 16: replay inputs are EMBER2018 feature records, so replay always uses the 2018 detector.
+    det_name = "ember2018" if replay else (manifest or {}).get("detector") or active_detector()
+    det = detector_spec(det_name)
+    manifest = manifest or load_model_manifest(det_name)
     model_id = manifest["model_id"]
     model_sha = manifest["model_sha256"]
     threshold = manifest["threshold_selection"]["primary_threshold"]
 
     interpreter = str(_adapter_interpreter())
-    # TASK 08 opt-in: source_format comes from Node B's format facet (trusted caller), never from the model.
-    if source_format not in ("RAW_PE", "EMBER_FEATURE_RECORD"):
-        raise ValueError("unknown source_format")
-    replay = source_format == "EMBER_FEATURE_RECORD"
     if replay and include_imports:
         raise ValueError("v3 imports tool has no EMBER_FEATURE_RECORD adapter")
-    script = str((RECORD_PREDICT_SCRIPT if replay else ADAPTER_SCRIPT).resolve())
-    model_path = str(MODEL_PATH.resolve())
+    script = str((RECORD_PREDICT_SCRIPT if replay else Path(det["adapter_script"])).resolve())
+    model_path = str(Path(det["model_path"]).resolve())
     # Fixed, trusted command. Model path + digest + id + threshold are installer-owned.
     command = (interpreter, "-I", script,
                "--model", model_path, "--expected-model-sha256", model_sha,
                "--model-id", model_id, "--threshold", repr(float(threshold)))
     # All code/data-bearing absolute paths are pinned so D5 verifies their digests.
-    pinned = (*map(str, _interpreter_pins()), script, model_path) + ((str(RECORD_FORMAT_MODULE.resolve()),) if replay else ())
+    pinned = (*map(str, _interpreter_pins()), script, model_path) + ((str(RECORD_FORMAT_MODULE.resolve()),) if replay else ()) \
+        + tuple(str(Path(p).resolve()) for p in det["extra_pins"])
     pins = [[p, _sha256_file(Path(p))] for p in pinned]
-    provider_id = RECORD_PROVIDER_ID if replay else PROVIDER_ID
-    adapter_id = RECORD_ADAPTER_ID if replay else ADAPTER_ID
-    adapter = PinnedAdapter(provider_id, TOOL_VERSION, adapter_id, command,
+    provider_id = RECORD_PROVIDER_ID if replay else det["provider_id"]
+    adapter_id = RECORD_ADAPTER_ID if replay else det["adapter_id"]
+    tool_version = det["tool_version"]
+    adapter = PinnedAdapter(provider_id, tool_version, adapter_id, command,
                             tuple((p, s) for p, s in pins))
 
     registry = ToolRegistry()
-    registry.register_tool(_tool_spec(adapter.provider()))
+    registry.register_tool(_tool_spec(adapter.provider(), det))
     installation = ProviderInstallation()
-    installation.install(provider_id=provider_id, version=TOOL_VERSION,
+    installation.install(provider_id=provider_id, version=tool_version,
                          adapter_id=adapter_id, command=command, pins=pins)
-    identities = {(TOOL_ID, TOOL_VERSION, provider_id)}
+    identities = {(TOOL_ID, tool_version, provider_id)}
     adapters = {TOOL_ID: partial(pe_prediction_result_from_execution,
                                 expected_model_id=model_id, expected_model_sha256=model_sha)}
     if include_imports:
@@ -183,17 +237,19 @@ def build_detector_backend(config: AppConfig, manifest: Optional[Dict[str, Any]]
                         bridge=CaseBridge(audit_ledger_root=config.ledgers_dir),
                         artifact_root=config.artifacts_dir, run_ledger_path=config.run_ledger_path,
                         result_adapters=adapters)
+    orch.dacn_detector = det["name"]   # TASK 16: run_static_prediction builds the call for the installed detector
     return registry, orch
 
 
 def _prediction_tool_call(case_id: str, revision: int, target_ref: Dict[str, Any],
-                          provider_id: str = PROVIDER_ID) -> Dict[str, Any]:
+                          provider_id: str = PROVIDER_ID, detector: str = "ember2018") -> Dict[str, Any]:
+    det = detector_spec(detector)
     return {
         "schema_version": "d0-v1",
         "call_id": "CALL-predict-" + uuid.uuid4().hex[:16],
         "case_id": case_id, "expected_revision": revision,
-        "tool_id": TOOL_ID, "tool_version": TOOL_VERSION, "provider_id": provider_id,
-        "target_ref": copy.deepcopy(target_ref), "arguments": {"feature_version": 2},
+        "tool_id": TOOL_ID, "tool_version": det["tool_version"], "provider_id": provider_id,
+        "target_ref": copy.deepcopy(target_ref), "arguments": prediction_arguments(detector),
         "reason": "TASK 05B deterministic static prediction",
         "requested_by": "workflow", "requested_at": datetime.now(timezone.utc).isoformat(),
         "budget": {"timeout_ms": 120000, "max_output_bytes": 262144},
@@ -206,9 +262,29 @@ def run_static_prediction(config: AppConfig, orch, case_file: Path, state: Mappi
 
     TASK 08: source_format (from Node B's format facet) selects the replay provider for a staged
     EMBER_FEATURE_RECORD; D4 still authorizes only the provider installed by the trusted backend."""
-    pid = RECORD_PROVIDER_ID if source_format == "EMBER_FEATURE_RECORD" else PROVIDER_ID
-    call = _prediction_tool_call(state["case_id"], state.get("revision", 1), state["target_ref"], pid)
+    replay = source_format == "EMBER_FEATURE_RECORD"
+    det = "ember2018" if replay else getattr(orch, "dacn_detector", None) or active_detector()
+    pid = RECORD_PROVIDER_ID if replay else detector_spec(det)["provider_id"]
+    call = _prediction_tool_call(state["case_id"], state.get("revision", 1), state["target_ref"], pid, det)
     return orch.run_tool_call(call, case_file)
+
+
+def prediction_arguments(detector: Optional[str] = None) -> Dict[str, Any]:
+    """Trusted ToolCall.arguments for static.pe_malware_predict under the given (default: active) detector."""
+    return {"feature_version": detector_spec(detector or active_detector())["feature_version"]}
+
+
+DETECTOR_FALSE_ALARM_NOTE_2024 = (
+    "Bộ phát hiện EMBER2024 (ngưỡng threshold-2024-v2, mốc FPR 1% trên tập test chính thức): "
+    "kỳ vọng báo nhầm khoảng 1% file sạch, riêng file .NET khoảng 2,5%; trên 134 file sạch của TASK 14 "
+    "(DEV) có 5 file bị báo nhầm. Nhận định của Agent chưa được chứng minh là lọc được báo nhầm.")
+
+
+def detector_note(pred: Optional[Mapping[str, Any]]) -> Optional[str]:
+    """Trusted, fixed text shown with an EMBER2024 verdict (TASK 16, Owner 2026-12-13). Not sent to the Agent."""
+    if pred and pred.get("detector") == "ember2024":
+        return DETECTOR_FALSE_ALARM_NOTE_2024
+    return None
 
 
 def read_prediction_evidence(state: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
@@ -365,7 +441,8 @@ def build_investigation_report(state: Mapping[str, Any], *, prediction_ev: Optio
         "model_provenance": {
             "model_id": model_manifest.get("model_id"),
             "model_sha256": model_manifest.get("model_sha256"),
-            "dataset": model_manifest.get("dataset", {}).get("name"),
+            "dataset": (model_manifest.get("dataset") or {}).get("name"),
+            "detector": model_manifest.get("detector"),
             "feature_version": model_manifest.get("feature_version"),
         },
         "notes": [
@@ -374,6 +451,13 @@ def build_investigation_report(state: Mapping[str, Any], *, prediction_ev: Optio
             "Chưa thực thi bất kỳ biện pháp xử lý nào (execution_status = NOT_EXECUTED).",
         ],
     }
+
+
+def _parser_text(extractor: Mapping[str, Any]) -> str:
+    """static-prediction-v1 (EMBER2018) names LIEF; v2 (EMBER2024) names its pefile parser."""
+    if extractor.get("parser"):
+        return str(extractor["parser"])
+    return f"LIEF {extractor.get('lief_version')}"
 
 
 def render_report_markdown(report: Mapping[str, Any]) -> str:
@@ -406,7 +490,7 @@ def render_report_markdown(report: Mapping[str, Any]) -> str:
         lines.append(f"- Model SHA-256: `{sp['model_sha256']}`")
         lines.append(f"- Feature: EMBER v{sp['feature_version']} ({sp['feature_count']} chiều), "
                      f"extractor {sp['extractor']['name']} {sp['extractor']['version']} "
-                     f"(LIEF {sp['extractor']['lief_version']})")
+                     f"({_parser_text(sp['extractor'])})")
         lines.append(f"- Parser status: {sp['parser_status']}")
         lines.append(f"- Evidence ID: `{sp['evidence_id']}`")
     else:

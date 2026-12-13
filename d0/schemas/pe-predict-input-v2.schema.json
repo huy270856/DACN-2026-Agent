@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/dacn/d0/pe-predict-input-v2.schema.json",
+  "title": "Static PE malware prediction input, EMBER2024 detector (ToolCall.arguments)",
+  "description": "ADDITIVE (TASK 16). Arguments for static.pe_malware_predict when the installed provider is the EMBER2024 detector (EMBER feature version 3). Same rules as pe-predict-input-v1: the model and its digest belong to the trusted installed provider, never to these arguments. Does not execute the target.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["feature_version"],
+  "properties": {
+    "feature_version": {"const": 3}
+  }
+}

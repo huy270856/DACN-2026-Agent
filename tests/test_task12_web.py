@@ -154,7 +154,9 @@ def test_web_layer_imports_no_core_write_or_analyzer_code():
                "dacn.user_jobs", "UserJobs", "dacn.work_lock", "WorkStore", "dacn.watch", "WatchManager", "dacn.investigation_jobs",
                "dacn.investigation_reports", "read_bound_report", "dacn.commands", "open_lab_control", "lab_snapshot",
                # TASK 15C: live quarantine goes through dacn.commands (like the lab), never dacn.mvp / D8 in web code
-               "QuarantineRefused", "quarantine_confirm", "quarantine_request", "quarantine_restore"}
+               "QuarantineRefused", "quarantine_confirm", "quarantine_request", "quarantine_restore",
+               # TASK 16: fixed false-alarm text for EMBER2024 verdicts, read-only, through dacn.commands
+               "detector_note"}
     local = {p.stem for p in WEB.glob("*.py")}
     for p in WEB.glob("*.py"):
         for name in _imports(p):

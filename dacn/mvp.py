@@ -67,7 +67,7 @@ def _journal(config, entry: Dict[str, Any]) -> None:   # append-only; readers sk
 
 
 # ----------------------------------------------------------------------------------------------- scan cache
-SCAN_CACHE_VERSION = "scan-cache-v2"   # TASK 13: SLM manifest digest/runtime/config snapshots; v1 entries miss
+SCAN_CACHE_VERSION = "scan-cache-v3"   # TASK 16: + detector name/threshold (EMBER2024 default); v2 (TASK 13) entries miss
 
 
 def _ollama_identity(cfg) -> Optional[Dict[str, Any]]:
@@ -148,9 +148,11 @@ def cache_components(path: str) -> Optional[Dict[str, Any]]:
         identity = _ollama_identity(cfg)
         if identity is None:
             return None
-        manifest = json.loads(inv.MANIFEST_PATH.read_text(encoding="utf-8"))
+        det = inv.detector_spec(inv.active_detector())   # TASK 16: key on the detector actually installed
+        manifest = json.loads(Path(det["manifest_path"]).read_text(encoding="utf-8"))
         detector = manifest["model_sha256"]
-    except (OSError, ValueError, KeyError, TypeError):
+        detector_threshold = manifest["threshold_selection"]["primary_threshold"]
+    except (OSError, ValueError, KeyError, TypeError, inv.DetectorUnavailableError):
         return None
     return {"cache_version": SCAN_CACHE_VERSION, "target_sha256": _sha256_file(path),
             "path": os.path.normcase(str(Path(path).resolve())), "motw_sha256": _motw_digest(path),
@@ -158,6 +160,7 @@ def cache_components(path: str) -> Optional[Dict[str, Any]]:
             "decoding": asdict(DecodingOptions(seed=42, num_ctx=12288)),
             "v4_config": asdict(V4Config(retrieval_mode="QUERY", contract_version="4.3")),
             "v5_config": asdict(v5_judge.V52_CONFIG), "detector_model_sha256": detector,
+            "detector": det["name"], "detector_threshold": detector_threshold,
             "rules": structure_rules.RULES_VERSION_14, "absence_rules": verifier.ABSENCE_RULES_VERSION,
             "policy": f"{action_policy.POLICY_V21}/{action_policy.FLAG_CLASSES_VERSION}",
             "contract": f"{contract.VERSION_52}/{v5_judge.V52_CONFIG.version}"}

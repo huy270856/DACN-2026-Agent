@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 import sys
 from dataclasses import replace
@@ -34,6 +35,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="dacn", description="DACN unified application CLI")
     parser.add_argument("--home", default=None,
                         help="Application storage root (default: $DACN_HOME or ./dacn_data). "
+                             "Place before the subcommand.")
+    parser.add_argument("--detector", choices=("ember2024", "ember2018"), default=None,
+                        help="Static detector (TASK 16). Default: $DACN_DETECTOR or ember2024. "
                              "Place before the subcommand.")
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -124,6 +128,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
+    if args.detector:   # trusted operator choice; child workers (dashboard jobs) inherit it through the environment
+        os.environ["DACN_DETECTOR"] = args.detector
     if args.command not in ("scan", "investigate"):
         return _main(argv)
     from dacn.work_lock import WorkStore

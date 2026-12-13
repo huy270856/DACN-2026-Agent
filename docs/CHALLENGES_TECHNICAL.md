@@ -140,3 +140,12 @@ Mỗi mục: Task · Vấn đề · Nguyên nhân · Cách xử lý · Bài họ
 - **Cách xử lý:** sửa scorer giữ FAILED trong denominator, global execution seal và regression tests trước primary run. Giữ toàn bộ v1 raw/NO-GO. Một corrective DEV protocol dùng explicit claim IDs, per-request enum và exact-binding validator; fresh controlled anchor instances/keys được freeze trước inference, semantic rubric/models/token budgets giữ nguyên. Không repair verdict hay tune sealed set.
 - **Bằng chứng:** 35 targeted tests PASS; v1 Gemma 14/24, Phi 0/24 strict score. Corrective 64 calls đều binding-valid, Gemma 21/24 nhưng critical FA 2/7, Phi 17/24 nên panel vẫn NO-GO. Không có primary semantic bulk ratings; không lấy agreement làm truth. Xem `evaluation/local_ai_poc/REPORT.md` và frozen runtime references.
 - **Trạng thái:** RESOLVED về engineering binding/seal/accounting; semantic judge fitness NO-GO, expert human validation NOT_RUN. Không đổi production hoặc historical research artifacts; không suy corrective DEV thành independent confirmation.
+
+## T14. Tập test chính thức EMBER2024 liệt kê mỗi file hai lần
+- **Task:** 16, 2026-12-13.
+- **Vấn đề:** JSONL của `Win32/Win64/Dot_Net_test.zip` (HF revision `3d23efef`) có 1.080.000 dòng, trong khi README ghi 540.000 file. Mỗi sha xuất hiện hai lần, cùng nhãn và cùng feature, chỉ khác trường capa `caps`. Lần chạy ngưỡng đầu tiên đếm đôi: mẫu số gấp đôi và khoảng tin cậy hẹp sai. Ngưỡng gần như không đổi vì các bản trùng đi thành cặp.
+- **Cách xử lý:**
+  - Script `task16-threshold-v2-script-v2` khử trùng theo sha256: giữ dòng đầu, và dừng nếu bản trùng khác nhãn hoặc khác feature. Số dòng trùng được ghi theo từng file.
+  - Kết quả của v1 không được dùng.
+- **Bằng chứng:** `evaluation/task16/threshold_v2_results.json` (`duplicate_rows` = 360.006 / 120.007 / 60.047; còn lại 539.940 file).
+- **Trạng thái:** RESOLVED.
