@@ -146,6 +146,8 @@ class Api:
                         "quarantine_restore": {"request_id", "confirm"}})
         allowed.update({"lab_request":{"case_id","action","idempotency_key","restores_receipt_id"},
                         "lab_perform":{"action_id"},"lab_recovery":{"action_id"},"lab_deliver":{"receipt_id"}})
+        if operation in ("scans_delete", "jobs_clear"):
+            return self._delete_command(operation, body)
         if not isinstance(body, dict) or operation not in allowed or set(body) != allowed[operation]:
             raise ApiError(400, "BAD_COMMAND", "Tham số thao tác không hợp lệ.")
         try:
@@ -189,6 +191,34 @@ class Api:
             return {"job": jobs.cancel(body["job_id"])}
         except (ValueError, OSError, RuntimeError) as exc:
             raise ApiError(409, "COMMAND_REFUSED", "Không thực hiện được thao tác: " + clean(str(exc), 240)) from exc
+
+    DELETE_IDS_PER_REQUEST = 100   # also keeps the JSON body under the 4 KiB command limit
+
+    def _delete_command(self, operation, body):
+        """TASK 18A: delete scan results / clear finished jobs. Ids are validated here (400), refusals come per item."""
+        from dacn.commands import DeleteRefused, clear_finished_jobs, delete_scans
+        if operation == "jobs_clear":
+            if body != {}:
+                raise ApiError(400, "BAD_COMMAND", "Tham số thao tác không hợp lệ.")
+            return {"jobs_removed": clear_finished_jobs(self.config)}
+        if not isinstance(body, dict) or set(body) not in ({"scan_ids"}, {"all"}):
+            raise ApiError(400, "BAD_COMMAND", "Tham số thao tác không hợp lệ.")
+        ids = body.get("scan_ids")
+        if "all" in body:
+            if body["all"] is not True:
+                raise ApiError(400, "BAD_COMMAND", "Tham số thao tác không hợp lệ.")
+        elif (not isinstance(ids, list) or not 1 <= len(ids) <= self.DELETE_IDS_PER_REQUEST
+              or not all(isinstance(x, str) and SCAN_ID.fullmatch(x) for x in ids)):
+            raise ApiError(400, "BAD_SCAN_ID", "Mã kết quả không hợp lệ.")
+        active = self.jobs.active_case()
+        try:
+            return delete_scans(self.config, ids, all="all" in body, busy_cases={active} if active else set())
+        except DeleteRefused as exc:
+            if str(exc) == "BAD_ID":
+                raise ApiError(400, "BAD_SCAN_ID", "Mã kết quả không hợp lệ.") from exc
+            raise ApiError(409, "COMMAND_REFUSED", "Không xóa được: " + clean(str(exc), 240)) from exc
+        except (OSError, ValueError, RuntimeError) as exc:
+            raise ApiError(409, "COMMAND_REFUSED", "Không xóa được: " + clean(str(exc), 240)) from exc
 
     def _quarantine_command(self, operation, body):
         """TASK 15C. The dashboard user clicks and types the confirm code; D8 records the OS account running this

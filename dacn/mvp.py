@@ -719,6 +719,37 @@ def _request_lock(config, request_id):
         os.close(fd)
 
 
+@contextmanager
+def _case_op_lock(config, case_id: str, wait_s: float = 10.0):
+    """TASK 18A review M1: serialises deleting a case with creating / approving a quarantine request for it.
+    OS byte-range lock (released if the process dies). Loser waits up to wait_s, then CASE_BUSY with no effect."""
+    if not isinstance(case_id, str) or not cm.CASE_RE.fullmatch(case_id):
+        raise MvpError("BAD_ID")
+    fd = os.open(_dir(config, "locks") / f"{case_id}.lock", os.O_RDWR | os.O_CREAT)
+    locked, end = False, time.monotonic() + wait_s
+    try:
+        while not locked:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                locked = True
+            except OSError as exc:
+                if time.monotonic() >= end:
+                    raise MvpError("CASE_BUSY: the case is being deleted or changed") from exc
+                time.sleep(0.05)
+        yield
+    finally:
+        if locked and os.name == "nt":
+            import msvcrt
+            os.lseek(fd, 0, 0)
+            msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+        os.close(fd)
+
+
 def _confirm_text(action: str, q, code: str) -> str:
     procs = "\n".join(f"  - {p.get('name')} (PID {p['pid']})" for p in q["processes"]) or "  (none)"
     if action == "QUARANTINE_FILE":
@@ -770,6 +801,13 @@ def _proc_view(procs) -> List[Dict[str, Any]]:
 
 def request_quarantine(config, case_id: str, *, requester: str, reason: Optional[str] = None,
                        requester_subject: Optional[str] = None) -> Dict[str, Any]:
+    with _case_op_lock(config, case_id):   # TASK 18A M1: never races a delete of this case
+        return _request_quarantine(config, case_id, requester=requester, reason=reason,
+                                   requester_subject=requester_subject)
+
+
+def _request_quarantine(config, case_id: str, *, requester: str, reason: Optional[str] = None,
+                        requester_subject: Optional[str] = None) -> Dict[str, Any]:
     """PENDING D8 request to quarantine the scanned file (trusted code only). The effect summary - file path and the
     processes that will be stopped - is part of the approved action digest."""
     from response.prevention.live import LiveError, QuarantineRequest
@@ -868,18 +906,19 @@ def _approve_quarantine(config, rec, *, confirm, authenticator, confirmer=None) 
         raise MvpError("REQUEST_ALREADY_USED (journal): approvals are single-use")
     _native_ok(config, confirmer, "QUARANTINE_FILE", rec)
     event = svc.record_decision(req, "APPROVED", authenticator or LocalOsAuthenticator())
-    state = cm.validate_case(cm.read_json(cm.case_path(config.cases_dir, req["case_id"])))
-    try:   # D8 verification before any effect: decision, binding, digest, expiry, current revision
-        svc.authorize_response(state, {"action": "QUARANTINE_FILE", "request_id": rid}, req, event, InMemoryKeyProvider())
-    except TrustError as exc:
-        rec["state"] = "REJECTED_BY_D8"
-        _save(config, rec)
-        _journal(config, {"op": "approve", "request_id": rid, "outcome": "REJECTED_BY_D8", "reason": str(exc)})
-        raise MvpError(f"D8_REJECTED: {exc}") from exc
-    approver = event["authenticated_subject"]
-    same = approver == rec["requester_subject"]
-    rec.update(state="APPROVED_USED", event=dict(event, same_subject_approval=same), approver=approver, mode="live")
-    _save(config, rec)   # single use is durable BEFORE the effect
+    with _case_op_lock(config, req["case_id"]):   # TASK 18A M1: the case cannot be deleted between check and APPROVED_USED
+        state = cm.validate_case(cm.read_json(cm.case_path(config.cases_dir, req["case_id"])))
+        try:   # D8 verification before any effect: decision, binding, digest, expiry, current revision
+            svc.authorize_response(state, {"action": "QUARANTINE_FILE", "request_id": rid}, req, event, InMemoryKeyProvider())
+        except TrustError as exc:
+            rec["state"] = "REJECTED_BY_D8"
+            _save(config, rec)
+            _journal(config, {"op": "approve", "request_id": rid, "outcome": "REJECTED_BY_D8", "reason": str(exc)})
+            raise MvpError(f"D8_REJECTED: {exc}") from exc
+        approver = event["authenticated_subject"]
+        same = approver == rec["requester_subject"]
+        rec.update(state="APPROVED_USED", event=dict(event, same_subject_approval=same), approver=approver, mode="live")
+        _save(config, rec)   # single use is durable BEFORE the effect
     engine = _live_engine(config)
     qreq = QuarantineRequest(req["action_id"], q["case_id"], q["target_path"], q["target_sha256"], approver)
     receipt = None
@@ -978,3 +1017,274 @@ def _restore_quarantine(config, rec, *, confirm, authenticator, confirmer=None) 
                       "receipt_id": receipt and receipt["receipt_id"], "audit": audit["state"]})
     return {"request_id": rid, "by": event["authenticated_subject"], "result": result,
             "receipt_id": receipt and receipt["receipt_id"], "audit": audit}
+
+
+# ----------------------------------------------------------------------------------------------- delete scans (TASK 18A)
+DELETE_MAX_IDS = 500
+_SCAN_RE = re.compile(r"SCAN-[0-9a-f]{16}")
+_RUN_RE = re.compile(r"RUN-[0-9a-f]{32}")
+_COL_RE = re.compile(r"COL-[0-9a-f]{32}")
+_REPORT_RE = re.compile(r"(CASE-[0-9a-f]{32})-v5-[0-9a-f]{8}\.(json|md)")
+_ACTIVE_JOB = ("QUEUED", "RUNNING", "STOPPING")
+REASON_VI = {"QUARANTINE_ACTIVE": "Có yêu cầu cách ly đang chờ hoặc file đang trong kho cách ly. Hãy Khôi phục trước.",
+             "JOB_RUNNING": "Đang có tác vụ quét hoặc AI chạy. Hãy chờ xong.",
+             "CASE_LOCKED": "Hồ sơ đang được ghi.",
+             "REQUESTS_UNREADABLE": "Không đọc được danh sách yêu cầu cách ly nên không xóa.",
+             "LAB_BLOCK_ACTIVE": "File đang bị chặn trong môi trường lab. Hãy gỡ chặn trước.",
+             "NOT_FOUND": "Không còn kết quả này."}
+
+
+def _contained(parent: Path, name: str, pattern) -> Optional[Path]:
+    """parent/name only if the id matches, nothing on the way is a link/junction and it resolves under parent."""
+    if not isinstance(name, str) or not pattern.fullmatch(name):
+        raise MvpError("BAD_ID")
+    p = parent / name
+    if not os.path.lexists(p):
+        return None
+    if p.is_symlink() or os.path.isjunction(p) or parent.is_symlink() or os.path.isjunction(parent):
+        raise MvpError(f"LINK_REFUSED: {parent.name}/{name}")
+    if p.resolve(strict=True).parent != parent.resolve(strict=True):
+        raise MvpError(f"OUTSIDE_PARENT: {parent.name}/{name}")
+    return p
+
+
+def _remove(p: Optional[Path]) -> None:
+    import shutil
+    if p is None:
+        return
+    if p.is_dir():
+        shutil.rmtree(p)   # 3.12: inner links/junctions are unlinked, never followed
+    else:
+        p.unlink()
+
+
+def _home_dir(config, name: str) -> Path:
+    home = Path(config.home).resolve(strict=True)
+    d = home / name
+    if os.path.lexists(d) and (d.is_symlink() or os.path.isjunction(d) or d.resolve().parent != home):
+        raise MvpError(f"LINK_REFUSED: {name}")
+    return d
+
+
+def _case_refs(state) -> tuple:
+    runs, cols = set(), set(c for c in state.get("collection_ids") or [] if isinstance(c, str) and _COL_RE.fullmatch(c))
+    def walk(x):
+        if isinstance(x, dict):
+            for k, v in x.items():
+                if k == "tool_run_id" and isinstance(v, str) and _RUN_RE.fullmatch(v):
+                    runs.add(v)
+                walk(v)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v)
+    walk(state.get("tool_runs")); walk(state.get("evidence")); walk(state.get("action_history"))
+    return runs, cols
+
+
+def _quarantine_busy_cases(config) -> set:
+    """Cases whose quarantine/prevention request is live, applied (file in the vault) or uncertain. Unreadable -> raise."""
+    busy = set()
+    for p in sorted(_dir(config, "requests").glob("APR-*.json")):
+        r = cm.read_json(p)
+        sub = r.get("quarantine") or r.get("block") or {}
+        state, exp = r["state"], datetime.fromisoformat(r["request"]["expires_at"])
+        if (state == "PENDING" and exp > datetime.now(timezone.utc)) or state in ("APPROVED_USED", "MANUAL_CHECK_REQUIRED"):
+            busy.add(sub["case_id"])
+    return busy
+
+
+def _lab_block_active(config, cid) -> bool:
+    """Review M2: a LAB_REAL block needs its case for rollback. Read-only snapshot; unreadable -> treated as active."""
+    if not (Path(config.home) / "lab-control" / "control.sqlite3").is_file():
+        return False
+    try:
+        from dacn.commands import lab_snapshot
+        return any(a.get("active_block") for a in lab_snapshot(config, cid).get("actions", []))
+    except Exception:
+        return True
+
+
+def _job_rows(config):
+    from dacn.work_lock import WorkStore
+    store = WorkStore(config.home)
+    with store.read() as db:
+        try:
+            return [(row["id"], row["state"], json.loads(row["payload"])) for row in
+                    db.execute("SELECT id, state, payload FROM user_jobs").fetchall()]
+        except Exception as exc:
+            if "no such table" in str(exc):
+                return []
+            raise
+
+
+def clear_finished_jobs(config, case_ids: Optional[set] = None) -> int:
+    """Remove finished user jobs (all, or AI jobs of the given cases). Active jobs are never touched."""
+    from dacn.user_jobs import TERMINAL
+    from dacn.work_lock import WorkStore
+    rows = _job_rows(config)
+    ids = [jid for jid, st, pl in rows if st in TERMINAL and
+           (case_ids is None or pl.get("case_id") in case_ids)]
+    if ids:
+        with WorkStore(config.home).tx() as db:
+            for jid in ids:
+                db.execute("DELETE FROM user_jobs WHERE id=? AND state IN (%s)" % ",".join("?" * len(TERMINAL)),
+                           (jid, *sorted(TERMINAL)))
+    return len(ids)
+
+
+def _delete_case_data(config, cid, cases_dir, cols_dir, arts_dir, reports_dir) -> None:
+    case_dir = _contained(cases_dir, cid, cm.CASE_RE)
+    runs, cols = set(), set()
+    if case_dir is not None and (case_dir / "case_state.json").exists():
+        state = cm.read_json(case_dir / "case_state.json")
+        if state.get("case_id") != cid:
+            raise MvpError("CASE_ID_MISMATCH")
+        runs, cols = _case_refs(state)
+    if arts_dir.is_dir():
+        for d in arts_dir.iterdir():
+            if _RUN_RE.fullmatch(d.name) and d.name not in runs and (d / "execution_receipt.json").is_file():
+                try:
+                    if json.loads((d / "execution_receipt.json").read_text(encoding="utf-8")).get("case_id") == cid:
+                        runs.add(d.name)
+                except (OSError, ValueError):
+                    pass
+    for run in sorted(runs):
+        d = _contained(arts_dir, run, _RUN_RE)
+        if d is not None and (d / "execution_receipt.json").is_file():
+            try:
+                owner = json.loads((d / "execution_receipt.json").read_text(encoding="utf-8")).get("case_id")
+            except (OSError, ValueError):
+                owner = cid
+            if owner != cid:
+                continue   # not certainly this case's run
+        _remove(d)
+    for col in sorted(cols):
+        _remove(_contained(cols_dir, col, _COL_RE))
+    if reports_dir.is_dir():
+        for f in reports_dir.iterdir():
+            m = _REPORT_RE.fullmatch(f.name)
+            if m and m.group(1) == cid:
+                _remove(_contained(reports_dir, f.name, _REPORT_RE))
+    _remove(case_dir)
+
+
+def delete_scans(config, scan_ids: Optional[List[str]] = None, *, all: bool = False, busy_cases=()) -> Dict[str, Any]:
+    """TASK 18A: permanently delete scan results and the runtime data that belongs only to them.
+
+    Keeps the append-only journal/run ledger, per-case D0 audit ledgers, quarantine vault and requests.
+    Refuses (fail-closed, per item) live/applied quarantine, running jobs and locked cases."""
+    scans_dir = _dir(config, "scans")
+    if all:
+        if scan_ids:
+            raise MvpError("BAD_ID")
+        scan_ids = sorted(p.stem for p in scans_dir.glob("SCAN-*.json") if _SCAN_RE.fullmatch(p.stem))
+    if not isinstance(scan_ids, list) or not scan_ids or (not all and len(scan_ids) > DELETE_MAX_IDS):
+        raise MvpError("BAD_ID")
+    for s in scan_ids:
+        if not isinstance(s, str) or not _SCAN_RE.fullmatch(s):
+            raise MvpError("BAD_ID")
+    scan_ids = list(dict.fromkeys(scan_ids))
+
+    records = {}
+    for p in scans_dir.glob("SCAN-*.json"):
+        try:
+            records[p.stem] = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            records[p.stem] = {}
+    try:
+        quarantined = _quarantine_busy_cases(config)
+    except (OSError, ValueError, KeyError, TypeError):
+        quarantined = None
+    rows = _job_rows(config)
+    scan_running = any(st in _ACTIVE_JOB and pl.get("schema_version") == "user-scan-command-v1" for _, st, pl in rows)
+    ai_cases = {pl.get("case_id") for _, st, pl in rows if st in _ACTIVE_JOB} | set(busy_cases)
+
+    deleted, skipped, errors = [], [], []
+    def refuse(sid, code):
+        skipped.append({"scan_id": sid, "reason": code, "reason_text": REASON_VI[code]})
+    todo = []
+    for sid in scan_ids:
+        if sid not in records:
+            refuse(sid, "NOT_FOUND"); continue
+        cid = records[sid].get("case_id")
+        cid = cid if isinstance(cid, str) and cm.CASE_RE.fullmatch(cid) else None
+        if quarantined is None:
+            refuse(sid, "REQUESTS_UNREADABLE")
+        elif scan_running or (cid and cid in ai_cases):
+            refuse(sid, "JOB_RUNNING")
+        elif cid and cid in quarantined:
+            refuse(sid, "QUARANTINE_ACTIVE")
+        elif cid and os.path.lexists(config.cases_dir / cid / "case_state.json.lock"):
+            refuse(sid, "CASE_LOCKED")
+        else:
+            todo.append((sid, cid))
+
+    removed_cases = []
+    cases_dir, cols_dir, arts_dir, reports_dir = (_home_dir(config, n) for n in ("cases", "collections", "artifacts", "reports"))
+    cache_dir = _dir(config, "scan_cache")
+    gone = {sid for sid, _ in todo}
+    cases = sorted({cid for _, cid in todo if cid})
+    blocked = {}   # case -> reason found on the re-check under the case lock
+    for cid in cases:
+        try:
+            with _case_op_lock(config, cid):
+                # Re-check under the lock (review M1): a request / job / scan may have appeared since the snapshot.
+                try:
+                    if cid in _quarantine_busy_cases(config):
+                        blocked[cid] = "QUARANTINE_ACTIVE"; continue
+                except (OSError, ValueError, KeyError, TypeError):
+                    blocked[cid] = "REQUESTS_UNREADABLE"; continue
+                if _lab_block_active(config, cid):
+                    blocked[cid] = "LAB_BLOCK_ACTIVE"; continue
+                rows = _job_rows(config)
+                if any(st in _ACTIVE_JOB and (pl.get("case_id") == cid or pl.get("schema_version") == "user-scan-command-v1")
+                       for _, st, pl in rows) or cid in set(busy_cases):
+                    blocked[cid] = "JOB_RUNNING"; continue
+                if os.path.lexists(config.cases_dir / cid / "case_state.json.lock"):
+                    blocked[cid] = "CASE_LOCKED"; continue
+                def referenced():
+                    for p in scans_dir.glob("SCAN-*.json"):
+                        if p.stem in gone:
+                            continue
+                        try:
+                            if json.loads(p.read_text(encoding="utf-8")).get("case_id") == cid:
+                                return True
+                        except (OSError, ValueError):
+                            return True   # unreadable record: cannot prove it does not point here
+                    return False
+                if referenced():
+                    continue   # shared case: only the SCAN records go
+                # Drop cache entries, so no new cache hit can point a fresh SCAN here; then look once more.
+                for f in cache_dir.glob("*.json"):
+                    try:
+                        entry = json.loads(f.read_text(encoding="utf-8"))
+                    except (OSError, ValueError):
+                        continue
+                    if (entry.get("record") or {}).get("case_id") == cid:
+                        _remove(_contained(cache_dir, f.name, re.compile(r"[0-9a-f]{64}\.json")))
+                if referenced():
+                    continue
+                _delete_case_data(config, cid, cases_dir, cols_dir, arts_dir, reports_dir)
+                removed_cases.append(cid)
+        except (OSError, MvpError, ValueError) as exc:
+            errors.append({"case_id": cid, "error": f"{type(exc).__name__}: {str(exc)[:200]}"})
+    failed_cases = {e["case_id"] for e in errors if "case_id" in e}
+    # SCAN records last (review L1): a failure above never leaves case data without its record.
+    for sid, cid in todo:
+        if cid in blocked:
+            refuse(sid, blocked[cid]); continue
+        if cid in failed_cases:
+            continue
+        try:
+            _remove(_contained(scans_dir, sid + ".json", re.compile(r"SCAN-[0-9a-f]{16}\.json")))
+            deleted.append(sid)
+        except (OSError, MvpError) as exc:
+            errors.append({"scan_id": sid, "error": f"{type(exc).__name__}: {str(exc)[:200]}"})
+    jobs_removed = clear_finished_jobs(config, set(removed_cases)) if removed_cases else 0
+    if all and not errors:
+        jobs_removed += clear_finished_jobs(config)
+    _journal(config, {"op": "SCANS_DELETED", "count": len(deleted), "scan_ids": deleted, "cases": removed_cases,
+                      "skipped": [{"scan_id": s["scan_id"], "reason": s["reason"]} for s in skipped],
+                      "errors": len(errors)})
+    return {"deleted": deleted, "skipped": skipped, "errors": errors, "cases_removed": removed_cases,
+            "jobs_removed": jobs_removed}

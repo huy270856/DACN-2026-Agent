@@ -52,6 +52,9 @@ export const submitScan = (selection_id, mode, limit, idempotency_key) =>
 export const cancelUserJob = (job_id) => userCommand("/jobs/cancel", { job_id });
 export const startWatch = (selection_id,mode,idempotency_key) => userCommand("/watches/start",{selection_id,mode,idempotency_key});
 export const stopWatch = (watch_id) => userCommand("/watches/stop",{watch_id});
+export const deleteScans = (scan_ids) => userCommand("/scans/delete", { scan_ids });
+export const deleteAllScans = () => userCommand("/scans/delete", { all: true });
+export const clearFinishedJobs = () => userCommand("/jobs/clear", {});
 export const quarantineRequest = (case_id) => userCommand("/quarantine/request", { case_id });
 export const quarantineApprove = (request_id, confirm) => userCommand("/quarantine/approve", { request_id, confirm });
 export const quarantineRestore = (request_id, confirm) => userCommand("/quarantine/restore", { request_id, confirm });

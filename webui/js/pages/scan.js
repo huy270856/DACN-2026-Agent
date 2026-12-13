@@ -1,5 +1,7 @@
-import { pickTarget, submitScan, getUserJobs, cancelUserJob, getWatches, startWatch, stopWatch } from "../api.js";
-import { emptyState, h, icon, notice, pageHeader, pill, progress, raw } from "../ui.js";
+import { pickTarget, submitScan, getUserJobs, cancelUserJob, getWatches, startWatch, stopWatch, clearFinishedJobs } from "../api.js";
+import { emptyState, h, icon, notice, pageHeader, pill, progress, raw, toast } from "../ui.js";
+
+const FINISHED = new Set(["COMPLETED", "PARTIAL", "FAILED", "CANCELLED", "INTERRUPTED"]);
 
 const STATES = { QUEUED: "Đang chờ", RUNNING: "Đang quét", STOPPING: "Đang chờ dừng",
   COMPLETED: "Đã xong", PARTIAL: "Xong, có file lỗi", FAILED: "Không quét được",
@@ -172,12 +174,23 @@ export function scanPage(root) {
       const signature = JSON.stringify(data.jobs);
       if (signature !== seen) {
         seen = signature;
+        clearBtn.disabled = !data.jobs.some((j) => FINISHED.has(j.state));
         jobsBox.replaceChildren(...(data.jobs.length ? data.jobs.map(jobCard)
           : [emptyState("clock", "Chưa có lượt quét nào", "Chọn file hoặc thư mục ở trên để bắt đầu.")]));
       }
     } catch (e) { if (!gone) error(e); }
     if (!gone) timer = setTimeout(loadJobs, 2000);
   }
+
+  // TASK 18A: only finished jobs are removed; running/queued ones stay. Scan results stay on the Results page.
+  const clearBtn = h("button", { type: "button", disabled: true, onclick: async () => {
+    clearBtn.disabled = true;
+    try {
+      const r = await clearFinishedJobs();
+      toast(`Đã dọn ${r.jobs_removed} tác vụ đã xong. Kết quả quét vẫn còn ở trang Kết quả.`);
+    } catch (e) { toast(e.message, "error"); }
+    seen = ""; loadJobs();
+  } }, icon("cross"), "Xóa tác vụ đã xong");
 
   root.append(pageHeader("Quét", "File chỉ được đọc, không được chạy và không gửi ra ngoài máy."),
     h("section", { class: "card stack" },
@@ -186,7 +199,7 @@ export function scanPage(root) {
       limitRow,
       h("div", { class: "row" }, start, watch), feedback),
     h("h2", { class: "section-title" }, "Thư mục đang theo dõi"), watchesBox,
-    h("h2", { class: "section-title" }, "Lượt quét gần đây"), jobsBox);
+    h("div", { class: "row section-row" }, h("h2", { class: "section-title" }, "Lượt quét gần đây"), clearBtn), jobsBox);
   showTarget(); loadJobs();
   return () => { gone = true; clearTimeout(timer); };
 }

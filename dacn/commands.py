@@ -131,3 +131,20 @@ def detector_note(pred):
     """TASK 16: trusted false-alarm note for an EMBER2024 verdict (read-only text; web reaches it only through here)."""
     from dacn.investigation import detector_note as _note
     return _note(pred)
+
+
+class DeleteRefused(ValueError):
+    """TASK 18A: the whole delete request was refused (bad ids or an unsafe path)."""
+
+
+def delete_scans(config, scan_ids=None, *, all=False, busy_cases=()):
+    from . import mvp
+    try:
+        return mvp.delete_scans(config, scan_ids, all=all, busy_cases=busy_cases)
+    except mvp.MvpError as exc:
+        raise DeleteRefused(str(exc)) from exc
+
+
+def clear_finished_jobs(config):
+    from . import mvp
+    return mvp.clear_finished_jobs(config)
