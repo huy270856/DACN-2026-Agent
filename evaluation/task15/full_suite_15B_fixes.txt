@@ -1,0 +1,126 @@
+FFF..................................................................... [  3%]
+........................................................................ [  7%]
+........................................................................ [ 10%]
+........................................................................ [ 14%]
+........................................................................ [ 18%]
+........................................................................ [ 21%]
+........................................................................ [ 25%]
+........................................................................ [ 29%]
+........................................................................ [ 32%]
+..........s............................................................. [ 36%]
+..........................s............................................. [ 40%]
+.........................................s.............................. [ 43%]
+......................................................................................... [ 48%]
+.......................................................................................................... [ 53%]
+...........................................................s............ [ 57%]
+........................................................................ [ 61%]
+........................................................................ [ 64%]
+............................F........................................ [ 68%]
+................................................................... [ 71%]
+........................................................................ [ 75%]
+........................................................................ [ 79%]
+........................................................................ [ 82%]
+............................ss.......................................... [ 86%]
+........................................................................ [ 90%]
+........................................................................ [ 93%]
+........................................................................ [ 97%]
+.................................................                        [100%]
+================================== FAILURES ===================================
+_______________________ test_malformed_never_admitted[] _______________________
+
+data = b''
+
+    @pytest.mark.parametrize('data', [b'', b'plain text', b'MZ'+b'\0'*62])
+    def test_malformed_never_admitted(data):
+>       assert admit(data) != 'OK'
+               ^^^^^^^^^^^
+
+evaluation\ember2024_poc\tests\test_harness.py:10: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+data = b''
+
+    def admit(data):
+>       import pefile
+E       ModuleNotFoundError: No module named 'pefile'
+
+evaluation\ember2024_poc\run.py:31: ModuleNotFoundError
+__________________ test_malformed_never_admitted[plain text] __________________
+
+data = b'plain text'
+
+    @pytest.mark.parametrize('data', [b'', b'plain text', b'MZ'+b'\0'*62])
+    def test_malformed_never_admitted(data):
+>       assert admit(data) != 'OK'
+               ^^^^^^^^^^^
+
+evaluation\ember2024_poc\tests\test_harness.py:10: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+data = b'plain text'
+
+    def admit(data):
+>       import pefile
+E       ModuleNotFoundError: No module named 'pefile'
+
+evaluation\ember2024_poc\run.py:31: ModuleNotFoundError
+_ test_malformed_never_admitted[MZ\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00] _
+
+data = b'MZ\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x...00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00'
+
+    @pytest.mark.parametrize('data', [b'', b'plain text', b'MZ'+b'\0'*62])
+    def test_malformed_never_admitted(data):
+>       assert admit(data) != 'OK'
+               ^^^^^^^^^^^
+
+evaluation\ember2024_poc\tests\test_harness.py:10: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+data = b'MZ\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x...00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00'
+
+    def admit(data):
+>       import pefile
+E       ModuleNotFoundError: No module named 'pefile'
+
+evaluation\ember2024_poc\run.py:31: ModuleNotFoundError
+___________________________ test_v43_cli_path_mock ____________________________
+
+cfg = AppConfig(home=WindowsPath('C:/Users/Admin/AppData/Local/Temp/pytest-of-Admin/pytest-567/test_v43_cli_path_mock0/home'...s_dir=WindowsPath('C:/Users/Admin/AppData/Local/Temp/pytest-of-Admin/pytest-567/test_v43_cli_path_mock0/home/ledgers'))
+
+    def test_v43_cli_path_mock(cfg):
+        res = v43.investigate(cfg, file=str(WHOAMI), planner=Mock08())
+        assert res["overall_status"] == "COMPLETED" and res["agent_mode"] == "v4.3"
+        assert res["summary"][0].startswith("K\u1ebft lu\u1eadn detector: BENIGN (raw score ") and "kh\xf4ng ph\u1ea3i x\xe1c su\u1ea5t" in res["summary"][0]
+        assert "threshold 0.8322" in res["summary"][0] and res["summary"][1].startswith("Nh\u1eadn \u0111\u1ecbnh c\u1ee7a Agent: ")
+        assert "CH\u01afA th\u1ef1c thi" in res["summary"][2] and res["tool_attempts"] == 2
+        md = Path(res["report_paths"]["markdown"]).read_text(encoding="utf-8")
+        assert md.splitlines()[2].startswith("K\u1ebft lu\u1eadn detector: BENIGN")
+        rep = json.loads(Path(res["report_paths"]["json"]).read_text(encoding="utf-8"))
+        st = next(e["value"] for e in rep["final_state"]["evidence"] if e["facet"] == "static.pe_structure")
+>       assert st["rules_version"] == "pe-structure-rules-v1.3" and st["track"] == "RAW_PE_E2E"
+E       AssertionError: assert ('pe-structure-rules-v1.4' == 'pe-structure-rules-v1.3'
+E         
+E         - pe-structure-rules-v1.3
+E         ?                       ^
+E         + pe-structure-rules-v1.4
+E         ?                       ^)
+
+tests\test_task09a_cli.py:32: AssertionError
+============================== warnings summary ===============================
+evaluation/task11c_r/tests/test_replay.py: 96 warnings
+  C:\Users\Admin\AppData\Local\Programs\Python\Python312\Lib\site-packages\sklearn\linear_model\_logistic.py:455: OptimizeWarning: Unknown solver options: iprint
+    opt_res = optimize.minimize(
+
+tests/test_task12_web.py::test_core_never_imports_web_layer
+  <unknown>:4: SyntaxWarning: invalid escape sequence '\.'
+
+tests/test_task12_web.py::test_core_never_imports_web_layer
+  <unknown>:2: SyntaxWarning: invalid escape sequence '\.'
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED evaluation/ember2024_poc/tests/test_harness.py::test_malformed_never_admitted[]
+FAILED evaluation/ember2024_poc/tests/test_harness.py::test_malformed_never_admitted[plain text]
+FAILED evaluation/ember2024_poc/tests/test_harness.py::test_malformed_never_admitted[MZ\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00]
+FAILED tests/test_task09a_cli.py::test_v43_cli_path_mock - AssertionError: as...
+4 failed, 1954 passed, 6 skipped, 98 warnings, 101 subtests passed in 554.40s (0:09:14)

@@ -40,7 +40,13 @@ const source = (s) => h("li", { class: "small muted" }, s.untrusted ? raw(s.text
 function report(r) {
   if (r.unreadable) return notice("Có một báo cáo điều tra không đọc được.", "error");
   return h("div", { class: "stack" },
-    h("p", { class: "muted small" }, `Chạy lúc ${time(r.created_at)}, mất ${Math.round(r.duration_s)} giây.`),
+    h("p", { class: "muted small" },
+      r.investigation_state && [badge(`INV-${r.investigation_state}`, r.status_text || r.investigation_state), " "],
+      `Chạy lúc ${time(r.created_at)}, mất ${Math.round(r.duration_s)} giây.`),
+    (r.failure || r.investigation_state === "FAILED") && [
+      notice(`Điều tra chưa hoàn tất${r.failure_summary ? ` (${r.failure_summary})` : ""}. Hệ thống giữ nguyên mức Cần người xem lại (fail-closed).`, "error"),
+      r.failure && h("p", { class: "small" }, "Nguyên nhân: ", raw(r.failure)),
+    ],
     h("p", null, "Đề xuất cuối cùng của hệ thống: ", h("strong", null, r.action_text), ". AI đề xuất: ", r.agent_proposed_text, ".",
       r.changed_by_policy && " Hệ thống đã đổi đề xuất của AI theo quy tắc an toàn."),
     h("h3", null, "Các bước đã làm"),
@@ -165,8 +171,10 @@ export function detailPage(root, id) {
     const job = inv.job;
     if (job && ["QUEUED","RUNNING","STOPPING"].includes(job.state)) running(job);
     else if (job) {
-      idle(notice(job.message, job.state === "DONE" ? "" : job.state === "INCOMPLETE" ? "warn" : "error"),
+      idle(notice(job.message, job.state === "DONE" ? "" : (job.state === "INCOMPLETE" || job.state === "STOPPED") ? "warn" : "error"),
         job.state !== "DONE" && job.detail && h("p", { class: "small" }, raw(job.detail)));
+    } else if (f.investigation_state && f.investigation_state !== "NONE") {
+      idle(h("p", null, "Trạng thái hiện tại: ", badge(`INV-${f.investigation_state}`, f.investigation_state_text || f.investigation_state)));
     }
     return card("Nhờ AI điều tra", h("p", null, "AI chạy trên máy này, đọc lại các dấu hiệu và viết nhận xét. File chỉ được đọc, không bao giờ được chạy."),
       !inv.allowed && notice(inv.reason, "warn"), h("div", null, button), box);
@@ -182,8 +190,14 @@ export function detailPage(root, id) {
       h("section", { class: `verdict stack is-${f.status}` }, badge(f.status, f.status_text),
         h("p", { class: "headline" }, f.headline), h("p", { class: "next" }, f.next_step)),
       h("div", { class: "stack" }, h("span"), f.notes.map((n) => notice(n, "warn")),
-        f.mode === "FAST" && latest && notice(`AI đã điều tra thêm sau lần quét. Đề xuất: ${latest.action_text}. ${f.status === "ATTENTION" ? KEPT : ""}Xem phần "${REPORTS_TITLE}".`,
-          latest.needs_review || f.status === "ATTENTION" ? "warn" : "")),
+        f.mode === "FAST" && latest && (
+          latest.investigation_state === "FAILED"
+            ? notice(`Lần điều tra bằng AI gần nhất không hoàn tất${latest.failure_summary ? ` (${latest.failure_summary})` : ""}. ${f.status === "ATTENTION" ? KEPT : ""}Xem phần "${REPORTS_TITLE}".`, "error")
+            : latest.investigation_state === "FLAGGED"
+              ? notice(`AI đã điều tra thêm sau lần quét, nhưng có điểm cần xem lại. Đề xuất: ${latest.action_text}. ${f.status === "ATTENTION" ? KEPT : ""}Xem phần "${REPORTS_TITLE}".`, "warn")
+              : notice(`AI đã điều tra thêm sau lần quét. Đề xuất: ${latest.action_text}. ${f.status === "ATTENTION" ? KEPT : ""}Xem phần "${REPORTS_TITLE}".`,
+                  latest.needs_review || f.status === "ATTENTION" ? "warn" : "")
+        )),
       why(f), ...(f.replay ? [replayCard(f)] : [labControl(f), prevention(f), askAi(f), reports(f) || ""]),
       disclosure("Chi tiết kỹ thuật", h("p", { class: "muted small" }, "Nội dung lấy từ file là dữ liệu chưa được tin cậy (UNTRUSTED_CONTENT)."),
         h("dl", { class: "kv" }, f.technical.flatMap((t) => [h("dt", null, t.label), h("dd", null, raw(t.value))]))));

@@ -48,8 +48,27 @@ def read_json(path):
     if native is not None:
         return native.read(path)
     path = Path(path)
-    with path.open('rb') as f:
-        raw = f.read(MAX_JSON_BYTES + 1)
+    # TASK 15B: a concurrent write_atomic (os.replace) can make open() fail with a Windows sharing
+    # violation. Retry only that case, within a fixed 1 s deadline; any other error is raised at once.
+    # The clock is read only after a failure, so the success path makes no extra time calls.
+    deadline = None
+    while True:
+        try:
+            with path.open('rb') as f:
+                raw = f.read(MAX_JSON_BYTES + 1)
+            break
+        except PermissionError as exc:
+            winerror = getattr(exc, 'winerror', None)
+            # CRT open() reports the delete-pending/sharing case as errno 13 without a winerror.
+            sharing = winerror in (5, 32, 33) or (winerror is None and exc.errno == 13)
+            if os.name != 'nt' or not sharing:
+                raise
+            now = time.monotonic()
+            if deadline is None:
+                deadline = now + 1.0
+            elif now >= deadline:
+                raise
+            time.sleep(0.01)
     if len(raw) > MAX_JSON_BYTES:
         raise ValueError('JSON artifact exceeds 8 MiB limit')
     obj = json.loads(raw.decode('utf-8-sig'))
@@ -72,7 +91,18 @@ def write_atomic(path, obj):
             f.write(data)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(temp, path)
+        # A dashboard reader can briefly hold a Windows handle without delete
+        # sharing. Retry only the sharing/access-denied case, within a fixed
+        # deadline; keep the old generation intact on all failures.
+        deadline = time.monotonic() + 1.0
+        while True:
+            try:
+                os.replace(temp, path)
+                break
+            except PermissionError as exc:
+                if os.name != 'nt' or exc.winerror not in (5, 32, 33) or time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.01)
     finally:
         if os.path.exists(temp):
             os.unlink(temp)

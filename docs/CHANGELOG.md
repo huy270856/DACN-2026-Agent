@@ -2,6 +2,9 @@
 
 Mỗi mục tóm tắt trong 1–2 dòng. Chi tiết nằm trong REPORT của từng task và trong [`HISTORY.md`](HISTORY.md) (README cũ). Mọi kết quả Agent là DEV, trừ chỗ ghi khác.
 
+## Tuần 2026-12-07 → 2026-12-13 (TASK 15)
+- **15B:** `pe-structure-rules-v1.4` bỏ fact `STR_EMBEDDED_MZ`: "MZ" xuất hiện ngẫu nhiên khoảng 1 lần mỗi 64 KiB, notepad.exe có 7 lần nhưng chỉ 1 là PE header thật. Dashboard từ chối nhận job quét/theo dõi có AI khi Ollama chưa sẵn sàng (503), để file lành không bị gắn "Cần chú ý" chỉ vì AI tắt; quét nhanh không đổi.
+
 ## Tuần 2026-11-30 → 2026-12-06 (TASK 10)
 - **10:** `watch` không còn bỏ file im lặng (xử lý hết hàng đợi khi dừng, hoặc báo `pending_at_stop`/`dropped_queue_full`, in metric); sửa race gây flaky `test_debounce_coalesce_and_dedup`; cache SHA-256 opt-in cho `scan` (`--use-cache`); freeze contract (v5.2 cho scan/watch, v4.3 cho hỏi đáp, `docs/CONTRACTS.md`), mode cũ in cảnh báo LEGACY. **Đổi mặc định:** `investigate` giờ chạy `--agent-mode v5` (investigation-v5.2) thay vì `v1`. Độ lặp lại quyết định (DEV, 5 file × 3 lần): 2/5 → 3/5 file ổn định sau `pe-structure-rules-v1.3` (bỏ `now_ts` khỏi fact, Owner duyệt); phần bất định còn lại do runtime (lượt F/ACTION khác output với prompt giống hệt), ghi là giới hạn đã biết.
 

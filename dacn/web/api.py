@@ -7,19 +7,23 @@ from __future__ import annotations
 
 import json
 import ntpath
+import os
 import re
 import socket
 import threading
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlsplit
 
 import case_manager as cm
+import dacn.investigation_reports as _ir
 from . import explain_vi as X
 from .jobs import JobBusy, JobManager
-from .views import (ERROR, STATUS_VI, as_dict as _d, as_list as _l, clean, conclusion, mode_of, report_view, status_of,
-                    technical)
+from .views import (AI_DOWN_TEXT, ERROR, INV_STATE_VI, STATUS_VI, ai_did_not_run, ai_down_conclusion, as_dict as _d, as_list as _l, clean, conclusion, mode_of,
+                    report_view, status_of, technical)
 
 API_VERSION = "dashboard-api-v1"
 SCAN_ID = re.compile(r"SCAN-[0-9a-f]{16}")
@@ -32,6 +36,7 @@ MAX_SMALL_JSON = 1024 * 1024
 TOO_LARGE_BYTES = 8 * 1024 * 1024   # TASK 13A-1: same budget as investigation_v4 (the core is not imported here)
 _TEXT_FIELDS = ("detector_verdict", "effective_action", "triage_status", "scan_mode", "case_id", "lab_root")
 MAX_REPORTS, MAX_EVENTS = 10, 500
+_UNSET = object()
 BROKEN = (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError, OverflowError)
 TOOL_VI = {"static.pe_structure": "cấu trúc file", "static.pe_imports_table": "danh sách chức năng khai báo",
            "static.pe_strings": "chữ trong file", "static.signature": "chữ ký số",
@@ -60,18 +65,47 @@ def _ps(v: Any) -> str:
     return "'" + re.sub("(['‘’‚‛])", r"\1\1", str(v)) + "'"
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise OSError("Ollama redirects are forbidden")
+
+
 def ollama_state() -> Dict[str, Any]:
-    """TCP connect only (an `ollama` command could start the desktop app). Loopback only."""
+    """Query local loopback Ollama /api/tags (no inference, no proxy, no redirect)."""
     from agent.config import AgentConfig
-    cfg = AgentConfig.from_env()
-    u, ok = urlsplit(cfg.ollama_host), False
-    if u.hostname in ("127.0.0.1", "localhost", "::1"):
-        try:
-            socket.create_connection((u.hostname, u.port or 11434), timeout=1.0).close()
-            ok = True
-        except OSError:
-            pass
-    return {"reachable": ok, "model": clean(cfg.model)}
+    try:
+        cfg = AgentConfig.from_env()
+        u = urlsplit(cfg.ollama_host)
+        port = u.port
+        if not cfg.is_local_loopback() or (port is not None and not 1 <= port <= 65535):
+            raise ValueError("Ollama host must be a valid local loopback address")
+    except (ValueError, TypeError) as exc:
+        return {
+            "reachable": False,
+            "model_ready": False,
+            "model": clean(os.environ.get("DACN_AGENT_MODEL") or None),
+            "config_error": clean(str(exc), 240),
+        }
+    reachable, model_ready = False, False
+    req = urllib.request.Request(cfg.ollama_host.rstrip("/") + "/api/tags", method="GET")
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+    try:
+        with opener.open(req, timeout=1.0) as resp:
+            reachable = True
+            raw = resp.read(MAX_SMALL_JSON + 1)
+            if len(raw) <= MAX_SMALL_JSON:
+                data = json.loads(raw.decode("utf-8"))
+                models = data.get("models") if isinstance(data, dict) else None
+                if isinstance(models, list):
+                    model_ready = any(
+                        isinstance(m, dict) and (m.get("name") == cfg.model or m.get("model") == cfg.model)
+                        for m in models
+                    )
+    except urllib.error.HTTPError:
+        reachable = True
+    except (OSError, ValueError, UnicodeDecodeError, RecursionError):
+        pass
+    return {"reachable": reachable, "model_ready": model_ready, "model": clean(cfg.model)}
 
 
 class Api:
@@ -122,6 +156,10 @@ class Api:
                     return {'receipt':{'receipt_id':receipt['receipt_id'],'mode':receipt['mode'],'status':receipt['status']},'audit':audit}
                 if operation=="lab_deliver":return {'audit':lab.deliver(body['receipt_id'])}
                 return {'recovery':lab.recovery(body['action_id'])}
+            if operation in ("scan", "watch_start") and body.get("mode") == "FULL":
+                # TASK 15B E-04: refuse AI work up front (like the AI button) instead of queuing a job
+                # whose AI step must fail; FAST work never depends on Ollama.
+                self._require_ollama()
             jobs = self.user_jobs()
             if operation == "pick": return jobs.pick(body["kind"])
             if operation == "scan":
@@ -138,7 +176,7 @@ class Api:
                 if self.jobs.active_case()==cid:raise self._busy(self.jobs.latest_for(cid),cid)
                 state=self._case(cid);ref=self._refusal(cid,state)
                 if ref:raise ApiError(*ref)
-                if not self._ollama()["reachable"]:raise ApiError(503,"OLLAMA_OFFLINE","AI trên máy chưa chạy. Hãy chạy Ollama rồi thử lại.")
+                self._require_ollama()
                 return {"job":self._user_ai_view(jobs.submit_ai(cid,body["idempotency_key"],scan_id=record["scan_id"]))}
             return {"job": jobs.cancel(body["job_id"])}
         except (ValueError, OSError, RuntimeError) as exc:
@@ -165,8 +203,8 @@ class Api:
 
     def watch_views(self):
         if self._watches is None and self._user_jobs is not None:
-            with self._user_jobs.store.tx() as db:exists=db.execute("SELECT 1 FROM sqlite_master WHERE name='watch_sessions'").fetchone()
-            if exists:self.watches()
+            from dacn.watch import WatchManager
+            return {"watches": WatchManager.snapshots(self._user_jobs)}
         return {"watches":self._watches.all() if self._watches is not None else []}
 
     def user_job_views(self, job_id=None):
@@ -219,15 +257,21 @@ class Api:
         with self._case_io:
             durable = self._user_jobs.latest_for_case(case_id) if self._user_jobs is not None else None
             updating = durable and durable["state"] in ("RUNNING", "STOPPING")
-            if updating or self.jobs.active_case() == case_id or Path(str(path) + ".lock").exists():
-                hit = self._cache.get(str(path))
-                if not hit:
-                    raise ValueError("case is being updated")
+            hit = self._cache.get(str(path))
+            if hit and (updating or self.jobs.active_case() == case_id):
                 return hit[1]
-            state = self._cached(path, lambda p: cm.validate_case(cm.read_json(p)))
-        if state["case_id"] != case_id:
-            raise ValueError("case id mismatch")
-        return state
+            def load(p):
+                state = cm.validate_case(cm.read_json(p))
+                if state["case_id"] != case_id:
+                    raise ValueError("case id mismatch")
+                return state
+            if path.with_suffix(path.suffix + '.lock').exists():
+                if hit:
+                    return hit[1]
+                raise ValueError("case is being updated")
+            # Node C writes atomic generations and bounds sharing-violation
+            # retries if a writer starts after this advisory lock check.
+            return self._cached(path, load)
 
     def _report_paths(self, case_id: Optional[str] = None) -> List[Path]:
         ps = [p for p in (self.home / "reports").glob("CASE-*-v5-*.json")
@@ -274,27 +318,107 @@ class Api:
         return f"python -m dacn --home {_ps(self.home)}"
 
     # ------------------------------------------------------------------ views
-    def _file_row(self, r: Dict[str, Any], investigated: set) -> Dict[str, Any]:
+    def _latest_reports(self, case_id: Optional[str] = None) -> Dict[str, tuple]:
+        out: Dict[str, tuple] = {}
+        for p in self._report_paths(case_id):
+            cid = REPORT_STEM.fullmatch(p.stem).group(1)
+            if cid in out:
+                continue
+            try:
+                out[cid] = (self._report(p), p.stat().st_mtime)
+            except BROKEN:
+                # The latest attempt remains authoritative even if unreadable;
+                # falling back to an older success would conceal its failure.
+                out[cid] = ({"id": p.stem, "investigation_state": "FAILED", "unreadable": True}, p.stat().st_mtime)
+        return out
+
+    @staticmethod
+    def _job_ts(job: Dict[str, Any], durable: bool) -> float:
+        if durable:
+            return float(job.get("updated") or job.get("created") or 0.0)
+        for key in ("ended_at", "started_at"):
+            val = job.get(key)
+            if isinstance(val, str) and val:
+                try:
+                    return datetime.fromisoformat(val).timestamp()
+                except ValueError:
+                    pass
+        return 0.0
+
+    def _latest_job_for_case(self, case_id: str) -> tuple:
+        mem = self.jobs.latest_for(case_id)
+        dur = self._user_jobs.latest_for_case(case_id) if self._user_jobs is not None else None
+        if mem and mem["state"] in ("RUNNING", "STOPPING"):
+            return mem, False, mem
+        if dur and dur["state"] in ("QUEUED", "RUNNING", "STOPPING"):
+            return dur, True, self._user_ai_view(dur)
+        if mem and dur:
+            if self._job_ts(mem, False) > self._job_ts(dur, True):
+                return mem, False, mem
+            return dur, True, self._user_ai_view(dur)
+        if dur:
+            return dur, True, self._user_ai_view(dur)
+        if mem:
+            return mem, False, mem
+        return None, False, None
+
+    def _resolve_investigation_state(self, case_id: str, latest_report: Optional[tuple]) -> str:
+        raw_job, is_durable, job_view = self._latest_job_for_case(case_id)
+        rep, rep_mtime = latest_report if latest_report else (None, 0.0)
+        if job_view:
+            jst = job_view["state"]
+            if jst in ("QUEUED", "RUNNING", "STOPPING"):
+                return jst
+            rid = job_view.get("report_id")
+            if rep is not None and rid == rep["id"]:
+                if rep["investigation_state"] == "FAILED":
+                    return "FAILED"
+                if rep["investigation_state"] == "FLAGGED" or jst == "INCOMPLETE":
+                    return "FLAGGED"
+                return "DONE"
+            if rep is None or ((rid is None or rid != rep["id"]) and self._job_ts(raw_job, is_durable) >= rep_mtime):
+                if jst == "STOPPED":
+                    return "CANCELLED"
+                if jst in ("FAILED", "TIMEOUT", "INTERRUPTED", "INCOMPLETE"):
+                    return "FAILED"
+                if jst == "DONE" and rep is None:
+                    return "DONE"
+        if rep is not None:
+            return rep["investigation_state"]
+        return "NONE"
+
+    def _investigation_states(self, recs=None, case_id: Optional[str] = None) -> Dict[str, str]:
+        reports = self._latest_reports(case_id)
+        cids = set(reports)
+        if case_id and CASE_ID.fullmatch(case_id):
+            cids.add(case_id)
+        elif recs is not None:
+            cids.update(str(r.get("case_id")) for r in recs if isinstance(r.get("case_id"), str) and CASE_ID.fullmatch(r["case_id"]))
+        return {cid: self._resolve_investigation_state(cid, reports.get(cid)) for cid in cids}
+
+    def _file_row(self, r: Dict[str, Any], inv_states: Dict[str, str], kinds=None) -> Dict[str, Any]:
         status, case_id = status_of(r), str(r.get("case_id"))
+        valid_cid = case_id if CASE_ID.fullmatch(case_id) else None
+        inv_state = inv_states.get(valid_cid, "NONE") if valid_cid else "NONE"
+        ai_down = bool(valid_cid) and ai_did_not_run(r, status, (kinds or {}).get(valid_cid))
         return {"id": r["scan_id"], "name": clean(ntpath.basename(r["path"]) or r["path"], 120), "status": status,
-                "status_text": STATUS_VI[status], "scanned_at": clean(r.get("scanned_at")), "mode": mode_of(r),
-                "source": clean(r.get("source")), "case_id": case_id if CASE_ID.fullmatch(case_id) else None,
-                "partial": bool(r.get("t0_missing")), "investigated": case_id in investigated}
+                "status_text": AI_DOWN_TEXT if ai_down else STATUS_VI[status], "ai_did_not_run": ai_down, "scanned_at": clean(r.get("scanned_at")), "mode": mode_of(r),
+                "source": clean(r.get("source")), "case_id": valid_cid,
+                "partial": bool(r.get("t0_missing")), "investigated": inv_state == "DONE",
+                "investigation_state": inv_state, "investigation_state_text": INV_STATE_VI[inv_state]}
 
     def _investigated(self) -> set:
-        valid=set()
-        for p in self._report_paths():
-            try:self._report(p);valid.add(REPORT_STEM.fullmatch(p.stem).group(1))
-            except BROKEN:pass
-        return valid
+        return {cid for cid, st in self._investigation_states().items() if st == "DONE"}
 
     def files(self) -> Dict[str, Any]:
         recs, bad = self._records()
-        inv = self._investigated()
-        rows = [self._file_row(r, inv) for r in recs]
+        inv = self._investigation_states(recs)
+        kinds = {cid: v[0].get("failure_kind") for cid, v in self._latest_reports().items()}
+        rows = [self._file_row(r, inv, kinds) for r in recs]
         if self.replay:
-            rows.append({k: self.replay[k] for k in ("id", "name", "status", "status_text", "scanned_at", "mode", "source",
-                                                     "case_id", "partial", "investigated", "replay")})
+            rows.append({**{k: self.replay[k] for k in ("id", "name", "status", "status_text", "scanned_at", "mode", "source",
+                                                         "case_id", "partial", "investigated", "replay")},
+                         "investigation_state": "NONE", "investigation_state_text": INV_STATE_VI["NONE"], "ai_did_not_run": False})
         return {"api_version": API_VERSION, "files": rows, "unreadable": bad,
                 "scan_command": {"label": "Quét nhanh một file (thay bằng đường dẫn file của bạn)",
                                  "command": f"{self._cli()} scan --fast --file 'C:\\duong-dan\\file.exe'"},
@@ -306,7 +430,11 @@ class Api:
         r = next((x for x in self._records()[0] if x["scan_id"] == file_id), None) if SCAN_ID.fullmatch(file_id) else None
         if r is None:
             raise ApiError(404, "NOT_FOUND", "Không tìm thấy lần quét này.")
-        row = self._file_row(r, self._investigated())
+        cid = r.get("case_id") if isinstance(r.get("case_id"), str) and CASE_ID.fullmatch(r["case_id"]) else None
+        reports = self._latest_reports(cid) if cid else {}
+        inv_states = {cid: self._resolve_investigation_state(cid, reports.get(cid))} if cid else {}
+        kinds = {c: v[0].get("failure_kind") for c, v in reports.items()}
+        row = self._file_row(r, inv_states, kinds)
         state, case_error = None, None
         if row["case_id"]:
             try:
@@ -321,7 +449,9 @@ class Api:
                 sg = X.signs(state)
             except BROKEN:   # one damaged evidence entry only loses the explanation, not the page
                 case_error = "Một phần hồ sơ của file này bị hỏng, nên thiếu phần giải thích."
-        head, step = conclusion(r, row["status"], [s["code"] for s in sg["items"]])
+        head, step = conclusion(r, row["status"], [s["code"] for s in sg["items"] + sg["rest"]])
+        if row["ai_did_not_run"]:
+            head, step = ai_down_conclusion()
         for it in sg["items"] + sg["rest"]:
             it["values"] = [clean(v, 160) for v in it["values"]]
         sg["unexplained"] = [clean(v, 60) for v in sg["unexplained"]]
@@ -329,7 +459,7 @@ class Api:
         return {"api_version": API_VERSION, **row, "headline": head, "next_step": step,
                 "notes": [f"Lần quét này chưa kiểm được: {TOOL_VI.get(t) or clean(t, 60)}." for t in missing],
                 "case_error": case_error, "signs": {**sg, "disclaimer": X.DISCLAIMER},
-                "prevention": self._prevention_for(r, row, state), "investigation": self._investigation_for(row, state),
+                "prevention": self._prevention_for(r, row, state), "investigation": self._investigation_for(row, state, reports.get(row["case_id"])),
                 "reports": self._reports_for(row["case_id"]), "technical": technical(r, state),'lab_control':self.lab_view(row['case_id'])}
 
     def _reports_for(self, case_id: Optional[str]) -> List[Dict[str, Any]]:
@@ -386,27 +516,93 @@ class Api:
                     "chờ hay không.")
         return None
 
-    def _investigation_for(self, row, state) -> Dict[str, Any]:
+    def _investigation_for(self, row, state, latest_report: Any = _UNSET) -> Dict[str, Any]:
         if not row["case_id"]:
-            return {"allowed": False, "reason": "Lần quét này không tạo được hồ sơ nên chưa thể điều tra.", "job": None}
-        ref, job = self._refusal(row["case_id"], state), self.jobs.latest_for(row["case_id"])
-        if self._user_jobs is not None:
-            durable=self._user_jobs.latest_for_case(row["case_id"])
-            if durable:job=self._user_ai_view(durable)
-        return {"allowed": ref is None, "reason": ref[2] if ref else None, "job": self._job_view(job) if job else None}
+            return {"allowed": False, "reason": "Lần quét này không tạo được hồ sơ nên chưa thể điều tra.",
+                    "state": "NONE", "state_text": INV_STATE_VI["NONE"], "job": None}
+        ref = self._refusal(row["case_id"], state)
+        raw_job, is_durable, job = self._latest_job_for_case(row["case_id"])
+        if job and job["state"] not in ("QUEUED", "RUNNING", "STOPPING"):
+            if latest_report is _UNSET:
+                latest_report = self._latest_reports(row["case_id"]).get(row["case_id"])
+            rep, rep_mtime = latest_report if latest_report else (None, 0.0)
+            if rep is not None and job.get("report_id") != rep["id"] and rep_mtime > self._job_ts(raw_job, is_durable):
+                job = None
+        return {"allowed": ref is None, "reason": ref[2] if ref else None,
+                "state": row["investigation_state"], "state_text": row["investigation_state_text"],
+                "job": self._job_view(job) if job else None}
 
     @staticmethod
     def _user_ai_view(job):
-        state={"COMPLETED":"DONE","PARTIAL":"INCOMPLETE","CANCELLED":"STOPPED"}.get(job["state"],job["state"])
-        message={"QUEUED":"AI đang chờ lượt; tác vụ được lưu trên máy.","RUNNING":"AI đang điều tra.","STOPPING":"Đang dừng AI và chờ tiến trình thoát.",
-                 "DONE":"AI đã điều tra xong.","INCOMPLETE":"AI có báo cáo cần người xem lại.","STOPPED":"Đã dừng điều tra.",
-                 "INTERRUPTED":"Điều tra bị gián đoạn; không tự chạy lại.","FAILED":"Không điều tra được hồ sơ này."}.get(state,state)
-        return {"job_id":job["job_id"],"case_id":job["case_id"],"state":state,"message":message,"detail":job["error"],
-                "report_id":job.get("report_id"),"elapsed_s":job["elapsed_s"],"timeout_s":900,"started_at":None,"ended_at":None}
+        raw_state, phase = job["state"], job.get("phase")
+        results = job.get("results") or []
+        res0 = results[0] if results and isinstance(results[0], dict) else {}
+        has_res_detail = "detail" in res0
+        detail = res0.get("detail") if has_res_detail else job.get("error")
+        state = {"COMPLETED": "DONE", "PARTIAL": "INCOMPLETE", "CANCELLED": "STOPPED"}.get(raw_state, raw_state)
+        kind = _ir.classify_failure(detail) if detail else None
+        if state == "FAILED" and (phase == "TIMEOUT" or kind == "TIMEOUT"):
+            state, kind = "TIMEOUT", "TIMEOUT"
+        if state == "QUEUED":
+            message = "AI đang chờ lượt; tác vụ được lưu trên máy."
+        elif state == "RUNNING":
+            message = "AI đang điều tra."
+        elif state == "STOPPING":
+            message = "Đang dừng AI và chờ tiến trình thoát."
+        elif state == "DONE":
+            message = "AI đã điều tra xong."
+        elif state == "INCOMPLETE":
+            message = "AI có báo cáo cần người xem lại."
+        elif state == "STOPPED":
+            message = "Đã hủy lượt điều tra theo yêu cầu. Kết quả quét không bị ảnh hưởng."
+            if not has_res_detail and (detail == message or "vì dashboard tắt" in str(detail or "")):
+                detail = None
+        elif state == "INTERRUPTED":
+            message = "Điều tra bị gián đoạn; không tự chạy lại."
+        elif state == "TIMEOUT":
+            message = "Điều tra quá thời gian cho phép (AI phản hồi quá lâu). Kết quả quét không bị ảnh hưởng."
+            if not has_res_detail and detail in (
+                message,
+                "Điều tra quá thời gian cho phép nên đã bị dừng. Kết quả quét không bị ảnh hưởng.",
+            ):
+                detail = None
+        elif state == "FAILED":
+            message = {
+                "OLLAMA": "AI (Ollama) gặp lỗi khi điều tra. Kết quả quét không bị ảnh hưởng.",
+                "VALIDATION": "Phản hồi của AI không đúng định dạng hoặc bị cắt ngắn nên không dùng làm kết luận. Kết quả quét không bị ảnh hưởng.",
+            }.get(kind, "AI chưa hoàn tất điều tra do lỗi trong quá trình chạy. Kết quả quét không bị ảnh hưởng.")
+        else:
+            message = str(state)
+        if detail == message:
+            detail = None
+        return {"job_id": job["job_id"], "case_id": job["case_id"], "state": state, "message": message,
+                "detail": clean(detail, 600), "failure_kind": kind if state in ("FAILED", "TIMEOUT") else None,
+                "report_id": job.get("report_id"), "elapsed_s": job["elapsed_s"],
+                "timeout_s": 900, "started_at": None, "ended_at": None}
 
     @staticmethod
     def _job_view(job):
-        return dict(job, detail=clean(job["detail"], 600))
+        out = dict(job, detail=clean(job["detail"], 600))
+        if "failure_kind" not in out and out.get("state") in ("FAILED", "TIMEOUT"):
+            out["failure_kind"] = "TIMEOUT" if out["state"] == "TIMEOUT" else (
+                _ir.classify_failure(out["detail"]) if out.get("detail") else "RUNTIME"
+            )
+        return out
+
+    def _require_ollama(self) -> None:
+        st = self._ollama()
+        if not st.get("reachable"):
+            msg = "AI trên máy chưa chạy. Hãy chạy Ollama (lệnh: ollama serve) rồi thử lại."
+            if st.get("config_error"):
+                msg = f"Cấu hình AI không hợp lệ: {clean(st['config_error'], 200)}"
+            raise ApiError(503, "OLLAMA_OFFLINE", msg)
+        if not st.get("model_ready", True):
+            model = clean(st.get("model") or "qwen3.5:4b", 80)
+            raise ApiError(
+                503,
+                "OLLAMA_MODEL_MISSING",
+                f"Ollama đang chạy nhưng chưa có model {model}. Hãy chạy: ollama pull {model}",
+            )
 
     def investigate(self, case_id: str) -> Dict[str, Any]:
         """K3, the only write action: start the existing CLI for a case that a scan record already points to."""
@@ -423,9 +619,7 @@ class Api:
             ref = self._refusal(case_id, state)
             if ref:
                 raise ApiError(*ref)
-            if not self._ollama()["reachable"]:
-                raise ApiError(503, "OLLAMA_OFFLINE", "AI trên máy chưa chạy. Hãy chạy Ollama (lệnh: ollama serve) rồi "
-                               "thử lại.")
+            self._require_ollama()
             try:
                 return {"api_version": API_VERSION, "job": self._job_view(self.jobs.start(case_id))}
             except JobBusy as exc:
@@ -455,7 +649,7 @@ class Api:
 
     def activity(self) -> Dict[str, Any]:
         recs, bad = self._records()
-        rows = [self._file_row(r, set()) for r in recs]
+        rows = [self._file_row(r, {}) for r in recs]
         by_case: Dict[str, Dict[str, Any]] = {}
         for x in rows:
             by_case.setdefault(x["case_id"], x)
@@ -466,15 +660,39 @@ class Api:
             f = _d(by_case.get(case_id)) if case_id else {}
             ev.append({"at": clean(at), "kind": kind, "text": text, "file_id": f.get("id"), "file_name": f.get("name"),
                        "status": status})
+        seen_reports = set()
         for p in self._report_paths():
             try:
                 v = self._report(p)
-                add(v["created_at"], "INVESTIGATION", f"AI điều tra xong: {v['action_text']}", v["case_id"])
+                seen_reports.add(v["id"])
+                st = v["investigation_state"]
+                if st == "DONE":
+                    text = f"AI điều tra xong: {v['action_text']}"
+                elif st == "FLAGGED":
+                    text = f"AI điều tra có điểm cần xem lại: {v['action_text']}"
+                else:
+                    summary = v.get("failure_summary") or "lỗi khi chạy"
+                    reason = f": {v['failure']}" if v.get("failure") else ""
+                    text = clean(f"AI điều tra thất bại ({summary}){reason}", 600)
+                add(v["created_at"], "INVESTIGATION", text, v["case_id"], st)
             except BROKEN:
                 bad += 1
         for j in self.jobs.all():
-            if j["state"] in ("FAILED", "TIMEOUT", "STOPPED"):
-                add(j["ended_at"], "INVESTIGATION", j["message"], j["case_id"], ERROR)
+            if j["state"] in ("FAILED", "TIMEOUT", "STOPPED") and (not j.get("report_id") or j["report_id"] not in seen_reports):
+                st = "CANCELLED" if j["state"] == "STOPPED" else "FAILED"
+                detail_txt = clean(j["detail"], 300) if j.get("detail") else None
+                text = j["message"] + (f": {detail_txt}" if detail_txt and detail_txt not in j["message"] else "")
+                add(j["ended_at"], "INVESTIGATION", clean(text, 600), j["case_id"], st)
+        if self._user_jobs is not None:
+            for uj in self._user_jobs.all():
+                if uj.get("kind") == "INVESTIGATE" and uj["state"] in ("CANCELLED", "FAILED", "INTERRUPTED") and (
+                    not uj.get("report_id") or uj["report_id"] not in seen_reports
+                ):
+                    vj = self._user_ai_view(uj)
+                    st = "CANCELLED" if uj["state"] == "CANCELLED" else "FAILED"
+                    at = datetime.fromtimestamp(uj["updated"], timezone.utc).isoformat()
+                    text = vj["message"] + (f": {vj['detail']}" if vj.get("detail") and vj["detail"] not in vj["message"] else "")
+                    add(at, "INVESTIGATION", clean(text, 600), uj["case_id"], st)
         bad += self._journal_events({q["request_id"]: q["case_id"] for q in self._requests()[0]}, add)
         ev.sort(key=lambda e: str(e["at"]), reverse=True)
         return {"api_version": API_VERSION, "events": ev[:MAX_EVENTS], "total": len(ev), "unreadable": bad}

@@ -1,3 +1,4 @@
+from tests.test_task12_web import valid_final
 """TASK 12D: review Low items of 12B/12C. Each test failed before its fix."""
 import json
 import subprocess
@@ -160,7 +161,7 @@ def test_child_dies_when_dashboard_process_is_killed(tmp_path):
 
 def test_step_texts_count_flags_once_and_name_the_real_source():
     from dacn.web.views import report_view
-    base = {"case_id": "CASE-x", "final": {"findings": []}, "trusted_collection": [], "turns": []}
+    base = {"case_id": "CASE-x", "final": valid_final(), "trusted_collection": [], "turns": []}
 
     def steps(rec):
         return [s["text"] for s in report_view("r", "t", dict(base, effective_recommendation=rec))["steps"]][-2:]

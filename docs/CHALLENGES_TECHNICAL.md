@@ -125,3 +125,18 @@ Mỗi mục: Task · Vấn đề · Nguyên nhân · Cách xử lý · Bài họ
   legacy volume_id32; LAB dùng full64 và kiểm lại sau pin. Test readonly native
   đối chiếu trực tiếp stat/file ID và high-bit mutation; không nhận unit này
   là bằng chứng effect/restore VM. Same-user lab không giải quyết key isolation.
+
+## T12. Read-only dashboard và concurrent SQLite initialization làm hỏng commit/job
+- **Task:** critical_bug_audit, 2026-12-09.
+- **Vấn đề:** partial audit trước dùng NodeC writer lock cho GET, khiến GET đổi mtime thư mục và vi phạm read-only boundary. Bỏ lock mà không xử lý Windows sharing có thể làm `os.replace` của writer thất bại. Concurrent WorkStore còn gặp SQLITE_BUSY ngay khi đổi WAL dù có timeout.
+- **Cách xử lý:** GET dùng validated atomic-generation snapshot, không tạo lock; NodeC writer retry sharing violation Windows có hạn 1 s, giữ generation cũ khi không thành công. Watch cold view đi qua static service reader, không constructor/recovery. WAL init retry chỉ BUSY/LOCKED tối đa 10 s; lỗi khác không bị che.
+- **Bằng chứng:** `evaluation/critical_bug_audit/before_escalated.txt` 2 failed/48 passed; isolated baseline writer FAIL PermissionError; `targeted_snapshot_final.txt` 51 passed; integration lộ SQLITE_BUSY 1 failed/352 passed; `concurrency_after_retry.txt` 15 passed. Full regression cuối và independent Review xem báo cáo mới, không thay kết quả audit cũ.
+- **Trạng thái:** RESOLVED trong phạm vi engineering — full cuối 1841 passed/0 failed/6 skipped, 101 subtests; independent Review PASS. Live Qwen/raw malware không nằm trong bằng chứng này. Không đổi security locks, research contract hoặc inference budgets.
+- **Giới hạn còn lại (review TASK 15, 2026-12-12):** `WorkStore.read()` mở SQLite `mode=ro` trên DB WAL vẫn có thể tạo hoặc cập nhật file `-shm`/`-wal` cạnh DB. Vì vậy GET chưa thật sự "không ghi gì" ở mức filesystem; dữ liệu job và case không đổi. Không dùng `immutable=1`, vì khi đó SQLite bỏ qua WAL và có thể đọc thiếu job vừa commit. Ghi lại, không sửa.
+
+## T13. Judge binding mơ hồ làm sai diễn giải chất lượng và cần tách lỗi protocol khỏi lỗi semantic
+- **Task:** EMBER2024/local AI POC, 2026-12-10.
+- **Vấn đề:** contract judge dùng zero-based claim index nhưng input không gán index rõ. Gemma 6/24 và Phi 24/24 sealed responses bị reject vì trả index 1; không thể suy đó là cùng số lỗi semantic. Review còn phát hiện scorer có thể lấy value từ response đã FAILED và cross-stage freeze chưa chung toàn experiment.
+- **Cách xử lý:** sửa scorer giữ FAILED trong denominator, global execution seal và regression tests trước primary run. Giữ toàn bộ v1 raw/NO-GO. Một corrective DEV protocol dùng explicit claim IDs, per-request enum và exact-binding validator; fresh controlled anchor instances/keys được freeze trước inference, semantic rubric/models/token budgets giữ nguyên. Không repair verdict hay tune sealed set.
+- **Bằng chứng:** 35 targeted tests PASS; v1 Gemma 14/24, Phi 0/24 strict score. Corrective 64 calls đều binding-valid, Gemma 21/24 nhưng critical FA 2/7, Phi 17/24 nên panel vẫn NO-GO. Không có primary semantic bulk ratings; không lấy agreement làm truth. Xem `evaluation/local_ai_poc/REPORT.md` và frozen runtime references.
+- **Trạng thái:** RESOLVED về engineering binding/seal/accounting; semantic judge fitness NO-GO, expert human validation NOT_RUN. Không đổi production hoặc historical research artifacts; không suy corrective DEV thành independent confirmation.

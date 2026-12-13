@@ -180,9 +180,14 @@ class OllamaPlanner:
         message = payload.get("message") or {}
         content = message.get("content")
         thinking = message.get("thinking")
+        reported_model = payload.get("model")
         if not isinstance(content, str) or not content.strip():
             raw = {"content": content, "thinking": thinking, "done_reason": payload.get("done_reason"),
                    "eval_count": payload.get("eval_count"), "prompt_eval_count": payload.get("prompt_eval_count")}
+            if isinstance(reported_model, str) and reported_model.strip():
+                raw["reported_model"] = reported_model
+                if reported_model != cfg.model:
+                    raw["model_mismatch"] = True
             if isinstance(thinking, str) and thinking:
                 # Diagnostic only (no fallback): thinking consumed the output without content.
                 raise PlannerError(f"Ollama returned empty content (thinking_chars={len(thinking)}, "
@@ -191,6 +196,10 @@ class OllamaPlanner:
             raise PlannerError("Ollama returned empty content", payload=raw)
         meta = {"model": cfg.model, "think": cfg.think,
                 "eval_count": payload.get("eval_count"), "prompt_eval_count": payload.get("prompt_eval_count"), "done_reason": payload.get("done_reason")}
+        if isinstance(reported_model, str) and reported_model.strip():
+            meta["reported_model"] = reported_model
+            if reported_model != cfg.model:
+                meta["model_mismatch"] = True
         if isinstance(thinking, str):
             # Model-authored reasoning text, recorded verbatim for audit; never trusted evidence.
             meta.update(thinking=thinking, thinking_chars=len(thinking))

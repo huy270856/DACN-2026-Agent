@@ -150,14 +150,14 @@ class UserJobs:
     def get(self, jid):
         if not isinstance(jid, str) or not JID.fullmatch(jid):
             raise ValueError("INVALID_USER_JOB_ID")
-        with self.store.tx() as db:
+        with self.store.read() as db:
             row = db.execute("SELECT * FROM user_jobs WHERE id=?", (jid,)).fetchone()
             if row is None:
                 raise ValueError("UNKNOWN_USER_JOB")
             return self._view(row)
 
     def all(self):
-        with self.store.tx() as db:
+        with self.store.read() as db:
             return [self._view(row) for row in db.execute("SELECT * FROM user_jobs ORDER BY created DESC LIMIT 100")]
 
     def cancel(self, jid):
@@ -238,14 +238,19 @@ class UserJobs:
             result=self.ai_runner(self.config,payload["case_id"],self.store,jid,lambda:self._cancelled(jid))
             outcome={"DONE":"COMPLETED","INCOMPLETE":"PARTIAL","STOPPED":"CANCELLED"}.get(result["state"],"FAILED")
             counts.update(processed=1,pending=0,failed=int(outcome in ("PARTIAL","FAILED")))
-            rows=[{"scan_id":payload.get("scan_id"),"case_id":payload["case_id"],"name":payload["name"],"status":result["state"],"report_id":result.get("report_id")}]
-            self._update(jid,outcome,result["state"],counts,rows,None if outcome=="COMPLETED" else result.get("message") or result.get("detail"))
+            rows=[{"scan_id":payload.get("scan_id"),"case_id":payload["case_id"],"name":payload["name"],
+                   "status":result["state"],"report_id":result.get("report_id"),
+                   "detail":result.get("detail"),"message":result.get("message")}]
+            err = None if outcome in ("COMPLETED", "CANCELLED") else (
+                result.get("detail") or (None if result.get("state") == "TIMEOUT" else result.get("message"))
+            )
+            self._update(jid,outcome,result["state"],counts,rows,err)
         except Exception as error:
             counts.update(processed=1,pending=0,failed=1)
             self._update(jid,"FAILED","FAILED",counts,[],type(error).__name__+": "+str(error))
 
     def latest_for_case(self,case_id):
-        with self.store.tx() as db:
+        with self.store.read() as db:
             row=db.execute("SELECT * FROM user_jobs WHERE json_extract(payload,'$.case_id')=? "
                            "AND json_extract(payload,'$.target.kind')='INVESTIGATE' ORDER BY created DESC LIMIT 1",(case_id,)).fetchone()
             return self._view(row) if row else None

@@ -18,6 +18,17 @@ from .work_lock import alive
 WID=re.compile(r"WATCH-[a-f0-9]{32}\Z")
 
 
+def snapshot_view(db, row, jobs, runtime=None):
+    """Format one persisted snapshot; runtime observations are optional display data."""
+    payload=json.loads(row["payload"])
+    rows=[jobs._view(r) for r in db.execute("SELECT * FROM user_jobs WHERE json_extract(payload,'$.watch_id')=? ORDER BY created DESC LIMIT 100",(row["id"],))]
+    metrics=json.loads(row["metrics"])
+    if runtime:metrics["observation"]=runtime[0].metrics.to_dict()
+    return {"watch_id":row["id"],"state":row["state"],"name":Path(payload["target"]["path"]).name,"display_path":payload["target"]["path"],
+            "mode":payload["mode"],"recursive":False,"metrics":metrics,"error":row["error"],"jobs":rows,
+            "pending_jobs":sum(j["state"] in ("QUEUED","RUNNING","STOPPING") for j in rows),"updated":row["updated"]}
+
+
 def pipeline(config,sink):
     from monitoring.pipeline import MonitoringPipeline
     from monitoring.schemas import MonitorConfig
@@ -30,6 +41,15 @@ def pipeline(config,sink):
 
 
 class WatchManager:
+    @staticmethod
+    def snapshots(jobs):
+        """Read persisted views without constructing/recovering a manager."""
+        with jobs.store.read() as db:
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE name='watch_sessions'").fetchone():
+                return []
+            return [snapshot_view(db, row, jobs) for row in db.execute(
+                "SELECT * FROM watch_sessions ORDER BY created DESC LIMIT 20")]
+
     def __init__(self,jobs,*,factory=pipeline,lab_root=None):
         self.jobs,self.store,self.factory=jobs,jobs.store,factory
         self.lab_root=lab_root
@@ -88,24 +108,17 @@ class WatchManager:
             db.execute("UPDATE watch_sessions SET metrics=?,updated=? WHERE id=?",(json.dumps(metrics),time.time(),wid))
 
     def _view(self,db,row):
-        payload=json.loads(row["payload"])
-        jobs=[self.jobs._view(r) for r in db.execute("SELECT * FROM user_jobs WHERE json_extract(payload,'$.watch_id')=? ORDER BY created DESC LIMIT 100",(row["id"],))]
-        runtime=self._runtime.get(row["id"])
-        metrics=json.loads(row["metrics"])
-        if runtime:metrics["observation"]=runtime[0].metrics.to_dict()
-        return {"watch_id":row["id"],"state":row["state"],"name":Path(payload["target"]["path"]).name,"display_path":payload["target"]["path"],
-                "mode":payload["mode"],"recursive":False,"metrics":metrics,"error":row["error"],"jobs":jobs,
-                "pending_jobs":sum(j["state"] in ("QUEUED","RUNNING","STOPPING") for j in jobs),"updated":row["updated"]}
+        return snapshot_view(db,row,self.jobs,self._runtime.get(row["id"]))
 
     def get(self,wid):
         if not isinstance(wid,str) or not WID.fullmatch(wid):raise ValueError("INVALID_WATCH_ID")
-        with self.store.tx() as db:
+        with self.store.read() as db:
             row=db.execute("SELECT * FROM watch_sessions WHERE id=?",(wid,)).fetchone()
             if not row:raise ValueError("UNKNOWN_WATCH_SESSION")
             return self._view(db,row)
 
     def all(self):
-        with self.store.tx() as db:return [self._view(db,r) for r in db.execute("SELECT * FROM watch_sessions ORDER BY created DESC LIMIT 20")]
+        with self.store.read() as db:return [self._view(db,r) for r in db.execute("SELECT * FROM watch_sessions ORDER BY created DESC LIMIT 20")]
 
     def stop(self,wid):
         current=self.get(wid)

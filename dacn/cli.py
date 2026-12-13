@@ -178,8 +178,7 @@ def _main(argv=None) -> int:
             return 0 if result.get("outcome") in ("SUCCESS", "PARTIAL") else 4
 
         if args.command == "investigate":
-            from agent.config import AgentConfig
-            acfg = AgentConfig.from_env()
+            acfg = _validated_env_agent_config()
             if args.max_iters is not None:
                 acfg = replace(acfg, max_iterations=args.max_iters)
             if args.think:
@@ -227,6 +226,19 @@ def _main(argv=None) -> int:
     return 1
 
 
+def _validated_env_agent_config():
+    from urllib.parse import urlsplit
+    from agent.config import AgentConfig
+    try:
+        cfg = AgentConfig.from_env()
+        port = urlsplit(cfg.ollama_host).port
+        if port is not None and not 1 <= port <= 65535:
+            raise ValueError("Invalid Ollama port")
+        return cfg
+    except ValueError as exc:
+        raise app.ApplicationError(f"Invalid agent configuration: {exc}") from exc
+
+
 def _mvp(args, config) -> int:
     return _mvp_command(args, config)
 
@@ -236,6 +248,18 @@ def _mvp_command(args, config) -> int:
     from dacn.commands import scan_one, scan_folder
     try:
         if args.command == "scan":
+            if not args.fast:
+                from investigation_v4 import application as v43
+                env_cfg = _validated_env_agent_config()
+                actual_cfg = v43.agent_config()
+                if (env_cfg.model, env_cfg.ollama_host, env_cfg.think) != (actual_cfg.model, actual_cfg.ollama_host, actual_cfg.think):
+                    print(
+                        f"dacn warning: `scan` uses pinned v5.2 defaults (model={actual_cfg.model}, "
+                        f"host={actual_cfg.ollama_host}, think={actual_cfg.think}); environment override "
+                        f"(model={env_cfg.model}, host={env_cfg.ollama_host}, think={env_cfg.think}) is ignored by `scan` "
+                        f"(use `investigate` for env config).",
+                        file=sys.stderr,
+                    )
             if args.file and args.fast:
                 rec = scan_one(config, args.file, fast=True, lab_root=args.lab_root)
                 _print(rec)

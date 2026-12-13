@@ -32,14 +32,29 @@ function route() {
 
 async function aiState() {
   const el = document.getElementById("ai-state");
-  let text;
+  let text, cls = "small muted";
   try {
     const s = await getHealth();
-    text = s.running_job ? "AI đang điều tra một file" : s.ollama.reachable ? "AI sẵn sàng" : "AI chưa chạy";
+    const o = s.ollama || {};
+    if (s.running_job) {
+      text = "AI đang điều tra một file";
+    } else if (o.config_error) {
+      text = "Cấu hình AI lỗi";
+      cls = "badge is-ERROR";
+    } else if (!o.reachable) {
+      text = "AI chưa chạy";
+    } else if (o.model_ready === false) {
+      text = `Thiếu model ${o.model || "AI"}`;
+      cls = "badge is-ATTENTION";
+    } else {
+      text = "AI sẵn sàng";
+    }
   } catch {
     text = "Mất kết nối với dashboard";
+    cls = "badge is-ERROR";
   }
   if (el.textContent !== text) el.textContent = text;
+  if (el.className !== cls) el.className = cls;
 }
 
 const themeButton = document.getElementById("theme");

@@ -153,7 +153,7 @@ def cache_components(path: str) -> Optional[Dict[str, Any]]:
             "decoding": asdict(DecodingOptions(seed=42, num_ctx=12288)),
             "v4_config": asdict(V4Config(retrieval_mode="QUERY", contract_version="4.3")),
             "v5_config": asdict(v5_judge.V52_CONFIG), "detector_model_sha256": detector,
-            "rules": structure_rules.RULES_VERSION_13, "absence_rules": verifier.ABSENCE_RULES_VERSION,
+            "rules": structure_rules.RULES_VERSION_14, "absence_rules": verifier.ABSENCE_RULES_VERSION,
             "policy": f"{action_policy.POLICY_V21}/{action_policy.FLAG_CLASSES_VERSION}",
             "contract": f"{contract.VERSION_52}/{v5_judge.V52_CONFIG.version}"}
 

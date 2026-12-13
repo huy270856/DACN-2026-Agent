@@ -105,7 +105,7 @@ export function scanPage(root) {
         jobsStatus.textContent = data.jobs.length ? `${data.jobs.length} tác vụ gần đây. Trạng thái được lưu trên máy.` : "Chưa có tác vụ nào từ giao diện này.";
         jobsBox.replaceChildren(...data.jobs.map((j) => {
           const c = j.counts, running = ["QUEUED", "RUNNING", "STOPPING"].includes(j.state);
-          return card(j.name, h("p", null, h("strong", null, STATES[j.state] || j.state), " · ", j.mode === "FAST" ? "Quét nhanh" : "Có AI"),
+          return card(j.name, h("p", null, h("strong", null, STATES[j.state] || j.state), " · ", j.mode === "FAST" ? "Quét nhanh" : j.mode === "AI" ? "Điều tra AI" : "Có AI"),
             h("p", null, `Đã xử lý ${c.processed}/${c.planned} file; lỗi ${c.failed}; chưa xử lý ${c.pending}.`),
             j.kind === "FOLDER" && h("p", { class: "muted small" },
               `Phát hiện ${c.discovered} mục, phù hợp ${c.eligible}; bỏ qua ${c.skipped_unsupported} mục không hỗ trợ và ${c.skipped_limit} file vượt giới hạn.`),
@@ -115,7 +115,12 @@ export function scanPage(root) {
             j.error && h("details", null, h("summary", null, "Chi tiết lỗi tác vụ"), raw(j.error)),
             j.results.length > 0 && h("ul", null, j.results.map((r) => h("li", null,
               r.scan_id ? h("a", { href: `#/file/${encodeURIComponent(r.scan_id)}` }, r.name) : r.name,
-              r.status !== "COMPLETED" && h("span", { class: "muted" }, " — cần xem kết quả")))));
+              !["COMPLETED", "DONE"].includes(r.status) && h("span", { class: "muted" },
+                r.status === "INCOMPLETE" ? " — cần xem lại kết quả"
+                  : r.status === "STOPPED" ? " — đã hủy"
+                  : r.status === "TIMEOUT" ? " — quá thời gian"
+                  : r.status === "FAILED" ? " — thất bại"
+                  : " — cần xem kết quả")))));
         }));
       }
     } catch (e) { if (!gone) jobsStatus.textContent = e.message; }

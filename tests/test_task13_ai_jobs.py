@@ -1,3 +1,4 @@
+from tests.test_task12_web import valid_final
 """Durable AI queue and real CLI-runner plumbing with synthetic reports only.
 
 No model inference, target execution, native approval or Windows control.
@@ -100,7 +101,7 @@ def test_shared_cli_runner_timeout_is_failed_and_does_not_delete_previous_report
 def test_runner_and_api_reject_unverified_report_identity_and_keep_valid_history(cfg,change):
     jobs,cid,sid=setup(cfg)
     current=cm.read_json(cfg.cases_dir/cid/"case_state.json")
-    report={"schema_version":"investigation-v5.2","case_id":cid,"status":"FINISHED","final":{"findings":[]},
+    report={"schema_version":"investigation-v5.2","case_id":cid,"status":"FINISHED","final":valid_final(),
             "final_state":copy.deepcopy(current),"final_revision":current["revision"],"effective_recommendation":{"action":"MANUAL_REVIEW"}}
     reports=cfg.home/"reports";reports.mkdir()
     valid=reports/(cid+"-v5-00000001.json");valid.write_text(json.dumps(report),encoding="utf-8");os.utime(valid,(1,1))
