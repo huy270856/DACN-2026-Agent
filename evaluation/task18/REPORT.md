@@ -83,7 +83,10 @@ Có review PASS, E2E trên host và full suite xanh.
 - **L1:** đổi thứ tự, xóa dữ liệu case trước rồi mới xóa SCAN record. Case xóa lỗi thì SCAN record được giữ.
 
 ## Giới hạn đã biết
-- Các mục Low còn lại (L2–L5) theo review: không sửa, đã ghi nhận ở báo cáo review của Planner.
+- **L2:** `RUN-*` mồ côi không được dọn. Đó là các RUN không có receipt và không thuộc case nào, ví dụ staging lỗi còn sót `target.bin` (`orchestrator/executor.py:252-262`). Giữ lại là chủ ý để an toàn, nhưng nghĩa là chưa dọn hết bản sao file.
+- **L3:** lúc chụp trạng thái ban đầu, scan record hỏng bị đọc thành `{}`, nên case mà nó trỏ tới không được tính vào tham chiếu. Phần sửa M1 đã chặn được hậu quả: khi kiểm lại dưới khóa, record không đọc được bị coi là vẫn trỏ tới case, nên case đó được giữ lại.
+- **L4:** nếu Ctrl+C rơi đúng vào khoảng giữa `Popen` và `AssignProcessToJobObject`, sẽ sót lại một process mồ côi ở trạng thái suspended. Process đó không giữ cổng.
+- **L5:** con số trong modal "Xóa tất cả" là `data.files.length`, chưa tính các record không đọc được. Server vẫn xóa các record đó.
 - Một lần quét bằng CLI đang chạy, không qua job của dashboard, không bị coi là `JOB_RUNNING`. Chỉ có việc xóa cache trước và đếm lại tham chiếu dưới khóa là thu hẹp được cửa sổ này.
 - Trạng thái đã cách ly thật (APPROVED_USED) chỉ được kiểm bằng unit test. Trong E2E chỉ thử với request PENDING, vì cách ly thật cần bấm Yes ở hộp thoại Windows.
 - Không làm CLI `scans delete` (tùy chọn).
@@ -110,3 +113,31 @@ Home tạm, chỉ dùng bản sao lành tính whoami/ping/hostname.exe của Sys
 
 - Console trình duyệt: 0 lỗi.
 - Sửa M1–M3 được kiểm bằng test. Sau các sửa đó chưa chạy lại E2E trên trình duyệt.
+
+### E2E chạy lại sau khi sửa M1–M3 (2026-12-13)
+Home tạm mới, chỉ dùng bản sao lành tính whoami/ping/hostname.exe.
+
+| Bước | Kết quả |
+|---|---|
+| Quét 3 file (FAST) | PASS |
+| Xóa whoami.exe bằng checkbox, toast "Đã xóa 1 kết quả", còn 2 dòng | PASS |
+| Tạo request cách ly ping.exe sau khi đã thêm khóa (HTTP 202, PENDING) | PASS |
+| Esc đóng modal "Xóa tất cả" | PASS |
+| "Xóa tất cả" khi ping.exe có request PENDING: xóa 1, bỏ qua 1 kèm lý do, chỉ còn ping.exe | PASS |
+| Approve cách ly thật sau khi thêm khóa | **NOT_RUN** (cần Owner bấm Yes ở hộp thoại Windows, lần này không có Owner) |
+| Ctrl+C start.cmd: "Đã tắt.", cổng trống (2 lần) | PASS |
+
+Console trình duyệt: 0 lỗi.
+
+## Re-review phần sửa M1: PASS
+Commit được review: a8d97e9. Kết luận của reviewer:
+- Không có deadlock. Hộp thoại Windows chạy xong rồi mới lấy case lock. Thứ tự khóa luôn một chiều: request trước, case sau.
+- Logic cách ly và khôi phục giữ nguyên.
+- Nhóm test quarantine/15/18/web/lab: 139 passed, 0 failed, 0 skipped.
+
+Giới hạn còn lại, không chặn commit:
+- `submit_ai`, scan lấy kết quả từ cache (cache-hit), request LAB_REAL và BLOCK giả lập (mock) không lấy case lock.
+  - Khoảng hở chỉ cỡ mili giây.
+  - Trường hợp xấu nhất: một SCAN hoặc job trỏ tới case đã bị xóa. Đường khôi phục cách ly không bị mất.
+- Các file `mvp/locks/CASE-*.lock` không bao giờ được dọn (nit).
+- Approve cách ly thật sau khi thêm khóa: NOT_RUN. Chờ Owner bấm Yes ở hộp thoại Windows trong lần test tới.
