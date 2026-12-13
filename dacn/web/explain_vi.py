@@ -13,8 +13,8 @@ from typing import Any, Dict, List, Optional
 
 MAX_SIGNS = 5
 NOTABLE, WEAK, REASSURING = "NOTABLE", "WEAK", "REASSURING"
-DISCLAIMER = ("Các dấu hiệu dưới đây do bộ luật riêng và thông tin của Windows tìm ra. Chúng không phải là lý do mà bộ "
-              "phát hiện LightGBM dùng để đưa ra kết quả, và một dấu hiệu đơn lẻ không chứng minh file độc hại.")
+DISCLAIMER = ("Do bộ luật riêng tìm ra, không phải lý do của bộ phát hiện. Một dấu hiệu đơn lẻ không chứng minh "
+              "file độc hại.")
 TIERS = {
     1: "Xếp đầu vì cho biết file từ đâu tới và ai phát hành, là thứ người dùng tự kiểm tra được.",
     2: "Xếp sau nguồn gốc file vì là dấu hiệu cấu trúc ít gặp hơn ở phần mềm thông thường.",

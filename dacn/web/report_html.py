@@ -5,12 +5,16 @@ from datetime import datetime
 from html import escape
 from typing import Any, Dict
 
-STYLE = ("body{font:16px/1.6 'Segoe UI',system-ui,sans-serif;max-width:820px;margin:32px auto;padding:0 20px;color:#1b2430;"
-         "background:#fff}h1{font-size:24px;overflow-wrap:anywhere}h2{font-size:19px;margin-top:32px;border-bottom:1px solid "
-         "#ccd5e0;padding-bottom:4px}.box{border:1px solid #ccd5e0;border-radius:8px;padding:12px 16px;margin:12px 0}"
-         ".muted{color:#4a5869}.raw{font-family:Consolas,monospace;font-size:14px;overflow-wrap:anywhere;background:#eef2f7;"
-         "padding:1px 5px;border-radius:4px}table{border-collapse:collapse;width:100%}td{border-top:1px solid #dde4ec;"
-         "padding:6px;vertical-align:top;overflow-wrap:anywhere}td:first-child{width:38%;color:#4a5869}")
+STYLE = ("body{font:15px/1.6 'Segoe UI Variable','Segoe UI',system-ui,sans-serif;max-width:860px;margin:0 auto;padding:0 24px 40px;"
+         "color:#111827;background:#f4f6fa}body>h1:first-of-type{margin:0 -24px 24px;padding:28px 24px 20px;background:#0f172a;"
+         "color:#e6ebf2;border-bottom:4px solid #6ea8fe}h1{font-size:24px;font-weight:650;overflow-wrap:anywhere}"
+         "h2{font-size:18px;font-weight:600;margin-top:28px;padding-bottom:6px;border-bottom:1px solid #d5dce6}"
+         ".box{border:1px solid #d5dce6;border-radius:10px;padding:14px 18px;margin:12px 0;background:#fff}"
+         ".muted{color:#4a5568}.raw{font-family:'Cascadia Mono',Consolas,monospace;font-size:13px;overflow-wrap:anywhere;"
+         "background:#eef2f7;padding:1px 6px;border-radius:4px}table{border-collapse:collapse;width:100%;background:#fff}"
+         "td{border-top:1px solid #e2e8f0;padding:7px 8px;vertical-align:top;overflow-wrap:anywhere}"
+         "td:first-child{width:38%;color:#4a5568}@media print{body{background:#fff}body>h1:first-of-type{background:#fff;"
+         "color:#111827}}")
 
 
 def e(v: Any) -> str:

@@ -1,10 +1,12 @@
-import { getFile, getJob, investigate, reportUrl, cancelUserJob, labRequest, labPerform, labRecovery, labDeliver, quarantineRequest, quarantineApprove, quarantineRestore } from "../api.js";
-import { badge, card, command, disclosure, failed, h, icon, loading, notice, raw, sign, time } from "../ui.js";
+import { getFile, getJob, investigate, reportUrl, cancelUserJob, quarantineRequest, quarantineApprove, quarantineRestore } from "../api.js";
+import { badge, card, disclosure, failed, h, icon, loading, modal, notice, raw, sign, time } from "../ui.js";
 
 const REPORTS_TITLE = "AI đã điều tra thế nào";
 const KEPT = "Cảnh báo của lần quét vẫn giữ nguyên. ";
 
 function why(f) {
+  const card = (title, ...body) => h("section", { class: "card section", id: "sec-signs" },
+    h("h2", { class: "section-head" }, icon("eye"), "Dấu hiệu"), h("div", { class: "stack" }, body));
   if (f.case_error) return card("Những dấu hiệu tìm thấy", notice(f.case_error, "error"));
   const { items, rest, disclaimer } = f.signs;
   if (!items.length) return card("Những dấu hiệu tìm thấy", h("p", { class: "muted" }, "Không có dữ liệu để giải thích."));
@@ -12,27 +14,6 @@ function why(f) {
     h("ul", { class: "plain" }, items.map(sign)),
     rest.length > 0 && h("details", { class: "inner" }, h("summary", null, `Xem thêm ${rest.length} dấu hiệu ít quan trọng hơn`),
       h("ul", { class: "body plain" }, rest.map(sign))));
-}
-
-function prevention(f) {
-  const p = f.prevention;
-  const body = [notice("Chức năng chặn hiện chỉ là mô phỏng. Hệ thống ghi lại quyết định nhưng không thay đổi gì trên Windows.")];
-  for (const q of p.requests) {
-    body.push(h("div", { class: "stack" },
-      h("p", null, h("strong", null, q.state_text), q.pending ? `, hết hạn lúc ${time(q.expires_at)}` : "",
-        h("span", { class: "muted" }, ` (tạo lúc ${time(q.created_at)})`)),
-      q.commands.map(command)));
-  }
-  if (p.request_command) {
-    body.push(h("p", null, "Muốn chặn file, hãy chép lệnh này và chạy trong PowerShell tại thư mục dự án. Sau đó cần một bước duyệt riêng."),
-      command(p.request_command));
-  } else if (p.no_command_reason) {
-    body.push(h("p", { class: "muted" }, p.no_command_reason));
-  } else if (p.outside_lab) {
-    body.push(h("p", { class: "muted" }, "File nằm ngoài thư mục thử nghiệm, nên không tạo được yêu cầu chặn cho file này."));
-  }
-  if (p.unreadable) body.push(notice(`Có ${p.unreadable} yêu cầu chặn không đọc được.`, "warn"));
-  return card("Chặn mô phỏng (MOCK)", body);
 }
 
 const source = (s) => h("li", { class: "small muted" }, s.untrusted ? raw(s.text) : s.text);
@@ -44,20 +25,20 @@ function report(r) {
       r.investigation_state && [badge(`INV-${r.investigation_state}`, r.status_text || r.investigation_state), " "],
       `Chạy lúc ${time(r.created_at)}, mất ${Math.round(r.duration_s)} giây.`),
     (r.failure || r.investigation_state === "FAILED") && [
-      notice(`Điều tra chưa hoàn tất${r.failure_summary ? ` (${r.failure_summary})` : ""}. Hệ thống giữ nguyên mức Cần người xem lại (fail-closed).`, "error"),
+      notice(`Điều tra chưa hoàn tất${r.failure_summary ? ` (${r.failure_summary})` : ""}. Hệ thống giữ nguyên mức Cần người xem lại.`, "error"),
       r.failure && h("p", { class: "small" }, "Nguyên nhân: ", raw(r.failure)),
     ],
     h("p", null, "Đề xuất cuối cùng của hệ thống: ", h("strong", null, r.action_text), ". AI đề xuất: ", r.agent_proposed_text, ".",
       r.changed_by_policy && " Hệ thống đã đổi đề xuất của AI theo quy tắc an toàn."),
     h("h3", null, "Các bước đã làm"),
-    h("ol", { class: "steps" }, r.steps.map((s) => h("li", null, h("strong", null, s.title), h("p", null, s.text)))),
+    h("ol", { class: "steps timeline" }, r.steps.map((s) => h("li", null, h("strong", null, s.title), h("p", null, s.text)))),
     r.groups.length > 0 && [h("h3", null, "AI đánh giá từng nhóm dấu hiệu"),
       h("dl", { class: "kv" }, r.groups.flatMap((g) => [h("dt", null, g.name),
         h("dd", null, g.label_text, g.votes ? h("span", { class: "muted" }, ` (${g.agree}/${g.votes} lần trả lời giống nhau)`) : null,
           g.sources.length > 0 && h("ul", null, g.sources.map(source)))]))],
     (r.findings.length > 0 || r.absences.length > 0 || r.unresolved.length > 0) && h("details", { class: "inner" },
       h("summary", null, "Xem nhận xét nguyên văn của AI (tiếng Anh)"), h("div", { class: "body stack" },
-      notice("Bản nháp của AI, có thể sai. Giữ nguyên văn tiếng Anh, hệ thống không sửa và không dịch.", "warn"),
+      notice("Nhận xét của AI, có thể sai. Giữ nguyên văn tiếng Anh, không sửa, không dịch.", "warn"),
     r.findings.length > 0 && [h("h3", null, "AI viết gì"),
       r.findings.map((x) => h("div", null, h("p", { class: "quote", lang: "en" }, x.text),
         h("p", { class: "small muted" }, x.status_text), x.sources.length > 0 && h("ul", null, x.sources.map(source))))],
@@ -74,15 +55,17 @@ function replayCard(f) {
   return card("Bản ghi phát lại", notice(v.label, "warn"),
     h("p", null, "Đề xuất trong bản ghi: ", h("strong", null, v.action_text), "."),
     h("details", { class: "inner" }, h("summary", null, "Xem nhận xét nguyên văn của AI (tiếng Anh)"),
-      h("div", { class: "body stack" }, notice("Bản nháp của AI, có thể sai. Giữ nguyên văn tiếng Anh, hệ thống không sửa và không dịch.", "warn"),
+      h("div", { class: "body stack" }, notice("Nhận xét của AI, có thể sai. Giữ nguyên văn tiếng Anh, không sửa, không dịch.", "warn"),
         v.findings.map((t) => h("p", { class: "quote", lang: "en" }, t)))),
     h("p", { class: "muted small" }, "Nguồn: ", raw(v.source)));
 }
 
+const openDisclosure = (...a) => { const d = disclosure(...a); d.open = true; return d; };
+
 function reports(f) {
   if (!f.reports.length) return null;
   const valid=f.reports.filter(r=>!r.unreadable),bad=f.reports.length-valid.length;
-  return disclosure(REPORTS_TITLE, notice(`Bản nháp của AI, có thể sai.${f.mode === "FAST" ? " Kết quả này không thay đổi kết quả quét ở trên." : ""}`, "warn"),
+  return openDisclosure(REPORTS_TITLE, notice(`Nhận xét của AI, có thể sai.${f.mode === "FAST" ? " Không thay đổi kết quả quét." : ""}`, "warn"),
     bad>0&&notice(`${bad} báo cáo không đọc được hoặc không khớp hồ sơ; không dùng làm đề xuất. File báo cáo cũ vẫn được giữ.`,"warn"),
     valid.length>0&&report(valid[0]),
     valid.length > 1 && h("details", { class: "inner" }, h("summary", null, `Xem ${valid.length - 1} lần điều tra trước`),
@@ -94,84 +77,77 @@ export function detailPage(root, id) {
   document.title = "Chi tiết file";
   root.append(loading());
 
-  function labControl(f) {
-    const control=f.lab_control||{},status=h('div',{role:'status','aria-live':'polite'});
-    const actions=h('div',{class:'stack'});
-    const execute=async button=>{
-      button.disabled=true;status.textContent='Đang chờ cửa sổ xác nhận native trên máy. Kiểm tra path, SHA-256, SID và hành động; bấm Không để hủy.';
-      try{const result=await button.action();if(!gone){if(result?.recovery){status.replaceChildren(raw(JSON.stringify(result.recovery)));button.disabled=false;}else await load();}}
-      catch(error){if(!gone){status.replaceChildren(notice(error.message,'error'));button.disabled=false;}}
+  // TASK 15C live quarantine, TASK 17 shown in a <dialog>. Same steps: the user sees the exact file and the processes
+  // that will be stopped, types the confirm code, then Windows shows its own native confirmation.
+  function confirmDialog(q, restore) {
+    const input = h("input", { type: "text", inputmode: "latin", autocomplete: "off", maxlength: 8, size: 10, id: "confirm-code" });
+    const status = h("div", { role: "status", "aria-live": "polite" });
+    const go = h("button", { type: "button", class: restore ? "primary" : "danger" }, icon(restore ? "check" : "lock"), restore ? "Khôi phục file" : "Cách ly ngay");
+    let busy = false;
+    const dlg = modal({
+      title: restore ? "Khôi phục file" : "Cách ly file",
+      body: [
+        notice(restore ? "File sẽ về đúng chỗ cũ và chạy lại được."
+          : "Thay đổi THẬT trên Windows: dừng các tiến trình bên dưới, chuyển file vào thư mục cách ly và chặn chạy. Khôi phục được.", "warn"),
+        h("p", null, "File: ", raw(q.target)),
+        !restore && h("div", null, h("p", null, q.processes.length ? "Tiến trình sẽ bị dừng:" : "Hiện không có tiến trình nào chạy từ file này."),
+          q.processes.length > 0 && h("ul", null, q.processes.map((p) => h("li", null, raw(`${p.name || "?"} (PID ${p.pid})`))))),
+        h("label", { for: "confirm-code" }, "Gõ mã ", h("strong", null, raw(q.confirm_code)), " để tiếp tục. Sau đó Windows sẽ hỏi xác nhận lần nữa."),
+        input, status],
+      actions: [go],
+      returnFocus: () => document.querySelector("#sec-quarantine button"),
+      onclose: () => { if (!gone) load(); }, // always refresh, so the page shows the real outcome
+    });
+    dlg.addEventListener("cancel", (e) => { if (busy) e.preventDefault(); });
+    input.focus();
+    go.onclick = async () => {
+      if (input.value.trim().toLowerCase() !== q.confirm_code) { status.replaceChildren(notice("Mã xác nhận chưa đúng.", "error")); input.focus(); return; }
+      busy = true; go.disabled = true; dlg.cancelButton.disabled = true;
+      status.textContent = restore ? "Đang chờ xác nhận của Windows, rồi khôi phục…" : "Đang chờ xác nhận của Windows, rồi dừng tiến trình và cách ly…";
+      try {
+        await (restore ? quarantineRestore : quarantineApprove)(q.request_id, input.value.trim().toLowerCase());
+        busy = false; dlg.close(); // onclose reloads the page
+      } catch (e) { busy = false; go.disabled = false; dlg.cancelButton.disabled = false; status.replaceChildren(notice(e.message, "error")); }
     };
-    const button=(label,action)=>{const b=h('button',{type:'button'},label);b.action=action;b.onclick=()=>execute(b);return b;};
-    if(control.configured)actions.append(button('Tạo yêu cầu chặn LAB_REAL',async()=>{await labRequest(f.case_id,'BLOCK_FILE_EXECUTION');await load();}));
-    for(const item of control.actions||[]) {
-      const row=[h('p',null,h('strong',null,item.action),' — ',raw(item.state)),raw(item.action_id)];
-      if(item.state==='LAB_PENDING')row.push(button('Mở xác nhận native và áp dụng',()=>labPerform(item.action_id)));
-      if(item.receipt_id&&!item.audit_delivered)row.push(button('Gửi lại receipt vào hồ sơ (không chặn lại)',()=>labDeliver(item.receipt_id)));
-      if(item.receipt_id&&item.restore_available)row.push(button('Tạo yêu cầu khôi phục riêng',()=>labRequest(f.case_id,'ROLLBACK_BLOCK_EXECUTION',item.receipt_id)));
-      if(['LAB_RECOVERY_REQUIRED','LAB_INTENT_DURABLE'].includes(item.state))row.push(button('Kiểm tra recovery chỉ đọc',()=>labRecovery(item.action_id)));
-      actions.append(h('div',{class:'stack'},row));
-    }
-    return card('Chặn / khôi phục trong lab',
-      notice(control.configured?'LAB_REAL — thử nghiệm cùng tài khoản, chỉ VM lành tính đã đăng ký. Chưa có bằng chứng VM live cho bản này.':'UNAVAILABLE — chưa đăng ký lab hợp lệ.'),
-      h('p',null,'Xác nhận ở cửa sổ native, không nhập mật khẩu trên web. Đây không phải đăng nhập lại, MFA hay bảo vệ khóa ở tài khoản khác. Chủ file có thể tự sửa quyền; không phải phần mềm phòng vệ production.'),
-      !control.configured&&h('p',{class:'muted'},control.reason||'Cần chuẩn bị VM và manifest file lành tính trước khi dùng.'),actions,status);
   }
 
-  // TASK 15C: live quarantine. The user sees the exact file and processes, then types the confirm code.
+  // Opens the dialog for the pending request, creating one first only when the server already allows it (can_request).
+  async function startQuarantine(f, fail) {
+    const qz = f.prevention.quarantine || { requests: [], can_request: false };
+    let q = qz.requests.find((r) => r.pending);
+    try {
+      if (!q && qz.can_request) {
+        await quarantineRequest(f.case_id);
+        const fresh = await getFile(id);
+        if (gone) return;
+        draw(fresh);
+        q = (fresh.prevention.quarantine?.requests || []).find((r) => r.pending);
+      }
+      if (q) confirmDialog(q, false);
+    } catch (e) { if (!gone) fail(e); }
+  }
+
   function quarantineCard(f) {
     const qz = f.prevention.quarantine || { requests: [], can_request: false };
     const status = h("div", { role: "status", "aria-live": "polite" });
     const fail = (e) => { if (!gone) status.replaceChildren(notice(e.message, "error")); };
-    function confirmBox(q, restore) {
-      const input = h("input", { type: "text", inputmode: "latin", autocomplete: "off", maxlength: 8, size: 10,
-        "aria-label": "Mã xác nhận" });
-      const go = h("button", { type: "button", class: "primary" }, restore ? "Khôi phục file" : "Cách ly ngay");
-      const cancel = h("button", { type: "button" }, "Hủy");
-      const box = h("div", { class: "stack" },
-        notice(restore ? "Khôi phục sẽ đưa file về đúng chỗ cũ và cho phép chạy lại."
-          : "Đây là thay đổi THẬT trên Windows: các tiến trình bên dưới sẽ bị dừng, file bị chuyển vào thư mục cách ly và bị chặn chạy.", "warn"),
-        h("p", null, "File: ", raw(q.target)),
-        !restore && h("div", null, h("p", null, q.processes.length ? "Tiến trình sẽ bị dừng:" : "Hiện không có tiến trình nào chạy từ file này."),
-          q.processes.length > 0 && h("ul", null, q.processes.map((p) => h("li", null, raw(`${p.name || "?"} (PID ${p.pid})`))))),
-        h("p", null, "Gõ mã xác nhận ", h("strong", null, raw(q.confirm_code)), " để tiếp tục:"),
-        h("div", { class: "row" }, input, go, cancel));
-      go.onclick = async () => {
-        if (input.value.trim().toLowerCase() !== q.confirm_code) { status.replaceChildren(notice("Mã xác nhận chưa đúng.", "error")); return; }
-        go.disabled = cancel.disabled = true;
-        status.textContent = restore ? "Đang khôi phục…" : "Đang dừng tiến trình và cách ly…";
-        try {
-          const r = (await (restore ? quarantineRestore : quarantineApprove)(q.request_id, input.value.trim().toLowerCase())).quarantine;
-          if (!gone) { await load(); }
-          return r;
-        } catch (e) { go.disabled = cancel.disabled = false; fail(e); }
-      };
-      cancel.onclick = () => box.replaceWith(h("span"));
-      return box;
-    }
-    const body = [h("p", null, "Cách ly dừng các chương trình đang chạy từ file này, chuyển file vào thư mục cách ly của DACN và chặn chạy. "
-      + "Không xóa file, khôi phục được. AI chỉ có thể đề xuất; chỉ bạn mới duyệt được.")];
-    for (const q of qz.requests) {
-      const row = h("div", { class: "stack" },
-        h("p", null, h("strong", null, q.state_text), q.pending ? `, hết hạn lúc ${time(q.expires_at)}` : "",
-          h("span", { class: "muted" }, ` (tạo lúc ${time(q.created_at)})`)),
+    const body = [h("p", { class: "muted" }, "Dừng chương trình đang chạy từ file, chuyển file vào thư mục cách ly và chặn chạy. Không xóa, khôi phục được.")];
+    const rows = qz.requests.map((q) => h("li", { class: "q-row" },
+      h("div", null, h("strong", null, q.state_text), q.pending ? `, hết hạn lúc ${time(q.expires_at)}` : "",
+        h("div", { class: "small muted" }, `Tạo lúc ${time(q.created_at)}`),
         q.result_reason && q.state !== "APPROVED_USED" && h("p", { class: "small" }, "Lý do: ", raw(q.result_reason)),
-        q.audit_pending && notice("Kết quả chưa ghi được vào hồ sơ (Node C). Xem nhật ký trước khi làm tiếp.", "warn"));
-      const holder = h("div");
-      if (q.pending) row.append(h("button", { type: "button", onclick: () => holder.replaceChildren(confirmBox(q, false)) }, "Duyệt cách ly…"), holder);
-      if (q.restorable) row.append(h("button", { type: "button", onclick: () => holder.replaceChildren(confirmBox(q, true)) }, "Khôi phục…"), holder);
-      body.push(row);
-    }
-    if (qz.can_request) {
-      const b = h("button", { type: "button" }, "Yêu cầu cách ly file này");
-      b.onclick = async () => {
-        b.disabled = true;
-        try { await quarantineRequest(f.case_id); if (!gone) await load(); } catch (e) { b.disabled = false; fail(e); }
-      };
-      body.push(b);
+        q.audit_pending && notice("Kết quả chưa ghi được vào hồ sơ. Xem Nhật ký trước khi làm tiếp.", "warn")),
+      h("div", { class: "row" },
+        q.pending && h("button", { type: "button", class: "danger", onclick: () => confirmDialog(q, false) }, icon("lock"), "Duyệt cách ly…"),
+        q.restorable && h("button", { type: "button", onclick: () => confirmDialog(q, true) }, "Khôi phục…"))));
+    if (rows.length) body.push(h("ul", { class: "plain list" }, rows));
+    if (qz.can_request && !qz.requests.some((r) => r.pending)) {
+      const b = h("button", { type: "button" }, icon("lock"), "Cách ly file này…");
+      b.onclick = async () => { b.disabled = true; await startQuarantine(f, fail); b.disabled = false; };
+      body.push(h("div", null, b));
     }
     body.push(status);
-    return card("Cách ly file (thật)", body);
+    return section("quarantine", "lock", "Cách ly", body);
   }
 
   function askAi(f) {
@@ -192,7 +168,7 @@ export function detailPage(root, id) {
       tick();
       box.replaceChildren(
         h("div", { class: "row" }, h("span", { class: "spinner", "aria-hidden": "true" }), h("strong", null, job.state === "QUEUED" ? "AI đang chờ lượt" : job.state === "STOPPING" ? job.message : "AI đang điều tra"), clock),
-        h("p", { class: "muted" }, "Tác vụ được lưu trên máy. Hệ thống không đoán phần trăm hay thời gian còn lại. Bạn có thể rời trang rồi quay lại."),
+        h("p", { class: "small muted" }, "Có thể rời trang rồi quay lại."),
         job.job_id.startsWith("UJOB-")&&h("button",{type:"button",disabled:job.state==="STOPPING",onclick:async()=>{try{await cancelUserJob(job.job_id);await load(true);}catch(e){idle(notice(e.message,"error"));}}},"Dừng điều tra"));
       let beat = 0;
       const poll = async () => {
@@ -229,32 +205,69 @@ export function detailPage(root, id) {
     else if (job) {
       idle(notice(job.message, job.state === "DONE" ? "" : (job.state === "INCOMPLETE" || job.state === "STOPPED") ? "warn" : "error"),
         job.state !== "DONE" && job.detail && h("p", { class: "small" }, raw(job.detail)));
-    } else if (f.investigation_state && f.investigation_state !== "NONE") {
-      idle(h("p", null, "Trạng thái hiện tại: ", badge(`INV-${f.investigation_state}`, f.investigation_state_text || f.investigation_state)));
     }
-    return card("Nhờ AI điều tra", h("p", null, "AI chạy trên máy này, đọc lại các dấu hiệu và viết nhận xét. File chỉ được đọc, không bao giờ được chạy."),
+    button.id = "ask-ai";
+    button.prepend(icon("spark"));
+    return h("div", { class: "stack" }, h("p", { class: "muted" }, "AI chạy trên máy này, đọc lại các dấu hiệu và viết nhận xét. File chỉ được đọc."),
       !inv.allowed && notice(inv.reason, "warn"), h("div", null, button), box);
+  }
+
+  const section = (key, iconName, title, body) => h("section", { class: "card section", id: `sec-${key}` },
+    h("h2", { class: "section-head" }, icon(iconName), title), h("div", { class: "stack" }, body));
+
+  function hero(f, latest) {
+    const qz = f.prevention?.quarantine || { requests: [], can_request: false };
+    const inv = f.investigation || {};
+    const st = f.investigation_state || "NONE";
+    const flagged = f.status === "ATTENTION" || st === "FLAGGED" || latest?.needs_review;
+    const fail = (e) => { if (!gone) heroStatus.replaceChildren(notice(e.message, "error")); };
+    const heroStatus = h("div", { role: "status", "aria-live": "polite" });
+    const canQuarantine = !f.replay && (qz.can_request || qz.requests.some((r) => r.pending));
+    const actions = [];
+    if (canQuarantine && flagged) {
+      const b = h("button", { type: "button", class: "danger" }, icon("lock"), "Cách ly");
+      b.onclick = async () => { b.disabled = true; await startQuarantine(f, fail); b.disabled = false; };
+      actions.push(b);
+    }
+    if (!f.replay && inv.allowed && !["QUEUED", "RUNNING", "STOPPING"].includes(inv.job?.state)) {
+      actions.push(h("button", { type: "button", class: flagged && canQuarantine ? "" : "primary",
+        onclick: () => document.getElementById("ask-ai")?.click() }, icon("spark"), "Nhờ AI điều tra"));
+    }
+    if (!f.replay) actions.push(h("a", { class: "button", href: reportUrl(f.id), download: true }, icon("download"), "Tải báo cáo"));
+    const tone = f.status === "ATTENTION" ? "attention" : f.status === "ERROR" ? "error" : f.status === "NO_ALERT" ? "neutral" : "muted";
+    return h("section", { class: `hero tone-${tone}` },
+      h("div", { class: "hero-main" },
+        h("span", { class: "hero-icon" }, icon(f.status === "ATTENTION" ? "alert" : f.status === "ERROR" ? "cross" : "file")),
+        h("div", { class: "hero-text" },
+          h("h1", null, f.name),
+          h("div", { class: "row" }, badge(f.status, f.status_text),
+            st !== "NONE" && badge(`INV-${st}`, `AI: ${f.investigation_state_text || st}`),
+            latest && h("span", { class: "small" }, "Đề xuất: ", h("strong", null, latest.action_text))),
+          h("p", { class: "headline" }, f.headline),
+          h("p", { class: "small muted" }, f.replay ? "Ca minh họa phát lại từ bản ghi đã lưu."
+            : [`Quét lúc ${time(f.scanned_at)} · `, f.mode === "FAST" ? "quét nhanh" : "quét có AI"]))),
+      actions.length > 0 && h("div", { class: "hero-actions" }, actions), heroStatus);
   }
 
   function draw(f) {
     document.title = `${f.name} - Chi tiết file`;
     const latest = f.reports.find((r) => !r.unreadable);
     root.replaceChildren(
-      h("p", null, h("a", { href: "#/files" }, "Về danh sách")),
-      h("div", { class: "row between" }, h("h1", null, f.name), !f.replay && h("a", { class: "button", href: reportUrl(f.id), download: true }, "Tải báo cáo")),
-      h("p", { class: "muted" }, f.replay ? "Ca minh họa phát lại từ bản ghi đã lưu." : [`Quét lúc ${time(f.scanned_at)}. `, f.mode === "FAST" ? "Quét nhanh, chưa dùng AI." : "Quét đầy đủ, có AI."]),
-      h("section", { class: `verdict stack is-${f.status}` }, badge(f.status, f.status_text),
-        h("p", { class: "headline" }, f.headline), h("p", { class: "next" }, f.next_step)),
-      h("div", { class: "stack" }, h("span"), f.notes.map((n) => notice(n, "warn")),
+      h("p", { class: "back" }, h("a", { href: "#/files" }, "← Kết quả")),
+      hero(f, latest),
+      h("div", { class: "stack notes" }, h("p", { class: "small muted" }, f.next_step), f.notes.map((n) => notice(n, "warn")),
         f.mode === "FAST" && latest && (
           latest.investigation_state === "FAILED"
-            ? notice(`Lần điều tra bằng AI gần nhất không hoàn tất${latest.failure_summary ? ` (${latest.failure_summary})` : ""}. ${f.status === "ATTENTION" ? KEPT : ""}Xem phần "${REPORTS_TITLE}".`, "error")
+            ? notice(`Lần AI điều tra gần nhất không hoàn tất${latest.failure_summary ? ` (${latest.failure_summary})` : ""}. ${f.status === "ATTENTION" ? KEPT : ""}`, "error")
             : latest.investigation_state === "FLAGGED"
-              ? notice(`AI đã điều tra thêm sau lần quét, nhưng có điểm cần xem lại. Đề xuất: ${latest.action_text}. ${f.status === "ATTENTION" ? KEPT : ""}Xem phần "${REPORTS_TITLE}".`, "warn")
-              : notice(`AI đã điều tra thêm sau lần quét. Đề xuất: ${latest.action_text}. ${f.status === "ATTENTION" ? KEPT : ""}Xem phần "${REPORTS_TITLE}".`,
+              ? notice(`AI đã điều tra thêm và thấy điểm cần xem lại. Đề xuất: ${latest.action_text}. ${f.status === "ATTENTION" ? KEPT : ""}`, "warn")
+              : notice(`AI đã điều tra thêm. Đề xuất: ${latest.action_text}. ${f.status === "ATTENTION" ? KEPT : ""}`,
                   latest.needs_review || f.status === "ATTENTION" ? "warn" : "")
         )),
-      why(f), ...(f.replay ? [replayCard(f)] : [quarantineCard(f), labControl(f), prevention(f), askAi(f), reports(f) || ""]),
+      why(f),
+      ...(f.replay ? [replayCard(f)] : [
+        section("ai", "spark", "AI điều tra", [askAi(f), reports(f)]),
+        quarantineCard(f)]),
       disclosure("Chi tiết kỹ thuật", h("p", { class: "muted small" }, "Nội dung lấy từ file là dữ liệu chưa được tin cậy (UNTRUSTED_CONTENT)."),
         h("dl", { class: "kv" }, f.technical.flatMap((t) => [h("dt", null, t.label), h("dd", null, raw(t.value))]))));
   }
@@ -270,7 +283,7 @@ export function detailPage(root, id) {
         if (summary) summary.parentElement.open = true;
       }
     } catch (e) {
-      if (!gone) root.replaceChildren(h("p", null, h("a", { href: "#/files" }, "Về danh sách")), failed(e, load));
+      if (!gone) root.replaceChildren(h("p", { class: "back" }, h("a", { href: "#/files" }, "← Kết quả")), failed(e, load));
     }
   }
   load();

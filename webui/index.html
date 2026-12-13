@@ -12,22 +12,28 @@
 </head>
 <body>
   <a class="skip" href="#main" id="skip">Tới nội dung chính</a>
-  <header class="topbar">
-    <div class="inner">
+  <div class="shell">
+    <aside class="sidebar">
       <div class="brand" id="brand"><span>Kiểm tra file</span></div>
       <nav aria-label="Các trang">
+        <a href="#/overview" data-page="overview">Tổng quan</a>
         <a href="#/scan" data-page="scan">Quét</a>
-        <a href="#/files" data-page="files">Danh sách</a>
+        <a href="#/files" data-page="files">Kết quả</a>
         <a href="#/activity" data-page="activity">Nhật ký</a>
       </nav>
-      <div class="right">
-        <span class="small muted" id="ai-state" role="status"></span>
-        <button type="button" id="theme"></button>
-      </div>
+      <p class="sidebar-note">Chỉ đọc file, không chạy file. Dữ liệu ở lại trên máy này.</p>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <span class="crumb" id="crumb"></span>
+        <div class="right">
+          <span id="ai-state" role="status"></span>
+          <button type="button" id="theme" class="icon-button"></button>
+        </div>
+      </header>
+      <main id="main" tabindex="-1"></main>
     </div>
-  </header>
-  <main id="main" tabindex="-1"></main>
-  <footer>Quét chỉ đọc file, không chạy file. Dữ liệu ở lại trên máy này. Chặn có nhãn riêng: MOCK hoặc LAB_REAL trên VM lành tính đã đăng ký.</footer>
+  </div>
   <noscript>Trang này cần JavaScript.</noscript>
 </body>
 </html>

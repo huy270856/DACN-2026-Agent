@@ -1,5 +1,6 @@
 // DOM helpers and components. Text is only ever set through text nodes, so file names and SLM output cannot become markup.
 const SVG = "http://www.w3.org/2000/svg";
+// One stroke family: 24x24 grid, 2px round strokes, no fills.
 const PATHS = {
   shield: ["M12 3 5 6v5c0 4.5 3 8.2 7 10 4-1.8 7-5.5 7-10V6z"],
   alert: ["M12 4 2.5 20h19z", "M12 10v4", "M12 17.2v.1"],
@@ -8,6 +9,18 @@ const PATHS = {
   info: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "M12 11v5", "M12 7.8v.1"],
   check: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "m8 12.2 2.8 2.8L16 9.6"],
   file: ["M6 3h8l4 4v14H6z", "M14 3v4h4"],
+  grid: ["M4 4h7v7H4z", "M13 4h7v7h-7z", "M4 13h7v7H4z", "M13 13h7v7h-7z"],
+  search: ["M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z", "m15.5 15.5 5 5"],
+  list: ["M8 6h12", "M8 12h12", "M8 18h12", "M4 6v.1", "M4 12v.1", "M4 18v.1"],
+  clock: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "M12 7v5l3 2"],
+  folder: ["M3 6h6l2 2h10v11H3z"],
+  spark: ["M12 3v4", "M12 17v4", "M3 12h4", "M17 12h4", "m6 6 2.5 2.5", "m15.5 15.5 2.5 2.5", "m18 6-2.5 2.5", "m8.5 15.5-2.5 2.5"],
+  lock: ["M6 11h12v10H6z", "M8.5 11V8a3.5 3.5 0 0 1 7 0v3"],
+  download: ["M12 4v11", "m7 10 5 5 5-5", "M5 20h14"],
+  sun: ["M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", "M12 2v2", "M12 20v2", "M2 12h2", "M20 12h2", "m5 5 1.4 1.4", "m17.6 17.6 1.4 1.4", "m19 5-1.4 1.4", "M6.4 17.6 5 19"],
+  moon: ["M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"],
+  arrow: ["M5 12h14", "m13 6 6 6-6 6"],
+  play: ["M7 4v16l13-8z"],
 };
 const STATUS_ICON = {
   ATTENTION: "alert", NO_ALERT: "eye", ERROR: "cross", TOO_LARGE: "info",
@@ -84,4 +97,52 @@ export function sign(s) {
     h("p", null, s.meaning),
     h("p", { class: "muted" }, "Phần mềm bình thường: ", s.common),
     s.values.length > 0 && h("p", { class: "small muted" }, "Nội dung lấy từ file: ", s.values.flatMap((v) => [raw(v), " "]))));
+}
+
+// ---- TASK 17 components ------------------------------------------------------------------------------------------
+export const pageHeader = (title, sub, ...actions) =>
+  h("div", { class: "page-header" }, h("div", null, h("h1", null, title), sub && h("p", { class: "muted" }, sub)),
+    actions.length > 0 && h("div", { class: "row" }, actions));
+
+// tone: attention | neutral | error | primary | muted
+export const statTile = ({ label, value, tone = "muted", iconName = "file", href }) =>
+  h(href ? "a" : "div", { class: `stat tone-${tone}`, href },
+    h("span", { class: "stat-icon" }, icon(iconName)),
+    h("span", { class: "stat-value" }, String(value)),
+    h("span", { class: "stat-label" }, label));
+
+export const pill = (text, tone = "muted", iconName = null) =>
+  h("span", { class: `pill tone-${tone}` }, iconName ? icon(iconName) : h("span", { class: "dot", "aria-hidden": "true" }), text);
+
+// Real counts only: value/max. Width is set through the CSSOM (CSP forbids style attributes).
+export function progress(value, max, label) {
+  const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
+  const bar = h("span", { class: "progress-bar" });
+  bar.style.setProperty("--w", `${pct}%`);
+  return h("div", { class: "progress", role: "progressbar", "aria-label": label,
+    "aria-valuemin": "0", "aria-valuemax": String(max), "aria-valuenow": String(value) }, bar);
+}
+
+export const emptyState = (iconName, title, text, ...actions) =>
+  h("div", { class: "empty" }, h("span", { class: "empty-icon" }, icon(iconName)), h("h2", null, title),
+    text && h("p", { class: "muted" }, text), actions.length > 0 && h("div", { class: "row center" }, actions));
+
+// Native <dialog>: Esc and the Hủy button both close it; focus returns to the opener.
+export function modal({ title, body, actions = [], cancelText = "Hủy", onclose, returnFocus }) {
+  const opener = document.activeElement;
+  const cancel = h("button", { type: "button" }, cancelText);
+  const dlg = h("dialog", { class: "modal", "aria-labelledby": "modal-title" },
+    h("h2", { id: "modal-title" }, title), h("div", { class: "modal-body stack" }, body),
+    h("div", { class: "modal-actions" }, cancel, actions));
+  cancel.addEventListener("click", () => dlg.close());
+  dlg.addEventListener("close", () => {
+    dlg.remove(); onclose?.();
+    // The opener may have been redrawn while the dialog was open: fall back to a stable target, then <main>.
+    const back = opener?.isConnected ? opener : returnFocus?.() || document.getElementById("main");
+    back?.focus?.();
+  });
+  dlg.cancelButton = cancel; // callers disable it while a request is in flight
+  document.body.append(dlg);
+  dlg.showModal();
+  return dlg;
 }
