@@ -1,4 +1,4 @@
-# TASK 14 — PROTOCOL `task14-v1.1`: EMBER2018 vs EMBER2024 trên PE mới
+# TASK 14 — PROTOCOL `task14-v1.2`: EMBER2018 vs EMBER2024 trên PE mới
 
 Owner duyệt hướng 2026-12-11. File này được commit **trước khi có dữ liệu thật**. Không sửa sau khi
 đã xem kết quả; nếu buộc phải đổi thì tạo `PROTOCOL_v2.md` (ghi lý do, ngày) và giữ nguyên file này.
@@ -8,6 +8,11 @@ Lịch sử (đều trước khi có dữ liệu thật):
 - `task14-v1.1` (2026-12-12): sửa theo review độc lập, gồm F1/F2 và L1–L7. Phiên bản này bắt buộc
   target_sha256, `--plan` và 2 report; analyze chỉ nhận zip; thêm `BENIGN_IN_MALWAREBAZAAR`; sửa cách đếm
   của select_samples; thêm quy tắc chạy lần đầu và đóng băng tham số.
+- `task14-v1.2` (2026-12-13, Owner duyệt đổi cách lấy metadata): `full.csv.zip` của MalwareBazaar tải
+  không xong (dừng ở khoảng 75%), nên metadata lấy qua MalwareBazaar API bằng `fetch_metadata.py`
+  (mục 4a). Logic của `select_samples.py`, `build_corpus.py` và `analyze.py` **không đổi**, nên các
+  report của chúng vẫn ghi `protocol: task14-v1.1`, và `analyze.py` vẫn kiểm giá trị này.
+  `fetch_report.json` ghi `task14-v1.2`. **Lúc sửa amendment này chưa có dữ liệu thật nào được phân tích.**
 
 ## 1. Câu hỏi
 
@@ -69,6 +74,43 @@ Output:
 
 **Owner tải đúng các SHA256 trong danh sách**, không thêm, không thay. Mẫu không tải được (bị gỡ, lỗi)
 vẫn nằm trong mẫu số, tính là `UNAVAILABLE`; **không chọn mẫu thay thế**. Script không tải gì.
+
+## 4a. Nguồn metadata: MalwareBazaar API (`fetch_metadata.py`, chạy trong VM, có mạng, từ v1.2)
+
+Bước này chạy trước mục 4. Script chỉ lấy metadata, không tải mẫu nào. Key đọc từ biến môi trường
+`MB_AUTH_KEY` và không bao giờ được ghi ra đĩa hay log. API: POST form tới `https://mb-api.abuse.ch/api/v1/`,
+header `Auth-Key`; đã đối chiếu tài liệu https://bazaar.abuse.ch/api/ ngày 2026-12-13.
+
+**Quy tắc lập danh sách family**, đóng băng trước khi thấy kết quả và hoàn toàn tất định:
+1. (a) mọi `signature` khác rỗng và khác `n/a` trong kết quả `get_file_type` với `exe` và với `dll`
+   (`limit=1000` mỗi loại), lấy tại thời điểm chạy;
+2. (b) cộng mọi `signature` như vậy trong file `recent.csv` đã có (đọc bằng đúng parser của
+   `select_samples.py`, mọi dòng, mọi loại file);
+3. bỏ trùng, sắp theo thứ tự chuỗi của Python; với mỗi signature gọi `get_siginfo` với `limit=1000`.
+
+**Output** (thư mục mới, nếu đã tồn tại thì từ chối):
+- `bazaar_api.csv`: **chỉ gồm các dòng của `get_siginfo`**, giữ nguyên như API trả, cùng cột với dump nên
+  `select_samples.py` đọc mà không cần sửa. Dòng trùng hoặc mâu thuẫn để `select_samples.py` đếm
+  (`DUPLICATE_ROW`/`METADATA_CONFLICT`). Ký tự xuống dòng trong `file_name` được đổi thành dấu cách;
+  `vtpercent` luôn là `n/a` vì API không có trường này.
+- `raw/NNNN_*.json`: response gốc của từng query, đặt tên theo số thứ tự.
+- `fetch_report.json`: thời điểm, danh sách query và tham số, `query_status`, số entry, sha256 của từng
+  file raw, sha256 của `recent.csv` và của CSV output, danh sách signature theo nguồn (a) và (b).
+
+**Giao thức gọi API:**
+- cách nhau ít nhất 1 s;
+- retry tối đa 4 lần với backoff 2/4/8/16 s khi gặp HTTP 429, 5xx hoặc lỗi mạng;
+- HTTP 401/403 hoặc `query_status` lạ thì dừng (fail closed);
+- `no_results`, `signature_not_found`, `illegal_signature` chỉ được ghi lại, script chạy tiếp.
+
+`select_samples.py` và `build_corpus.py` dùng **cùng một** `bazaar_api.csv` (mục 3).
+
+**Giới hạn (bắt buộc nêu trong RESULTS):**
+- Đây không phải toàn bộ dump. Chỉ có các family với tới được bằng quy tắc trên, và mỗi family tối đa
+  1000 mẫu mới nhất. Family có hơn 1000 mẫu bị cắt theo độ mới (số query chạm trần: `siginfo_at_limit`).
+- Mẫu không có signature (`UNATTRIBUTED`) không lấy được qua `get_siginfo`, nên gần như vắng mặt.
+- Tập family phụ thuộc thời điểm chạy, nên `fetch_report.json` là bằng chứng duy nhất của lần lấy.
+  **Lần lấy hoàn chỉnh đầu tiên là lần dùng**; nếu lấy lại thì báo cả hai lần.
 
 ## 5. Dựng corpus (`build_corpus.py`, chạy trong VM, stdlib, chỉ đọc bytes)
 
