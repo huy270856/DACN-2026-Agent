@@ -6,7 +6,26 @@ import re
 import unicodedata
 from typing import Any, Dict, List, Optional
 
+import dacn.investigation_reports as _ir
 from . import explain_vi as X
+
+INV_STATE_VI = {
+    "NONE": "Chưa",
+    "QUEUED": "Đang chờ",
+    "RUNNING": "Đang điều tra",
+    "STOPPING": "Đang dừng",
+    "DONE": "Đã điều tra",
+    "FLAGGED": "Cần xem lại",
+    "FAILED": "Điều tra thất bại",
+    "CANCELLED": "Đã hủy",
+}
+FAILURE_SUMMARY_VI = {
+    "TIMEOUT": "Quá thời gian xử lý",
+    "OLLAMA": "Lỗi kết nối hoặc phản hồi từ Ollama",
+    "VALIDATION": "Lỗi định dạng hoặc cắt ngắn phản hồi AI",
+    "RUNTIME": "Lỗi trong quá trình chạy",
+}
+NOTABLE_CODES = frozenset(c for c, v in X.TEXT.items() if v[2] == X.NOTABLE)
 
 ATTENTION, NO_ALERT, ERROR, TOO_LARGE = "ATTENTION", "NO_ALERT", "ERROR", "TOO_LARGE"
 STATUS_VI = {ATTENTION: "Cần chú ý", NO_ALERT: "Chưa thấy cảnh báo", ERROR: "Lỗi quét",
@@ -77,6 +96,24 @@ def status_of(r: Dict[str, Any]) -> str:
     return NO_ALERT
 
 
+AI_INFRA_FAILURES = ("OLLAMA", "TIMEOUT")   # the AI could not run/answer; not a rejected AI output
+AI_DOWN_TEXT = "AI chưa chạy được — bộ phát hiện: không cảnh báo"
+
+
+def ai_did_not_run(r: Dict[str, Any], status: str, failure_kind: Optional[str]) -> bool:
+    """TASK 15B E-04b: display-only. A benign FULL scan held at MANUAL_REVIEW only because the AI step could not
+    run keeps the fail-closed ATTENTION status, but must not read like a verdict about the file."""
+    return (status == ATTENTION and r.get("detector_verdict") == "benign"
+            and r.get("overall_status") == "INVESTIGATION_INCOMPLETE" and r.get("effective_action") == "MANUAL_REVIEW"
+            and failure_kind in AI_INFRA_FAILURES)
+
+
+def ai_down_conclusion():
+    return ("AI chưa chạy được nên chưa có nhận xét của AI. Bộ phát hiện không thấy file này giống mã độc.",
+            "Hệ thống vẫn để mức Cần người xem lại vì thiếu bước AI. Hãy bật Ollama rồi bấm \"Nhờ AI điều tra\". "
+            "Kết quả này không chứng minh file an toàn.")
+
+
 def conclusion(r: Dict[str, Any], status: str, codes=()):
     if status == TOO_LARGE:
         return ("File lớn hơn 8 MiB nên hệ thống chưa phân tích nội dung.",
@@ -100,10 +137,10 @@ def conclusion(r: Dict[str, Any], status: str, codes=()):
         extra = " và có đề xuất chặn" if r.get("effective_action") in REVIEW_ACTIONS[:2] else ""
         return (f"Bộ phát hiện không cảnh báo, nhưng bước điều tra bằng AI cần người xem lại{extra}.",
                 "Hãy kiểm tra file có đúng là thứ bạn cài hoặc tải về không trước khi mở.")
-    if {"LOC_MASQUERADE", "SIG_INVALID"} & set(codes):   # status still follows the detector; only the advice changes
+    if NOTABLE_CODES & set(codes):   # status still follows the detector; only the advice changes
         return ("Bộ phát hiện không thấy file này giống mã độc, nhưng có dấu hiệu cần để ý.",
-                "Hãy đọc các dấu hiệu bên dưới và chắc chắn bạn biết file từ đâu ra trước khi mở. Kết quả này không "
-                "chứng minh file an toàn.")
+                "Hãy đọc các dấu hiệu bên dưới, chắc chắn bạn biết file từ đâu ra và cân nhắc điều tra thêm bằng AI "
+                "trước khi mở. Kết quả này không chứng minh file an toàn.")
     return ("Bộ phát hiện không thấy file này giống mã độc.",
             "Bạn chưa cần làm gì. Kết quả này không chứng minh file an toàn. Nếu không rõ file từ đâu ra thì vẫn "
             "nên cẩn thận.")
@@ -121,6 +158,8 @@ def technical(r: Dict[str, Any], state: Optional[Dict[str, Any]]) -> List[Dict[s
         sig = _d(X.latest(state, "static.signature"))
         rows += [("Revision của hồ sơ", state.get("revision")),
                  ("SHA-256", _d(_d(state.get("target_ref")).get("verified_digest")).get("value")),
+                 ("Bộ phát hiện", _detector_name(pred)),
+                 ("Lưu ý về báo nhầm", inv_detector_note(pred)),
                  ("Điểm thô LightGBM (không phải xác suất)", pred.get("raw_score")),
                  ("Ngưỡng đã khóa", pred.get("threshold")),
                  ("Chữ ký", sig.get("status")), ("Người ký", sig.get("signer")),
@@ -130,6 +169,20 @@ def technical(r: Dict[str, Any], state: Optional[Dict[str, Any]]) -> List[Dict[s
         rows += [(f"Luật {_d(f).get('rule_id')}", json.dumps(_d(f).get("observed"), ensure_ascii=False))
                  for f in _l(_d(X.latest(state, "static.pe_structure")).get("facts"))]
     return [{"label": clean(k, 80), "value": clean(v, 1000)} for k, v in rows if v is not None]
+
+
+def inv_detector_note(pred: Dict[str, Any]) -> Optional[str]:
+    from dacn.commands import detector_note
+    return detector_note(pred)
+
+
+def _detector_name(pred: Dict[str, Any]) -> Optional[str]:
+    """TASK 16: static-prediction-v2 names its detector; a v1 payload (cases before TASK 16) is the EMBER2018 model."""
+    if not pred:
+        return None
+    if pred.get("detector") == "ember2024":
+        return "EMBER2024 (model chính thức EMBER2024_PE)"
+    return "EMBER2018 (model của nhóm, bản trước TASK 16)"
 
 
 def _source(lit: Dict[str, Any], rule: Optional[str]) -> Dict[str, Any]:
@@ -213,20 +266,46 @@ def report_view(stem: str, created_at: str, r: Dict[str, Any]) -> Dict[str, Any]
     col = _l(r.get("trusted_collection"))
     ok = sum(_d(c).get("outcome") == "SUCCESS" for c in col)
     fc = _d(rec.get("flag_classes"))
-    blocking = sorted({str(x) for x in _l(fc.get("blocking")) + _l(fc.get("unknown_as_blocking"))})   # unknown ⊆ blocking
+    info = _ir.report_outcome(r)
+    has_final = info["has_final"]
+    inv_state = info["state"]
+    failure_raw = info["failure"]
+    failure_clean = clean(failure_raw, 600) if failure_raw else None
+    failure_kind = info["failure_kind"]
+    failure_summary = FAILURE_SUMMARY_VI.get(failure_kind) if failure_kind else None
+    blocking = info["blocking"]
     advisory = _l(fc.get("advisory"))
     action, proposed = rec.get("action"), rec.get("agent_proposed_action")
+    clean_draft = inv_state in ("DONE", "FLAGGED")
+    if clean_draft:
+        step4 = f"AI viết {len(findings)} nhận xét."
+        step5 = _check_text(blocking, advisory)
+        step6 = (ACTION_VI.get(action, "Không rõ") + ". " + _why(action, proposed, blocking, rec)).strip()
+    else:
+        step4 = {
+            "TIMEOUT": "AI không kịp viết kết luận do quá thời gian chờ.",
+            "OLLAMA": "AI không viết được kết luận do lỗi kết nối hoặc phản hồi từ Ollama.",
+            "VALIDATION": "AI không viết được kết luận hợp lệ đúng định dạng yêu cầu (hoặc bị cắt ngắn).",
+        }.get(failure_kind, "AI không viết được kết luận hợp lệ do gặp lỗi khi chạy.")
+        step5 = (
+            "Không tạo được bài viết hợp lệ từ AI (lỗi kiểm tra định dạng hoặc phản hồi bị cắt ngắn), nên hệ thống giữ nguyên mức Cần người xem lại (fail-closed)."
+            if failure_kind == "VALIDATION"
+            else "Chưa kiểm tra bài viết của AI vì quá trình chạy bị gián đoạn trước khi AI tạo được kết luận hợp lệ. Hệ thống giữ mức Cần người xem lại (fail-closed)."
+        )
+        step6 = (ACTION_VI.get(action, "Không rõ") + ". AI chưa tạo được kết luận hợp lệ nên hệ thống giữ mức Cần người xem lại (fail-closed).").strip()
     steps = [
         ("Thu thập bằng chứng", f"{ok}/{len(col)} công cụ đọc file chạy xong. File chỉ được đọc, không bao giờ được chạy."),
         ("AI tra cứu thêm", f"AI đọc thêm bằng chứng đã lưu {queries} lần." if queries
          else "AI không tra cứu thêm, chỉ dùng phần tóm tắt."),
         ("AI đánh giá từng nhóm dấu hiệu", "Mỗi nhóm được hỏi nhiều lần rồi lấy ý kiến đa số." if groups
          else "AI chưa đánh giá được nhóm nào."),
-        ("AI viết nhận xét", f"AI viết {len(findings)} nhận xét." if final else "AI không viết được kết luận hợp lệ."),
-        ("Hệ thống kiểm lại", _check_text(blocking, advisory)),
-        ("Hệ thống ra đề xuất", (ACTION_VI.get(action, "Không rõ") + ". " + _why(action, proposed, blocking, rec)).strip())]
+        ("AI viết nhận xét", step4),
+        ("Hệ thống kiểm lại", step5),
+        ("Hệ thống ra đề xuất", step6)]
     return {"id": stem, "case_id": r["case_id"], "created_at": created_at, "contract": clean(r.get("schema_version")),
-            "completed": bool(final), "action": clean(action), "action_text": ACTION_VI.get(action, "Không rõ"),
+            "completed": clean_draft, "investigation_state": inv_state, "status_text": INV_STATE_VI[inv_state],
+            "failure": failure_clean, "failure_kind": failure_kind, "failure_summary": failure_summary,
+            "action": clean(action), "action_text": ACTION_VI.get(action, "Không rõ"),
             "needs_review": action not in ("MONITOR", "ALLOW"), "policy": clean(rec.get("policy")),
             "agent_proposed_text": ACTION_VI.get(proposed, "AI không có đề xuất hợp lệ"),
             "changed_by_policy": proposed != action,

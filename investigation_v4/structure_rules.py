@@ -13,8 +13,13 @@ RULES_VERSION = "pe-structure-rules-v1"        # TASK 08 replay (frozen results 
 RULES_VERSION_11 = "pe-structure-rules-v1.1"   # TASK 09A: RAW_PE; timestamp rule fixed (see HDR_TIMESTAMP_UNUSUAL)
 RULES_VERSION_12 = "pe-structure-rules-v1.2"   # TASK 09A (Owner): RAW_PE; sourced section names, weak timestamp
 RULES_VERSION_13 = "pe-structure-rules-v1.3"   # TASK 10 (Owner 2026-12-01): v1.2 minus now_ts in fact content
-VERSIONS = (RULES_VERSION, RULES_VERSION_11, RULES_VERSION_12, RULES_VERSION_13)
-_NOW_RULES = (RULES_VERSION_11, RULES_VERSION_12, RULES_VERSION_13)
+RULES_VERSION_14 = "pe-structure-rules-v1.4"   # TASK 15B (Planner 2026-12-12): v1.3 minus STR_EMBEDDED_MZ
+VERSIONS = (RULES_VERSION, RULES_VERSION_11, RULES_VERSION_12, RULES_VERSION_13, RULES_VERSION_14)
+_NOW_RULES = (RULES_VERSION_11, RULES_VERSION_12, RULES_VERSION_13, RULES_VERSION_14)
+# v1.4: EMBER `strings.MZ` counts the two bytes "MZ" ANYWHERE in the file, so it matches by chance about once per
+# 64 KiB (notepad.exe: 7 hits, only offset 0 is a real PE header). It is not evidence of an embedded PE, so v1.4
+# emits no STR_EMBEDDED_MZ fact. Frozen v1..v1.3 results keep their version and behaviour.
+_NO_MZ_RULES = (RULES_VERSION_14,)
 HIGH_ENTROPY = 7.2
 VSIZE_RATIO = 10.0
 FEW_FUNCTIONS = 10
@@ -69,6 +74,7 @@ DESCRIPTIONS_12 = dict(
                            "reproducible-build hash, not a date)"),
     GEN_NO_SIGNATURE=("no embedded Authenticode signature; system files may be catalog-signed "
                       "(catalog signing not checked in v1.2)"))
+DESCRIPTIONS_14 = {k: v for k, v in DESCRIPTIONS_12.items() if k != "STR_EMBEDDED_MZ"}
 STRONG_V12 = frozenset({"SEC_WX", "SEC_HIGH_ENTROPY", "SEC_VSIZE_RATIO", "ENTRY_NOT_CODE", "IMP_NONE", "IMP_FEW",
                         "IMP_DYNAMIC_RESOLVE", "STR_EMBEDDED_MZ"})   # informational; no product decision uses it yet
 
@@ -77,7 +83,7 @@ def descriptions(version: str = RULES_VERSION):
     if version not in VERSIONS:
         raise ValueError("unknown rules version")
     return {RULES_VERSION_11: DESCRIPTIONS_11, RULES_VERSION_12: DESCRIPTIONS_12,
-            RULES_VERSION_13: DESCRIPTIONS_12}.get(version, DESCRIPTIONS)
+            RULES_VERSION_13: DESCRIPTIONS_12, RULES_VERSION_14: DESCRIPTIONS_14}.get(version, DESCRIPTIONS)
 
 
 def _functions(imports: Dict[str, List[str]]) -> List[str]:
@@ -119,7 +125,7 @@ def facts(raw: Dict[str, Any], version: str = RULES_VERSION, now_ts: int = None)
             add("SEC_HIGH_ENTROPY", {"section": s.get("name") or "", "entropy": round(float(s["entropy"]), 3)})
     for s in secs:
         name = s.get("name") or ""
-        std = STANDARD_SECTIONS_12 if version in (RULES_VERSION_12, RULES_VERSION_13) else STANDARD_SECTIONS
+        std = STANDARD_SECTIONS_12 if version in (RULES_VERSION_12, RULES_VERSION_13, RULES_VERSION_14) else STANDARD_SECTIONS
         if not name.strip() or name.strip().lower() not in std:
             add("SEC_NAME_UNUSUAL", {"section": name})
     for s in secs:
@@ -154,7 +160,7 @@ def facts(raw: Dict[str, Any], version: str = RULES_VERSION, now_ts: int = None)
     for rule, key in (("STR_URLS", "urls"), ("STR_REGISTRY", "registry"), ("STR_PATHS", "paths")):
         if int(st.get(key, 0)) > 0:
             add(rule, {"count": int(st[key])})
-    if int(st.get("MZ", 0)) > 1:
+    if int(st.get("MZ", 0)) > 1 and version not in _NO_MZ_RULES:
         add("STR_EMBEDDED_MZ", {"count": int(st["MZ"])})
     if raw["exports"]:
         add("EXP_PRESENT", {"count": len(raw["exports"])})

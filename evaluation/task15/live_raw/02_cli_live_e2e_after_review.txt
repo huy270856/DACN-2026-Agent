@@ -1,0 +1,195 @@
+== sha256 of copy
+e4224d18c3c96826e6f4240893fac02c8a1ff335ce92614fc8744369594dd468
+== process started: pid 12584
+
+
+Id          : 12584
+ProcessName : fakeping
+Path        : C:\Users\Admin\AppData\Local\Temp\claude\s\592575915148\scratchpad\t15\live_cli2\work\fakeping.exe
+
+
+
+
+== scan --fast
+{
+  "scan_id": "SCAN-d603f5da0c8e4087",
+  "source": "CLI",
+  "path": "C:\\Users\\Admin\\AppData\\Local\\Temp\\claude\\s\\592575915148\\scratchpad\\t15\\live_cli2\\work\\fakeping.exe",
+  "scanned_at": "2026-12-11T23:47:29.228182+00:00",
+  "scan_mode": "FAST_T0",
+  "policy": "triage-policy-v1.1",
+  "case_id": "CASE-4d6e90f15fdc4ec7960c80d4df365e18",
+  "overall_status": "COMPLETED",
+  "error": null,
+  "detector_verdict": "benign",
+  "triage_status": "NO_ALERT",
+  "effective_action": "MONITOR",
+  "agent_status": "DEFERRED",
+  "agent_proposed_action": null,
+  "risk_assessment": null,
+  "t0_missing": [],
+  "report_paths": {},
+  "lab_root": null,
+  "latency_s": 6.64
+}
+
+== prevention quarantine --case CASE-4d6e90f15fdc4ec7960c80d4df365e18
+{
+  "request_id": "APR-a2e5bc5908d51ebbd05b52ab5f712a91",
+  "kind": "QUARANTINE",
+  "confirm_code": "489d0aad",
+  "expires_at": "2026-12-11T23:57:29.745370+00:00",
+  "requester": "USER",
+  "target": "C:\\Users\\Admin\\AppData\\Local\\Temp\\claude\\s\\592575915148\\scratchpad\\t15\\live_cli2\\work\\fakeping.exe",
+  "processes": [
+    {
+      "pid": 12584,
+      "name": "fakeping.exe",
+      "create_time": 1797032841.5160775
+    }
+  ],
+  "effect_summary": "Quarantine C:\\Users\\Admin\\AppData\\Local\\Temp\\claude\\s\\592575915148\\scratchpad\\t15\\live_cli2\\work\\fakeping.exe (sha256 e4224d18c3c96826e6f4240893fac02c8a1ff335ce92614fc8744369594dd468): stop processes started from it [fakeping.exe (PID 12584)], move it into the DACN quarantine folder and deny Execute. Reversible with restore; the file is never executed or deleted."
+}
+
+== approve without --mode live (must refuse)
+dacn prevention error: QUARANTINE_NEEDS_LIVE_MODE: a quarantine request is only approved with --mode live
+rc=6
+== approve --mode live
+{
+  "request_id": "APR-a2e5bc5908d51ebbd05b52ab5f712a91",
+  "approver": "Admin",
+  "same_subject_approval": true,
+  "mode": "live",
+  "result": {
+    "status": "QUARANTINED_VERIFIED",
+    "reason_code": "APPLIED",
+    "quarantine_path": "C:\\Users\\Admin\\AppData\\Local\\Temp\\claude\\s\\592575915148\\scratchpad\\t15\\live_cli2\\home\\quarantine\\QACT-69d703045da64b478a6fff49d0316fe9.quarantined",
+    "processes_stopped": [
+      {
+        "pid": 12584,
+        "name": "fakeping.exe",
+        "create_time": 1797032841.5160775,
+        "result": "TERMINATED"
+      }
+    ],
+    "move": "RENAME"
+  },
+  "receipt_id": "RCP-9ccc1a8b7ec34a44893b2cb72c539d48",
+  "audit": {
+    "state": "IN_NODE_C",
+    "revision": 16,
+    "duplicate": false
+  }
+}
+rc=0
+== process still alive?
+alive=False
+== original exists?
+exists=False
+== quarantine folder
+
+Name                                              Length
+----                                              ------
+QACT-69d703045da64b478a6fff49d0316fe9.intent.json    680
+QACT-69d703045da64b478a6fff49d0316fe9.json           915
+QACT-69d703045da64b478a6fff49d0316fe9.quarantined  45056
+
+
+
+== ACL of quarantined copy
+C:\Users\Admin\AppData\Local\Temp\claude\s\592575915148\scratchpad\t15\live_cli2\home\quarantine\QACT-69d703045da64b478a6fff49d0316fe9.quarantined Everyone:(DENY)(X)
+                                                                                                                                                   <HOST>\<GROUP>:(I)(M)
+                                                                                                                                                   <SID>:(I)(M)
+                                                                                                                                                   NT AUTHORITY\SYSTEM:(I)(F)
+                                                                                                                                                   BUILTIN\Administrators:(I)(F)
+                                                                                                                                                   <HOST>\Admin:(I)(F)
+
+Successfully processed 1 files; Failed processing 0 files
+== try to run quarantined copy
+REFUSED: This command cannot be run completely because the system cannot find all the information required.
+== Node C response_history
+{
+ "lifecycle": "READY_FOR_INVESTIGATION",
+ "revision": 16,
+ "history": [
+  {
+   "receipt_id": "RCP-9ccc1a8b7ec34a44893b2cb72c539d48",
+   "status": "QUARANTINED_VERIFIED",
+   "approver": "Admin",
+   "note": "Live quarantine receipt audit; Node C executed no OS action and grants no OS authority.",
+   "action": "QUARANTINE_FILE",
+   "processes_stopped": [
+    {
+     "pid": 12584,
+     "name": "fakeping.exe",
+     "create_time": 1797032841.5160775,
+     "result": "TERMINATED"
+    }
+   ],
+   "quarantine_path": "C:\\Users\\Admin\\AppData\\Local\\Temp\\claude\\s\\592575915148\\scratchpad\\t15\\live_cli2\\home\\quarantine\\QACT-69d703045da64b478a6fff49d0316fe9.quarantined"
+  }
+ ]
+}
+== rollback (restore)
+{
+  "request_id": "APR-a2e5bc5908d51ebbd05b52ab5f712a91",
+  "by": "Admin",
+  "result": {
+    "status": "RESTORED_VERIFIED",
+    "reason_code": "RESTORED"
+  },
+  "receipt_id": "RCP-e2d2c1028843463097a53fad9e47783a",
+  "audit": {
+    "state": "IN_NODE_C",
+    "revision": 17,
+    "duplicate": false
+  }
+}
+rc=0
+== original exists after restore?
+exists=True
+e4224d18c3c96826e6f4240893fac02c8a1ff335ce92614fc8744369594dd468
+== run again after restore
+exit=0
+== Node C after restore
+[
+ {
+  "action": "QUARANTINE_FILE",
+  "status": "QUARANTINED_VERIFIED",
+  "restores": null,
+  "receipt_id": "RCP-9ccc1a8b7ec34a44893b2cb72c539d48"
+ },
+ {
+  "action": "RESTORE_FILE",
+  "status": "RESTORED_VERIFIED",
+  "restores": "RCP-9ccc1a8b7ec34a44893b2cb72c539d48",
+  "receipt_id": "RCP-e2d2c1028843463097a53fad9e47783a"
+ }
+]
+lifecycle READY_FOR_INVESTIGATION revision 17
+== prevention list
+{
+  "requests": [
+    {
+      "request_id": "APR-a2e5bc5908d51ebbd05b52ab5f712a91",
+      "kind": "QUARANTINE",
+      "state": "RESTORED",
+      "requester": "USER",
+      "case_id": "CASE-4d6e90f15fdc4ec7960c80d4df365e18",
+      "target": "C:\\Users\\Admin\\AppData\\Local\\Temp\\claude\\s\\592575915148\\scratchpad\\t15\\live_cli2\\work\\fakeping.exe",
+      "processes": [
+        {
+          "pid": 12584,
+          "name": "fakeping.exe",
+          "create_time": 1797032841.5160775
+        }
+      ],
+      "confirm_code": "489d0aad",
+      "expires_at": "2026-12-11T23:57:29.745370+00:00"
+    }
+  ]
+}
+== journal
+{"op": "request", "kind": "QUARANTINE", "request_id": "APR-a2e5bc5908d51ebbd05b52ab5f712a91", "requester": "USER", "case_id": "CASE-4d6e90f15fdc4ec7960c80d4df365e18", "action_digest": "489d0aad7dec84cc6131062f6993d6a6166a0e4ea613fd4221a5141d827ef6a0", "at": "2026-12-11T23:47:29.749024+00:00"}
+{"op": "approve+execute", "kind": "QUARANTINE", "request_id": "APR-a2e5bc5908d51ebbd05b52ab5f712a91", "mode": "live", "requester": "USER", "approver": "Admin", "same_subject_approval": true, "limitation": "single-user host: requester and approver are the same OS account (no separation of duties)", "status": "QUARANTINED_VERIFIED", "reason": "APPLIED", "receipt_id": "RCP-9ccc1a8b7ec34a44893b2cb72c539d48", "audit": "IN_NODE_C", "at": "2026-12-11T23:47:30.344278+00:00"}
+{"op": "restore", "request_id": "APR-a2e5bc5908d51ebbd05b52ab5f712a91", "by": "Admin", "status": "RESTORED_VERIFIED", "receipt_id": "RCP-e2d2c1028843463097a53fad9e47783a", "audit": "IN_NODE_C", "at": "2026-12-11T23:47:30.831223+00:00"}

@@ -1,0 +1,128 @@
+........................................................................ [  3%]
+........................................................................ [  7%]
+........................................................................ [ 10%]
+........................................................................ [ 14%]
+........................................................................ [ 17%]
+........................................................................ [ 21%]
+........................................................................ [ 24%]
+........................................................................ [ 28%]
+........................................................................ [ 32%]
+..........s............................................................. [ 35%]
+..........................s.....................................F....... [ 39%]
+.........................................s.............................. [ 42%]
+....................................................................................... [ 47%]
+.......................................................................................................... [ 52%]
+.........................................................FFF.s.......... [ 55%]
+........................................................................ [ 59%]
+........................................................................ [ 62%]
+..............................F...................................... [ 66%]
+................................................................... [ 69%]
+........................................................................ [ 73%]
+........................................................................ [ 76%]
+........................................................................ [ 80%]
+..............................ss........................................ [ 83%]
+........................................................................ [ 87%]
+........................................................................ [ 91%]
+........................................................................ [ 94%]
+........................................................................ [ 98%]
+.....................................                                    [100%]
+================================== FAILURES ===================================
+___________________ test_real_components_include_all_parts ____________________
+
+tmp_path = WindowsPath('C:/Users/Admin/AppData/Local/Temp/pytest-of-Admin/pytest-649/test_real_components_include_a0')
+local_metadata = {'model_digest': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'runtime_version': 'fixture', 'model_settings_sha256': 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'}
+
+    def test_real_components_include_all_parts(tmp_path, local_metadata):
+        pe = tmp_path / "b.exe"
+        pe.write_bytes(make_minimal_pe_bytes())
+        c = mvp.cache_components(str(pe))
+        if c is None:
+            pytest.skip("detector manifest unavailable on this host")
+        assert {"target_sha256", "path", "motw_sha256", "slm_model", "detector_model_sha256", "rules", "policy",
+                "contract", "cache_version", "slm_identity", "agent_config", "v4_config", "v5_config", "decoding"} <= set(c)
+>       assert c["cache_version"] == "scan-cache-v2"
+E       AssertionError: assert 'scan-cache-v3' == 'scan-cache-v2'
+E         
+E         - scan-cache-v2
+E         ?             ^
+E         + scan-cache-v3
+E         ?             ^
+
+tests\task10\test_scan_cache.py:101: AssertionError
+________ DetectorArtifactTests.test_manifest_loads_and_digest_matches _________
+
+self = <test_task05b.DetectorArtifactTests testMethod=test_manifest_loads_and_digest_matches>
+
+    @unittest.skipUnless(MODEL_PRESENT, "TASK 05A model artifact not present")
+    def test_manifest_loads_and_digest_matches(self):
+        manifest = inv.load_model_manifest()
+>       self.assertEqual(manifest["feature_count"], 2381)
+E       AssertionError: 2568 != 2381
+
+tests\test_task05b.py:187: AssertionError
+________ DetectorArtifactTests.test_missing_model_is_blocker_not_mock _________
+
+self = <test_task05b.DetectorArtifactTests testMethod=test_missing_model_is_blocker_not_mock>
+
+    def test_missing_model_is_blocker_not_mock(self):
+        saved = inv.MODEL_PATH
+        try:
+            inv.MODEL_PATH = Path("Z:/nonexistent/model.txt")
+>           with self.assertRaises(inv.DetectorUnavailableError):
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           AssertionError: DetectorUnavailableError not raised
+
+tests\test_task05b.py:193: AssertionError
+________ RealDetectorE2E.test_benign_pe_predicts_and_commits_no_agent _________
+
+self = <test_task05b.RealDetectorE2E testMethod=test_benign_pe_predicts_and_commits_no_agent>
+
+    def test_benign_pe_predicts_and_commits_no_agent(self):
+        from dacn import application as app
+        cfg = self._config("benign")
+        res = app.investigate_real(cfg, file=BENIGN_PE, run_agent=False)
+        self.assertEqual(res["overall_status"], "COMPLETED")
+        self.assertEqual(res["prediction_outcome"], "SUCCESS")
+        sp = res["report"]["static_prediction"]
+        self.assertEqual(sp["status"], "AVAILABLE")
+        self.assertIn(sp["predicted_label"], ("benign", "malicious"))
+>       self.assertEqual(sp["feature_count"], 2381)
+E       AssertionError: 2568 != 2381
+
+tests\test_task05b.py:217: AssertionError
+___________________________ test_v43_cli_path_mock ____________________________
+
+cfg = AppConfig(home=WindowsPath('C:/Users/Admin/AppData/Local/Temp/pytest-of-Admin/pytest-649/test_v43_cli_path_mock0/home'...s_dir=WindowsPath('C:/Users/Admin/AppData/Local/Temp/pytest-of-Admin/pytest-649/test_v43_cli_path_mock0/home/ledgers'))
+
+    def test_v43_cli_path_mock(cfg):
+        res = v43.investigate(cfg, file=str(WHOAMI), planner=Mock08())
+        assert res["overall_status"] == "COMPLETED" and res["agent_mode"] == "v4.3"
+        assert res["summary"][0].startswith("K\u1ebft lu\u1eadn detector: BENIGN (raw score ") and "kh\xf4ng ph\u1ea3i x\xe1c su\u1ea5t" in res["summary"][0]
+>       assert "threshold 0.8322" in res["summary"][0] and res["summary"][1].startswith("Nh\u1eadn \u0111\u1ecbnh c\u1ee7a Agent: ")
+E       AssertionError: assert ('threshold 0.8322' in 'K\u1ebft lu\u1eadn detector: BENIGN (raw score 0.001237, kh\xf4ng ph\u1ea3i x\xe1c su\u1ea5t, threshold 0.9000)')
+
+tests\test_task09a_cli.py:26: AssertionError
+============================== warnings summary ===============================
+evaluation/task11c_r/tests/test_replay.py: 96 warnings
+  C:\Users\Admin\AppData\Local\Programs\Python\Python312\Lib\site-packages\sklearn\linear_model\_logistic.py:455: OptimizeWarning: Unknown solver options: iprint
+    opt_res = optimize.minimize(
+
+tests/test_task12_web.py::test_core_never_imports_web_layer
+  <unknown>:4: SyntaxWarning: invalid escape sequence '\.'
+
+tests/test_task12_web.py::test_core_never_imports_web_layer
+  <unknown>:2: SyntaxWarning: invalid escape sequence '\.'
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/task10/test_scan_cache.py::test_real_components_include_all_parts
+FAILED tests/test_task05b.py::DetectorArtifactTests::test_manifest_loads_and_digest_matches
+FAILED tests/test_task05b.py::DetectorArtifactTests::test_missing_model_is_blocker_not_mock
+FAILED tests/test_task05b.py::RealDetectorE2E::test_benign_pe_predicts_and_commits_no_agent
+FAILED tests/test_task09a_cli.py::test_v43_cli_path_mock - AssertionError: as...
+SKIPPED [1] test_context_collector.py:73: Symlink creation may require privileges on Windows
+SKIPPED [1] test_windows_advanced.py:169: Use --large for 512 MiB streaming test
+SKIPPED [1] tests\test_agent.py:310: Live Qwen E2E requires Windows + DACN_AGENT_LIVE=1 + Ollama up
+SKIPPED [1] tests\test_task05b.py:241: Live Qwen E2E requires Windows + model + benign PE + DACN_AGENT_LIVE=1 + Ollama
+SKIPPED [2] tests\test_task13_native_case_qos.py:98: DEV ReOpenFile probe observed ERROR87; production uses native helper token handoff
+5 failed, 2011 passed, 6 skipped, 98 warnings, 103 subtests passed in 708.07s (0:11:48)

@@ -11,7 +11,9 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
 import uuid
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
@@ -20,6 +22,11 @@ REPO = Path(__file__).resolve().parents[1]
 JOB_TIMEOUT_S = 900.0     # v5.2 Agent wall clock is 480 s; the rest covers T0
 KEEP_JOBS = 50
 _FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+
+
+def _exception_detail(exc) -> str:
+    text = type(exc).__name__ + ": " + str(exc)
+    return "".join(f"\\u{ord(c):04x}" if unicodedata.category(c).startswith("C") else c for c in text[:500])[:500]
 
 
 class JobBusy(Exception):
@@ -183,20 +190,29 @@ class JobManager:
         self._run(j)
         return self._public(j)
 
-    def _report_outcome(self,case_id,stem):
-        path=self.home/"reports"/(stem+".json")
+    def _read_report(self, case_id, stem):
+        path = self.home / "reports" / (stem + ".json")
         import case_manager as cm
         from .investigation_reports import read_bound_report
-        current=cm.validate_case(cm.read_json(self.home/"cases"/case_id/"case_state.json"))
-        report=read_bound_report(path,current)
-        final=report.get("final")
-        return report.get("status")=="FINISHED" and isinstance(final,dict) and bool(final) and not report.get("failure")
+        current = cm.validate_case(cm.read_json(self.home / "cases" / case_id / "case_state.json"))
+        return read_bound_report(path, current)
+
+    def _report_outcome(self, case_id, stem):
+        from .investigation_reports import report_outcome
+        return report_outcome(self._read_report(case_id, stem))["state"] == "DONE"
 
     def _run(self, j) -> None:
         proc, job, case_id = None, None, j["case_id"]
+        trace_path = None
         try:
             before = self._reports(case_id)
-            with tempfile.TemporaryFile() as err:
+            trace_dir = self.home / "investigation-job-logs"
+            trace_dir.mkdir(parents=True, exist_ok=True)
+            # Preserve the original stderr stream locally; views still receive only
+            # the existing bounded tail. Exclusive creation never overwrites traces.
+            with tempfile.NamedTemporaryFile(prefix=j["job_id"] + "-", suffix=".stderr.log",
+                                             dir=trace_dir, delete=False) as err:
+                trace_path = Path(err.name)
                 argv = self._command(self.home, case_id)
                 if self._command is cli_command:
                     argv += ["--worker-ticket", j["work_store"].issue_ticket(j["job_id"], case_id)]
@@ -214,28 +230,57 @@ class JobManager:
                 err.seek(max(0, size - 2000))
                 detail = err.read().decode("utf-8", "replace").strip()[-500:] or None
             if why:
-                text = ("Điều tra quá thời gian cho phép nên đã bị dừng." if why == "TIMEOUT"
-                        else "Đã dừng điều tra vì dashboard tắt.") + " Kết quả quét không bị ảnh hưởng."
+                if why == "TIMEOUT":
+                    text = "Điều tra quá thời gian cho phép nên đã bị dừng."
+                elif j.get("retain_work_claim"):
+                    text = "Đã hủy lượt điều tra theo yêu cầu."
+                else:
+                    text = "Đã dừng điều tra vì dashboard tắt."
+                text += " Kết quả quét không bị ảnh hưởng."
                 if self._lock_file(case_id).exists():
                     text += " Hồ sơ của file đang bị khóa, cần kiểm tra thủ công."
                 return self._finish(j, why, text, detail)
             new = sorted(self._reports(case_id) - before, key=lambda s: (self.home / "reports" / f"{s}.json").stat().st_mtime)
             code = proc.returncode
             if new:
-                try: complete=self._report_outcome(case_id,new[-1])
-                except (ValueError,OSError,KeyError,TypeError) as error:
-                    return self._finish(j,"FAILED","Báo cáo AI không khớp hồ sơ hoặc không đọc được.",type(error).__name__+": "+str(error))
-                if complete and code==0:return self._finish(j,"DONE","AI đã điều tra xong.",None,new[-1])
-                return self._finish(j,"INCOMPLETE","AI đã lưu báo cáo nhưng có điểm cần người xem lại.",detail,new[-1])
-            self._finish(j, "FAILED", "Không điều tra được file này. Kết quả quét không bị ảnh hưởng.",
-                         f"exit code {code}" + (f": {detail}" if detail else ""))
+                try:
+                    report = self._read_report(case_id, new[-1])
+                except (ValueError, OSError, KeyError, TypeError) as error:
+                    return self._finish(j, "FAILED", "Báo cáo AI không khớp hồ sơ hoặc không đọc được.",
+                                        type(error).__name__ + ": " + str(error))
+                from .investigation_reports import report_outcome
+                info = report_outcome(report)
+                if info["state"] == "DONE" and code == 0:
+                    return self._finish(j, "DONE", "AI đã điều tra xong.", None, new[-1])
+                if info["state"] in ("DONE", "FLAGGED"):
+                    return self._finish(j, "INCOMPLETE", "AI đã lưu báo cáo nhưng có điểm cần người xem lại.",
+                                        detail, new[-1])
+                failure_detail = (info["failure"] or detail or "")[:500] or None
+                job_state = "TIMEOUT" if info["failure_kind"] == "TIMEOUT" else "FAILED"
+                return self._finish(j, job_state, info["job_message"], failure_detail, new[-1])
+            from .investigation_reports import classify_failure
+            kind = classify_failure(detail) if detail else None
+            msg = {
+                "TIMEOUT": "Điều tra quá thời gian cho phép (AI phản hồi quá lâu). Kết quả quét không bị ảnh hưởng.",
+                "OLLAMA": "AI (Ollama) gặp lỗi khi điều tra. Kết quả quét không bị ảnh hưởng.",
+                "VALIDATION": "Phản hồi của AI không đúng định dạng hoặc bị cắt ngắn nên không dùng làm kết luận. Kết quả quét không bị ảnh hưởng.",
+            }.get(kind, "Không điều tra được file này. Kết quả quét không bị ảnh hưởng.")
+            job_state = "TIMEOUT" if kind == "TIMEOUT" else "FAILED"
+            self._finish(j, job_state, msg, f"exit code {code}" + (f": {detail}" if detail else ""))
         except Exception as exc:   # a broken job must not affect anything else
+            failure_trace = traceback.format_exc()
+            if trace_path is not None:
+                try:
+                    with trace_path.open("ab") as trace:
+                        trace.write(("\n" + failure_trace).encode("utf-8", "replace"))
+                except OSError:
+                    pass   # trace persistence must not replace the original failure
             try:
                 if proc is not None:
                     self._kill_confirmed(j, proc, job)
             except Exception:
                 pass
-            self._finish(j, "FAILED", "Không chạy được tiến trình điều tra.", type(exc).__name__)
+            self._finish(j, "FAILED", "Không chạy được tiến trình điều tra.", _exception_detail(exc))
         finally:
             if job is not None:
                 job.close()

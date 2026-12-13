@@ -13,7 +13,8 @@ WHOAMI = Path("C:/Windows/System32/whoami.exe")
 
 
 @pytest.fixture
-def cfg(tmp_path):
+def cfg(tmp_path, monkeypatch):
+    monkeypatch.setenv("DACN_DETECTOR", "ember2018")   # TASK 16: pins the 0.8322 (EMBER2018) summary text
     if not WHOAMI.exists():
         pytest.skip("Windows benign PE required")
     return AppConfig.from_home(tmp_path / "home")
@@ -29,7 +30,7 @@ def test_v43_cli_path_mock(cfg):
     assert md.splitlines()[2].startswith("Kết luận detector: BENIGN")
     rep = json.loads(Path(res["report_paths"]["json"]).read_text(encoding="utf-8"))
     st = next(e["value"] for e in rep["final_state"]["evidence"] if e["facet"] == "static.pe_structure")
-    assert st["rules_version"] == "pe-structure-rules-v1.3" and st["track"] == "RAW_PE_E2E"
+    assert st["rules_version"] == "pe-structure-rules-v1.4" and st["track"] == "RAW_PE_E2E"
     assert rep["effective_recommendation"]["execution_status"] == "NOT_EXECUTED"
     assert rep["detector_context"]["predicted_label"] == "benign"   # never relabelled
 

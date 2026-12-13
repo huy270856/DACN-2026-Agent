@@ -34,6 +34,7 @@ def test_v13_trigger_same_as_v12():
         assert ids(SR.RULES_VERSION_12) == ids(SR.RULES_VERSION_13)
 
 
-def test_raw_pe_uses_v13():
-    assert RULES_FOR["RAW_PE"] == SR.RULES_VERSION_13
-    assert ST.ARGUMENTS_RAW == {"rules_version": SR.RULES_VERSION_13}
+def test_raw_pe_uses_v13_until_task15_then_v14():
+    # TASK 15B superseded v1.3 by v1.4 for RAW_PE (only STR_EMBEDDED_MZ removed); see tests/test_task15_e2e_fixes.py.
+    assert RULES_FOR["RAW_PE"] == SR.RULES_VERSION_14
+    assert ST.ARGUMENTS_RAW == {"rules_version": SR.RULES_VERSION_14}

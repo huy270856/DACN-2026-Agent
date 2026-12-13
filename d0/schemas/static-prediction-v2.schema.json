@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/dacn/d0/static-prediction-v2.schema.json",
+  "title": "Static PE malware prediction output, EMBER2024 detector (provider payload)",
+  "description": "ADDITIVE prediction contract (TASK 16). Same meaning as static-prediction-v1, for the official EMBER2024_PE LightGBM model over EMBER feature version 3 (thrember, pefile parser, 2568 features). v1 stays valid for EMBER2018 predictions and for cases written before TASK 16. The raw model score is NOT a calibrated probability.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "detector",
+    "feature_version",
+    "feature_count",
+    "extractor",
+    "target_sha256",
+    "model_id",
+    "model_sha256",
+    "threshold",
+    "raw_score",
+    "score_is_calibrated_probability",
+    "predicted_label",
+    "predicted_class",
+    "parser_status"
+  ],
+  "properties": {
+    "schema_version": {"const": "static-prediction-v2"},
+    "detector": {"const": "ember2024"},
+    "feature_version": {"const": 3},
+    "feature_count": {"const": 2568},
+    "extractor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "source_revision", "parser"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "version": {"type": "string", "minLength": 1},
+        "source_revision": {"type": "string", "pattern": "^[a-f0-9]{40}$"},
+        "parser": {"type": "string", "minLength": 1}
+      }
+    },
+    "target_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "model_id": {"type": "string", "minLength": 1},
+    "model_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "threshold": {"type": "number"},
+    "raw_score": {"type": "number"},
+    "score_is_calibrated_probability": {"const": false},
+    "predicted_label": {"type": "string", "enum": ["benign", "malicious"]},
+    "predicted_class": {"type": "integer", "enum": [0, 1]},
+    "parser_status": {"const": "OK"},
+    "limitations": {"type": "array", "items": {"type": "string"}, "default": []}
+  }
+}

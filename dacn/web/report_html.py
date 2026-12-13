@@ -35,10 +35,16 @@ def _source(s: Dict[str, Any]) -> str:
 def _investigation(r: Dict[str, Any]) -> str:
     if r.get("unreadable"):
         return "<p>Có một báo cáo điều tra không đọc được.</p>"
-    out = [f"<p class=muted>Chạy lúc {e(_time(r['created_at']))}, mất {e(r['duration_s'])} giây. "
-           "<strong>Bản nháp của AI, có thể sai.</strong></p>",
-           f"<p><strong>Đề xuất cuối cùng của hệ thống: {e(r['action_text'])}.</strong> AI đề xuất: "
-           f"{e(r['agent_proposed_text'])}.</p><ol>"]
+    state_label = f"Trạng thái: <strong>{e(r['status_text'])}</strong>. " if r.get("status_text") else ""
+    out = [f"<p class=muted>{state_label}Chạy lúc {e(_time(r['created_at']))}, mất {e(r['duration_s'])} giây. "
+           "<strong>Bản nháp của AI, có thể sai.</strong></p>"]
+    if r.get("failure") or r.get("investigation_state") == "FAILED":
+        summary = r.get("failure_summary") or "Lỗi trong quá trình chạy"
+        reason = f"<p class=muted>Nguyên nhân: {_raw([r['failure']])}</p>" if r.get("failure") else ""
+        out.append(f"<div class=box><p><strong>Điều tra chưa hoàn tất ({e(summary)}).</strong> "
+                   "Hệ thống giữ nguyên mức Cần người xem lại (fail-closed).</p>" + reason + "</div>")
+    out += [f"<p><strong>Đề xuất cuối cùng của hệ thống: {e(r['action_text'])}.</strong> AI đề xuất: "
+            f"{e(r['agent_proposed_text'])}.</p><ol>"]
     out += [f"<li><strong>{e(s['title'])}.</strong> {e(s['text'])}</li>" for s in r["steps"]] + ["</ol>"]
     for f in r["findings"]:
         out.append(f"<div class=box><p>AI viết (nguyên văn): {_raw([f['text']])}</p><p class=muted>{e(f['status_text'])}</p>"
@@ -51,6 +57,8 @@ def render(f: Dict[str, Any]) -> str:
          f"<style>{STYLE}</style></head><body>",
          f"<h1>{e(f['name'])}</h1><p class=muted>Quét lúc {e(_time(f['scanned_at']))}</p>",
          f"<div class=box><p><strong>{e(f['status_text'])}.</strong> {e(f['headline'])}</p><p>{e(f['next_step'])}</p></div>"]
+    if f.get("investigation_state_text") and f.get("investigation_state") not in (None, "NONE"):
+        p.append(f"<p class=muted>Trạng thái điều tra AI: <strong>{e(f['investigation_state_text'])}</strong></p>")
     p += [f"<p>{e(n)}</p>" for n in f["notes"] + ([f["case_error"]] if f["case_error"] else [])]
     if f["signs"]["items"]:
         p.append(f"<h2>Những dấu hiệu tìm thấy</h2><p class=muted>{e(f['signs']['disclaimer'])}</p>")
@@ -60,6 +68,10 @@ def render(f: Dict[str, Any]) -> str:
                      + (f"<p class=muted>Nội dung lấy từ file: {_raw(s['values'])}</p>" if s["values"] else "") + "</div>")
     if f["reports"]:
         p.append("<h2>AI đã điều tra thế nào</h2>" + "".join(_investigation(r) for r in f["reports"]))
+    job = (f.get("investigation") or {}).get("job")
+    if isinstance(job, dict) and job.get("state") not in (None, "DONE"):
+        detail_html = f"<p class=muted>Chi tiết: {_raw([job['detail']])}</p>" if job.get("detail") else ""
+        p.append(f"<h2>Lượt điều tra hiện tại</h2><div class=box><p>{e(job.get('message'))}</p>{detail_html}</div>")
     if f["prevention"]["requests"]:
         p.append("<h2>Chặn file (mô phỏng)</h2>" + "".join(
             f"<p>{e(q['state_text'])} ({e(_time(q['created_at']))})</p>" for q in f["prevention"]["requests"]))

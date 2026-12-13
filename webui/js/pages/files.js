@@ -3,14 +3,24 @@ import { badge, command, empty, failed, h, loading, notice, time } from "../ui.j
 
 const FILTERS = [["ALL", "Tất cả"], ["ATTENTION", "Cần chú ý"], ["NO_ALERT", "Chưa thấy cảnh báo"], ["ERROR", "Lỗi quét"],
   ["TOO_LARGE", "Chưa phân tích (file > 8 MiB)"]];
+const INV_LABELS = {
+  NONE: "Chưa", QUEUED: "Đang chờ", RUNNING: "Đang điều tra", STOPPING: "Đang dừng",
+  DONE: "Đã điều tra", FLAGGED: "Cần xem lại", FAILED: "Điều tra thất bại", CANCELLED: "Đã hủy",
+};
 const view = { filter: "ALL", query: "" }; // kept when the user comes back from a file
+
+function investigationCell(f) {
+  const st = f.investigation_state || (f.investigated ? "DONE" : "NONE");
+  const label = f.investigation_state_text || INV_LABELS[st] || st;
+  return st === "NONE" ? h("span", { class: "muted" }, label) : badge(`INV-${st}`, label);
+}
 
 function row(f) {
   return h("tr", null,
     h("td", { class: "name" }, h("a", { href: `#/file/${f.id}` }, f.name),
       f.partial && h("div", { class: "small muted" }, "Quét thiếu một phần")),
     h("td", null, badge(f.status, f.status_text)),
-    h("td", null, f.investigated ? "Đã điều tra" : h("span", { class: "muted" }, "Chưa")),
+    h("td", null, investigationCell(f)),
     h("td", { class: "time muted" }, time(f.scanned_at)));
 }
 

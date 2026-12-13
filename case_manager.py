@@ -48,8 +48,27 @@ def read_json(path):
     if native is not None:
         return native.read(path)
     path = Path(path)
-    with path.open('rb') as f:
-        raw = f.read(MAX_JSON_BYTES + 1)
+    # TASK 15B: a concurrent write_atomic (os.replace) can make open() fail with a Windows sharing
+    # violation. Retry only that case, within a fixed 1 s deadline; any other error is raised at once.
+    # The clock is read only after a failure, so the success path makes no extra time calls.
+    deadline = None
+    while True:
+        try:
+            with path.open('rb') as f:
+                raw = f.read(MAX_JSON_BYTES + 1)
+            break
+        except PermissionError as exc:
+            winerror = getattr(exc, 'winerror', None)
+            # CRT open() reports the delete-pending/sharing case as errno 13 without a winerror.
+            sharing = winerror in (5, 32, 33) or (winerror is None and exc.errno == 13)
+            if os.name != 'nt' or not sharing:
+                raise
+            now = time.monotonic()
+            if deadline is None:
+                deadline = now + 1.0
+            elif now >= deadline:
+                raise
+            time.sleep(0.01)
     if len(raw) > MAX_JSON_BYTES:
         raise ValueError('JSON artifact exceeds 8 MiB limit')
     obj = json.loads(raw.decode('utf-8-sig'))
@@ -72,7 +91,18 @@ def write_atomic(path, obj):
             f.write(data)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(temp, path)
+        # A dashboard reader can briefly hold a Windows handle without delete
+        # sharing. Retry only the sharing/access-denied case, within a fixed
+        # deadline; keep the old generation intact on all failures.
+        deadline = time.monotonic() + 1.0
+        while True:
+            try:
+                os.replace(temp, path)
+                break
+            except PermissionError as exc:
+                if os.name != 'nt' or exc.winerror not in (5, 32, 33) or time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.01)
     finally:
         if os.path.exists(temp):
             os.unlink(temp)
@@ -492,7 +522,7 @@ def _assessment(state, data):
 
 
 def _response(state, data):
-    if data.get('schema_version') in ('response-audit-v2', 'response-audit-v3', 'response-audit-lab-v1'):
+    if data.get('schema_version') in RECEIPT_AUDIT_VERSIONS:
         return _response_receipt(state, data)
     if state['lifecycle_status'] not in {'AWAITING_APPROVAL', 'INVESTIGATING'}:
         raise ValueError('Response record requires investigation')
@@ -511,10 +541,19 @@ def _response(state, data):
     return {'response_count': len(state['response_history'])}
 
 
+# TASK 15C: response-audit-live-v1 (live QUARANTINE_FILE / RESTORE_FILE audit) joins the signed receipt path.
+# Cases from scan / scan --fast stay READY_FOR_INVESTIGATION, which the legacy _response refuses; a receipt is an
+# audit of a completed, D8-approved operation and never changes the lifecycle. Older versions behave as before.
+RECEIPT_AUDIT_VERSIONS = ('response-audit-v2', 'response-audit-v3', 'response-audit-lab-v1', 'response-audit-live-v1')
+
+
 def _receipt_payload(state, data):
-    from response.control.contract import fingerprint, validate_receipt
+    if isinstance(data, dict) and data.get('schema_version') == 'response-audit-live-v1':
+        from response.prevention.receipt import fingerprint, validate_live_receipt as validate_receipt
+    else:
+        from response.control.contract import fingerprint, validate_receipt
     required = {'schema_version', 'receipt', 'receipt_sha256', 'commit_revision', 'audit_only', 'human_approved', 'approver'}
-    if (set(data) != required or data.get('schema_version') not in ('response-audit-v2', 'response-audit-v3', 'response-audit-lab-v1')
+    if (set(data) != required or data.get('schema_version') not in RECEIPT_AUDIT_VERSIONS
             or data.get('schema_version') != data.get('receipt', {}).get('schema_version') or data.get('audit_only') is not True):
         raise ValueError('Invalid response audit envelope')
     receipt = validate_receipt(data['receipt'])
@@ -551,6 +590,8 @@ def _response_receipt(state, data):
         'status': receipt['status'], 'approver': data['approver'], 'recorded_at': now(),
         'note': ('Historical MOCK receipt only; Node C executed no OS action and grants no OS authority.'
                  if receipt['schema_version'] == 'response-audit-v2' else
+                 'Live quarantine receipt audit; Node C executed no OS action and grants no OS authority.'
+                 if receipt['schema_version'] == 'response-audit-live-v1' else
                  'Historical native receipt audit; Node C executed no OS action and grants no OS authority.')})
     return {'response_count': len(state['response_history']), 'receipt_id': receipt['receipt_id'], 'duplicate': False}
 
@@ -576,7 +617,7 @@ def apply_update(path, operation, payload, *, source_path=None, authorization=No
         raise ValueError('expected_revision must be a positive integer or None')
     with locked_case(path):
         state = validate_case(read_json(path))
-        receipt_audit = operation == 'response' and payload.get('schema_version') in ('response-audit-v2', 'response-audit-v3', 'response-audit-lab-v1')
+        receipt_audit = operation == 'response' and payload.get('schema_version') in RECEIPT_AUDIT_VERSIONS
         if receipt_audit:
             if state['lifecycle_status'] == 'CLOSED':
                 raise ValueError('Case is closed and immutable')

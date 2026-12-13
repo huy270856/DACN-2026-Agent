@@ -446,7 +446,10 @@ class ResponseAuditSigner:
         self.__keys = key_provider
 
     def historical_receipt_envelope(self, state, receipt):
-        from response.control.contract import fingerprint, validate_receipt
+        if isinstance(receipt, dict) and receipt.get("schema_version") == "response-audit-live-v1":   # TASK 15C
+            from response.prevention.receipt import fingerprint, validate_live_receipt as validate_receipt
+        else:
+            from response.control.contract import fingerprint, validate_receipt
         from bc_contracts import same_target_ref
         validate_receipt(receipt)
         if state["case_id"] != receipt["case_id"] or not same_target_ref(state["target_ref"], receipt["target_ref"]):

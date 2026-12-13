@@ -78,3 +78,56 @@ def scan_folder(config, folder, *, max_files=50, fast=False, lab_root=None, use_
         counts["pending"] -= 1
         counts["failed"] += row.get("overall_status") not in ("COMPLETED", "NOT_ANALYZED_TOO_LARGE")
     return {"folder": str(folder), "n_files": len(manifest), "ranked": mvp.rank(rows), "counts": counts}
+
+
+# TASK 15C: live quarantine commands for the dashboard. The web layer never imports dacn.mvp, D8 or Node C writers;
+# it calls these. Approval subject = the OS account running the dashboard (LocalOsAuthenticator inside mvp).
+class QuarantineRefused(ValueError):
+    pass
+
+
+NATIVE_CONFIRM_TIMEOUT_MS = 60_000
+
+
+def native_confirm(text: str) -> bool:
+    """Native Windows Yes/No box on the interactive desktop of the account running the dashboard (review M1).
+    Default button is No; no answer within 60 s = No. A program without a dialog cannot answer it.
+    Limit: another process of the SAME user can still automate the dialog (no UIPI boundary between them)."""
+    import ctypes
+    if not hasattr(ctypes, "windll"):
+        return False
+    flags = 0x4 | 0x30 | 0x100 | 0x10000 | 0x40000   # YESNO | ICONWARNING | DEFBUTTON2 | SETFOREGROUND | TOPMOST
+    box = ctypes.windll.user32.MessageBoxTimeoutW
+    box.argtypes = (ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_ushort, ctypes.c_uint)
+    box.restype = ctypes.c_int
+    return box(None, text, "DACN - xác nhận thay đổi thật", flags, 0, NATIVE_CONFIRM_TIMEOUT_MS) == 6   # IDYES
+
+
+def quarantine_request(config, case_id):
+    from . import mvp
+    try:
+        return mvp.request_quarantine(config, case_id, requester="USER")
+    except mvp.MvpError as exc:
+        raise QuarantineRefused(str(exc)) from exc
+
+
+def quarantine_confirm(config, request_id, confirm, confirmer=None):
+    from . import mvp
+    try:
+        return mvp.approve(config, request_id, confirm=confirm, mode="live", confirmer=confirmer or native_confirm)
+    except mvp.MvpError as exc:
+        raise QuarantineRefused(str(exc)) from exc
+
+
+def quarantine_restore(config, request_id, confirm, confirmer=None):
+    from . import mvp
+    try:
+        return mvp.rollback(config, request_id, confirm=confirm, confirmer=confirmer or native_confirm)
+    except mvp.MvpError as exc:
+        raise QuarantineRefused(str(exc)) from exc
+
+
+def detector_note(pred):
+    """TASK 16: trusted false-alarm note for an EMBER2024 verdict (read-only text; web reaches it only through here)."""
+    from dacn.investigation import detector_note as _note
+    return _note(pred)

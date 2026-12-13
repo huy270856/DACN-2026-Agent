@@ -68,10 +68,18 @@ def py(code):
     return lambda home, case_id: [sys.executable, "-c", code, str(home), case_id]
 
 
+def valid_final(**overrides):
+    return {"analysis": "Static review completed.", "analysis_f1": "Reviewed visible evidence.",
+            "findings": [], "answer_status": "PARTIALLY_ANSWERED", "evidence_needed": [],
+            "next_verification": [], "detector_relation": {"value": "NOT_INFORMATIVE", "basis_sources": []},
+            "absence_claims": [], "unresolved": [], "risk_assessment": "LOW",
+            "proposed_action": "MANUAL_REVIEW", **overrides}
+
+
 REPORT = ("import sys,json,pathlib;h,c=sys.argv[1:];d=pathlib.Path(h,'reports');d.mkdir(exist_ok=True);"
           "s=json.loads(pathlib.Path(h,'cases',c,'case_state.json').read_text(encoding='utf-8'));"
           "(d/(c+'-v5-0000000a.json')).write_text(json.dumps({'case_id':c,'schema_version':'investigation-v5.2','status':'FINISHED',"
-          "'final':{'findings':[]},'final_state':s,'final_revision':s['revision'],'effective_recommendation':{'action':'MANUAL_REVIEW'}}));sys.exit(%d)")
+          "'final':" + repr(valid_final()) + ",'final_state':s,'final_revision':s['revision'],'effective_recommendation':{'action':'MANUAL_REVIEW'}}));sys.exit(%d)")
 SLEEP = "import time;time.sleep(60)"
 
 
@@ -144,7 +152,11 @@ def test_web_layer_imports_no_core_write_or_analyzer_code():
     # analyzers, Node C writers, signing and prevention remain outside web handlers.
     allowed = {"case_manager", "agent.config", "AgentConfig", "orchestrator.execution_control", "WindowsJob",
                "dacn.user_jobs", "UserJobs", "dacn.work_lock", "WorkStore", "dacn.watch", "WatchManager", "dacn.investigation_jobs",
-               "dacn.investigation_reports", "read_bound_report", "dacn.commands", "open_lab_control", "lab_snapshot"}
+               "dacn.investigation_reports", "read_bound_report", "dacn.commands", "open_lab_control", "lab_snapshot",
+               # TASK 15C: live quarantine goes through dacn.commands (like the lab), never dacn.mvp / D8 in web code
+               "QuarantineRefused", "quarantine_confirm", "quarantine_request", "quarantine_restore",
+               # TASK 16: fixed false-alarm text for EMBER2024 verdicts, read-only, through dacn.commands
+               "detector_note"}
     local = {p.stem for p in WEB.glob("*.py")}
     for p in WEB.glob("*.py"):
         for name in _imports(p):
@@ -480,7 +492,7 @@ def test_case_file_is_not_opened_while_its_job_runs(running, cfg, monkeypatch):
 
 def test_step_texts_follow_real_recommendation_fields():
     from dacn.web.views import report_view
-    base = {"case_id": "CASE-x", "final": {"findings": []}, "trusted_collection": [], "turns": []}
+    base = {"case_id": "CASE-x", "final": valid_final(), "trusted_collection": [], "turns": []}
     def steps(rec):
         return [s["text"] for s in report_view("r", "t", dict(base, effective_recommendation=rec))["steps"]][-2:]
     kept = steps({"action": "MANUAL_REVIEW", "agent_proposed_action": "MANUAL_REVIEW", "grounded_suspicious_groups": ["STRINGS"],

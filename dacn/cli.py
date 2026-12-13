@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 import sys
 from dataclasses import replace
@@ -34,6 +35,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="dacn", description="DACN unified application CLI")
     parser.add_argument("--home", default=None,
                         help="Application storage root (default: $DACN_HOME or ./dacn_data). "
+                             "Place before the subcommand.")
+    parser.add_argument("--detector", choices=("ember2024", "ember2018"), default=None,
+                        help="Static detector (TASK 16). Default: $DACN_DETECTOR or ember2024. "
                              "Place before the subcommand.")
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -98,19 +102,24 @@ def build_parser() -> argparse.ArgumentParser:
     db.add_argument("--launcher-handshake", action="store_true", help=argparse.SUPPRESS)
     db.add_argument("--demo-replay", action="store_true",
                     help="Also show one illustrative alert case replayed read-only from a frozen TASK 08 trace")
-    pr = sub.add_parser("prevention", help="Execution-block requests: list / request / approve / rollback")
+    pr = sub.add_parser("prevention", help="Block / quarantine requests: list / request / quarantine / approve / rollback")
     prs = pr.add_subparsers(dest="pcmd", required=True)
     prs.add_parser("list")
     rq = prs.add_parser("request", help="USER-initiated block request for a scanned case (D8 approval still required)")
     rq.add_argument("--case", required=True)
     rq.add_argument("--lab-root", default=None)
     rq.add_argument("--reason", default=None)
+    qr = prs.add_parser("quarantine", help="TASK 15C: request a LIVE quarantine of a scanned file (stops its processes, "
+                                           "moves it, denies Execute). D8 approval with --mode live is still required")
+    qr.add_argument("--case", required=True)
+    qr.add_argument("--reason", default=None)
     ap = prs.add_parser("approve", help="Approve as the authenticated local OS account (D8); one-time; needs --confirm")
     ap.add_argument("--request", required=True)
     ap.add_argument("--confirm", required=True, help="First 8 hex chars of the action digest shown by list/request")
     ap.add_argument("--mode", choices=("mock", "dry-run", "live"), default="mock",
-                    help="mock = simulated persistent rule (no Windows change); dry-run = plan only; live = DISABLED")
-    rb = prs.add_parser("rollback")
+                    help="block requests: mock = simulated rule (no Windows change), dry-run = plan only (live block = DISABLED); "
+                         "quarantine requests: live only (real Windows change)")
+    rb = prs.add_parser("rollback", help="Undo a MOCK block, or restore a quarantined file (needs --confirm)")
     rb.add_argument("--request", required=True)
     rb.add_argument("--confirm", required=True)
 
@@ -119,6 +128,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
+    if args.detector:   # trusted operator choice; child workers (dashboard jobs) inherit it through the environment
+        os.environ["DACN_DETECTOR"] = args.detector
     if args.command not in ("scan", "investigate"):
         return _main(argv)
     from dacn.work_lock import WorkStore
@@ -178,8 +189,7 @@ def _main(argv=None) -> int:
             return 0 if result.get("outcome") in ("SUCCESS", "PARTIAL") else 4
 
         if args.command == "investigate":
-            from agent.config import AgentConfig
-            acfg = AgentConfig.from_env()
+            acfg = _validated_env_agent_config()
             if args.max_iters is not None:
                 acfg = replace(acfg, max_iterations=args.max_iters)
             if args.think:
@@ -227,6 +237,19 @@ def _main(argv=None) -> int:
     return 1
 
 
+def _validated_env_agent_config():
+    from urllib.parse import urlsplit
+    from agent.config import AgentConfig
+    try:
+        cfg = AgentConfig.from_env()
+        port = urlsplit(cfg.ollama_host).port
+        if port is not None and not 1 <= port <= 65535:
+            raise ValueError("Invalid Ollama port")
+        return cfg
+    except ValueError as exc:
+        raise app.ApplicationError(f"Invalid agent configuration: {exc}") from exc
+
+
 def _mvp(args, config) -> int:
     return _mvp_command(args, config)
 
@@ -236,6 +259,18 @@ def _mvp_command(args, config) -> int:
     from dacn.commands import scan_one, scan_folder
     try:
         if args.command == "scan":
+            if not args.fast:
+                from investigation_v4 import application as v43
+                env_cfg = _validated_env_agent_config()
+                actual_cfg = v43.agent_config()
+                if (env_cfg.model, env_cfg.ollama_host, env_cfg.think) != (actual_cfg.model, actual_cfg.ollama_host, actual_cfg.think):
+                    print(
+                        f"dacn warning: `scan` uses pinned v5.2 defaults (model={actual_cfg.model}, "
+                        f"host={actual_cfg.ollama_host}, think={actual_cfg.think}); environment override "
+                        f"(model={env_cfg.model}, host={env_cfg.ollama_host}, think={env_cfg.think}) is ignored by `scan` "
+                        f"(use `investigate` for env config).",
+                        file=sys.stderr,
+                    )
             if args.file and args.fast:
                 rec = scan_one(config, args.file, fast=True, lab_root=args.lab_root)
                 _print(rec)
@@ -283,6 +318,8 @@ def _mvp_command(args, config) -> int:
             _print({"requests": mvp.list_requests(config)})
         elif args.pcmd == "request":
             _print(mvp.request_block(config, args.case, requester="USER", lab_root=args.lab_root, reason=args.reason))
+        elif args.pcmd == "quarantine":
+            _print(mvp.request_quarantine(config, args.case, requester="USER", reason=args.reason))
         elif args.pcmd == "approve":
             _print(mvp.approve(config, args.request, confirm=args.confirm, mode=args.mode))
         else:

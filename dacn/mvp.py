@@ -9,7 +9,11 @@ Security invariants kept here:
   first 8 hex characters of the action digest; one-time use; D8 expiry.
 * Prevention only on a target INSIDE the configured lab root, bound to case_id + revision + SHA-256 (re-hashed by
   response.prevention). Modes: "mock" (persistent simulated rule, no Windows change) and "dry-run" (plan only).
-  LIVE NTFS is NOT available in this build (owner policy pending); requesting it fails closed.
+  LIVE NTFS execution blocking is NOT available in this build (owner policy pending); requesting it fails closed.
+* TASK 15C: live QUARANTINE_FILE (response.prevention.live, `prevention-live-v1`): stop the processes started from
+  the scanned file, move it into <home>/quarantine and deny Execute; restore needs its own confirmation. Only with
+  `--mode live` on a QUARANTINE request; every result is audited into Node C as a signed `response-audit-live-v1`
+  receipt (never a lifecycle change). An Agent may only REQUEST it; approval is always the authenticated OS user.
 * The target is never executed.
 """
 from __future__ import annotations
@@ -21,6 +25,7 @@ import re
 import threading
 import time
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
@@ -29,7 +34,7 @@ import case_manager as cm
 from d0.validate import digest
 from orchestrator.trust import ApprovalService, InMemoryKeyProvider, LocalOsAuthenticator, TrustError
 
-MODES = ("mock", "dry-run")
+MODES = ("mock", "dry-run")   # BLOCK_FILE_EXECUTION modes; "live" is QUARANTINE_FILE only (TASK 15C)
 SCAN_FULL, SCAN_FAST = "FULL_V5", "FAST_T0"   # scan record "scan_mode" (TASK 12); records without it are FULL_V5
 ACTION_RANK = {"BLOCK_EXECUTION_PROPOSED": 0, "MANUAL_REVIEW": 1, "MONITOR": 2, "ALLOW": 3}
 RISK_RANK = {"HIGH": 0, "MEDIUM": 1, "LOW": 2}
@@ -56,13 +61,13 @@ def _write_new(path: Path, obj) -> None:
         json.dump(obj, f, ensure_ascii=False, indent=2, default=str)
 
 
-def _journal(config, entry: Dict[str, Any]) -> None:
+def _journal(config, entry: Dict[str, Any]) -> None:   # append-only; readers skip a torn last line
     with open(_dir(config) / "journal.jsonl", "a", encoding="utf-8") as f:
         f.write(json.dumps(dict(entry, at=_now()), ensure_ascii=False, default=str) + "\n")
 
 
 # ----------------------------------------------------------------------------------------------- scan cache
-SCAN_CACHE_VERSION = "scan-cache-v2"   # TASK 13: SLM manifest digest/runtime/config snapshots; v1 entries miss
+SCAN_CACHE_VERSION = "scan-cache-v3"   # TASK 16: + detector name/threshold (EMBER2024 default); v2 (TASK 13) entries miss
 
 
 def _ollama_identity(cfg) -> Optional[Dict[str, Any]]:
@@ -143,9 +148,11 @@ def cache_components(path: str) -> Optional[Dict[str, Any]]:
         identity = _ollama_identity(cfg)
         if identity is None:
             return None
-        manifest = json.loads(inv.MANIFEST_PATH.read_text(encoding="utf-8"))
+        det = inv.detector_spec(inv.active_detector())   # TASK 16: key on the detector actually installed
+        manifest = json.loads(Path(det["manifest_path"]).read_text(encoding="utf-8"))
         detector = manifest["model_sha256"]
-    except (OSError, ValueError, KeyError, TypeError):
+        detector_threshold = manifest["threshold_selection"]["primary_threshold"]
+    except (OSError, ValueError, KeyError, TypeError, inv.DetectorUnavailableError):
         return None
     return {"cache_version": SCAN_CACHE_VERSION, "target_sha256": _sha256_file(path),
             "path": os.path.normcase(str(Path(path).resolve())), "motw_sha256": _motw_digest(path),
@@ -153,7 +160,8 @@ def cache_components(path: str) -> Optional[Dict[str, Any]]:
             "decoding": asdict(DecodingOptions(seed=42, num_ctx=12288)),
             "v4_config": asdict(V4Config(retrieval_mode="QUERY", contract_version="4.3")),
             "v5_config": asdict(v5_judge.V52_CONFIG), "detector_model_sha256": detector,
-            "rules": structure_rules.RULES_VERSION_13, "absence_rules": verifier.ABSENCE_RULES_VERSION,
+            "detector": det["name"], "detector_threshold": detector_threshold,
+            "rules": structure_rules.RULES_VERSION_14, "absence_rules": verifier.ABSENCE_RULES_VERSION,
             "policy": f"{action_policy.POLICY_V21}/{action_policy.FLAG_CLASSES_VERSION}",
             "contract": f"{contract.VERSION_52}/{v5_judge.V52_CONFIG.version}"}
 
@@ -499,11 +507,11 @@ def _load(config, request_id) -> Dict[str, Any]:
     p = _req_path(config, request_id)
     if not p.exists():
         raise MvpError("UNKNOWN_REQUEST")
-    return json.loads(p.read_text(encoding="utf-8"))
+    return cm.read_json(p)   # TASK 15C: bounded sharing retry; atomic generations never read half written
 
 
 def _save(config, rec) -> None:
-    _req_path(config, rec["request"]["request_id"]).write_text(json.dumps(rec, ensure_ascii=False, indent=2), encoding="utf-8")
+    cm.write_atomic(_req_path(config, rec["request"]["request_id"]), rec)   # TASK 15C: was a truncating write_text
 
 
 def _block_request(rec):
@@ -539,18 +547,32 @@ def request_block(config, case_id: str, *, requester: str, lab_root=None, reason
                      "target_sha256": tr["verified_digest"]["value"], "lab_root": str(lab),
                      "lab_relative_path": path.relative_to(lab).as_posix()},
            "state": "PENDING", "event": None, "results": []}
-    _write_new(_req_path(config, req["request_id"]), rec)
+    _save_new(config, rec)
     _journal(config, {"op": "request", "request_id": req["request_id"], "requester": requester,
                       "case_id": case_id, "action_digest": rec["action_digest"]})
     return {"request_id": req["request_id"], "confirm_code": rec["action_digest"][:8], "expires_at": req["expires_at"],
             "requester": requester, "lab_relative_path": rec["block"]["lab_relative_path"]}
 
 
+def _save_new(config, rec) -> None:
+    p = _req_path(config, rec["request"]["request_id"])
+    if p.exists():
+        raise MvpError("REQUEST_EXISTS")
+    cm.write_atomic(p, rec)
+
+
 def list_requests(config) -> List[Dict[str, Any]]:
     out = []
     for p in sorted(_dir(config, "requests").glob("APR-*.json")):
-        r = json.loads(p.read_text(encoding="utf-8"))
-        out.append({"request_id": r["request"]["request_id"], "state": r["state"], "requester": r["requester"],
+        r = cm.read_json(p)
+        if r.get("kind") == "QUARANTINE":
+            q = r["quarantine"]
+            out.append({"request_id": r["request"]["request_id"], "kind": "QUARANTINE", "state": r["state"],
+                        "requester": r["requester"], "case_id": q["case_id"], "target": q["target_path"],
+                        "processes": q["processes"], "confirm_code": r["action_digest"][:8],
+                        "expires_at": r["request"]["expires_at"]})
+            continue
+        out.append({"request_id": r["request"]["request_id"], "kind": "BLOCK", "state": r["state"], "requester": r["requester"],
                     "case_id": r["block"]["case_id"], "target": r["block"]["lab_relative_path"],
                     "confirm_code": r["action_digest"][:8], "expires_at": r["request"]["expires_at"]})
     return out
@@ -558,7 +580,17 @@ def list_requests(config) -> List[Dict[str, Any]]:
 
 def _read_journal(config) -> List[Dict[str, Any]]:
     p = _dir(config) / "journal.jsonl"
-    return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()] if p.exists() else []
+    if not p.exists():
+        return []
+    lines = [x for x in p.read_text(encoding="utf-8").splitlines() if x.strip()]
+    out = []
+    for i, x in enumerate(lines):
+        try:
+            out.append(json.loads(x))
+        except ValueError:
+            if i != len(lines) - 1:   # only a torn LAST line (a writer mid-append) is skipped
+                raise
+    return out
 
 
 def _check_block_bound(rec) -> None:
@@ -571,9 +603,17 @@ def _check_block_bound(rec) -> None:
         raise MvpError("BLOCK_NOT_BOUND_TO_APPROVED_ACTION: stored block fields differ from the D8-bound target")
 
 
-def approve(config, request_id: str, *, confirm: str, authenticator=None, mode: str = "mock", lab_root=None) -> Dict[str, Any]:
-    """D8 approval by the AUTHENTICATED subject, then plan + apply + verify (mock) or plan only (dry-run)."""
+def approve(config, request_id: str, *, confirm: str, authenticator=None, mode: str = "mock", lab_root=None,
+            confirmer: Optional[Callable[[str], bool]] = None) -> Dict[str, Any]:
+    """D8 approval by the AUTHENTICATED subject, then plan + apply + verify (mock) or plan only (dry-run).
+    QUARANTINE requests (TASK 15C) need mode="live" explicitly."""
     rec = _load(config, request_id)
+    if rec.get("kind") == "QUARANTINE":
+        if mode != "live":
+            raise MvpError("QUARANTINE_NEEDS_LIVE_MODE: a quarantine request is only approved with --mode live")
+        with _request_lock(config, request_id):
+            return _approve_quarantine(config, _load(config, request_id), confirm=confirm,
+                                       authenticator=authenticator, confirmer=confirmer)
     svc = ApprovalService(ttl_seconds=APPROVAL_TTL_S)
     req = rec["request"]
     if rec["state"] != "PENDING":
@@ -617,9 +657,15 @@ def approve(config, request_id: str, *, confirm: str, authenticator=None, mode: 
             "results": results}
 
 
-def rollback(config, request_id: str, *, confirm: str, authenticator=None, mode: Optional[str] = None) -> Dict[str, Any]:
-    """Rollback of an applied MOCK block; requires the same confirm code + an authenticated subject."""
+def rollback(config, request_id: str, *, confirm: str, authenticator=None, mode: Optional[str] = None,
+             confirmer: Optional[Callable[[str], bool]] = None) -> Dict[str, Any]:
+    """Rollback of an applied MOCK block; requires the same confirm code + an authenticated subject.
+    For a QUARANTINE request (TASK 15C) this restores the file, with its own D8 decision and Node C receipt."""
     rec = _load(config, request_id)
+    if rec.get("kind") == "QUARANTINE":
+        with _request_lock(config, request_id):
+            return _restore_quarantine(config, _load(config, request_id), confirm=confirm,
+                                       authenticator=authenticator, confirmer=confirmer)
     if rec["state"] != "APPROVED_USED":
         raise MvpError(f"NOTHING_TO_ROLL_BACK ({rec['state']})")
     if not isinstance(confirm, str) or confirm.lower() != rec["action_digest"][:8]:
@@ -640,3 +686,295 @@ def rollback(config, request_id: str, *, confirm: str, authenticator=None, mode:
     _journal(config, {"op": "rollback", "request_id": request_id, "by": subject, "auth": method,
                       "status": result["status"], "reason": result["reason_code"]})
     return {"request_id": request_id, "by": subject, "result": result}
+
+
+# ------------------------------------------------------------------------------------------- live quarantine
+LIVE_RECEIPT = "response-audit-live-v1"
+
+
+@contextmanager
+def _request_lock(config, request_id):
+    """One approve / restore per request at a time (TASK 15C review M2). An OS byte-range lock, released by the
+    OS if the process dies, so a crash never leaves a stale lock. The loser gets REQUEST_BUSY with no effect."""
+    _req_path(config, request_id)   # validates the id before it becomes a file name
+    fd = os.open(_dir(config, "locks") / f"{request_id}.lock", os.O_RDWR | os.O_CREAT)
+    locked = False
+    try:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            locked = True
+        except OSError as exc:
+            raise MvpError("REQUEST_BUSY: another approve / restore of this request is running") from exc
+        yield
+    finally:
+        if locked and os.name == "nt":
+            import msvcrt
+            os.lseek(fd, 0, 0)
+            msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+        os.close(fd)
+
+
+def _confirm_text(action: str, q, code: str) -> str:
+    procs = "\n".join(f"  - {p.get('name')} (PID {p['pid']})" for p in q["processes"]) or "  (none)"
+    if action == "QUARANTINE_FILE":
+        return (f"DACN - QUARANTINE (real Windows change)\n\nFile:\n  {q['target_path']}\n\nProcesses that will be "
+                f"stopped:\n{procs}\n\nThe file is moved into the DACN quarantine folder and blocked from running.\n"
+                f"Confirm code: {code}\n\nOnly click Yes if YOU just asked for this in the DACN dashboard.")
+    return (f"DACN - RESTORE from quarantine\n\nFile goes back to:\n  {q['target_path']}\nand may run again.\n"
+            f"Confirm code: {code}\n\nOnly click Yes if YOU just asked for this in the DACN dashboard.")
+
+
+def _native_ok(config, confirmer, action, rec) -> None:
+    """Dashboard path: a native desktop dialog must say Yes before any D8 decision or effect (review M1)."""
+    if confirmer is None:
+        return
+    try:
+        ok = confirmer(_confirm_text(action, rec["quarantine"], rec["action_digest"][:8])) is True
+    except Exception:   # noqa: BLE001  a broken dialog is a refusal
+        ok = False
+    if not ok:
+        _journal(config, {"op": "native_confirm", "request_id": rec["request"]["request_id"], "action": action,
+                          "outcome": "DECLINED_OR_TIMEOUT"})
+        raise MvpError("NATIVE_CONFIRMATION_DECLINED: nothing was changed (No, closed or no answer in time)")
+
+
+def _live_engine(config):
+    from response.prevention.live import LiveQuarantine
+    return LiveQuarantine(config.home, extra_forbidden=[config.cases_dir])
+
+
+def _live_error(exc) -> MvpError:
+    return MvpError(f"{exc.code}: " + {
+        "TARGET_CHANGED": "the file changed since it was scanned; scan it again",
+        "TARGET_MISSING": "the scanned file is no longer at its path",
+        "TARGET_FORBIDDEN_LOCATION": "files under Windows, DACN data or the quarantine folder are never quarantined",
+        "TARGET_NOT_LOCAL_ABSOLUTE": "only files on a local fixed disk can be quarantined",
+        "REPARSE_POINT_REJECTED": "the path goes through a link or junction",
+        "PROTECTED_PROCESS": "a protected Windows process runs from this file",
+        "PROCESSES_CHANGED": "processes running from the file differ from the approved list; request again",
+        "TERMINATE_FAILED": "a process could not be stopped; the file was NOT moved",
+        "ACL_FAILED": "the file was moved but Execute could not be denied; check manually",
+        "ALREADY_USED": "this action was already used",
+        "ORIGINAL_PATH_OCCUPIED": "another file now exists at the original path; nothing was overwritten",
+    }.get(exc.code, "refused"))
+
+
+def _proc_view(procs) -> List[Dict[str, Any]]:
+    return [{"pid": p["pid"], "name": p.get("name"), "create_time": p["create_time"]} for p in procs]
+
+
+def request_quarantine(config, case_id: str, *, requester: str, reason: Optional[str] = None,
+                       requester_subject: Optional[str] = None) -> Dict[str, Any]:
+    """PENDING D8 request to quarantine the scanned file (trusted code only). The effect summary - file path and the
+    processes that will be stopped - is part of the approved action digest."""
+    from response.prevention.live import LiveError, QuarantineRequest
+    if requester not in ("AGENT", "USER"):
+        raise MvpError("REQUESTER_UNSUPPORTED")
+    state = cm.validate_case(cm.read_json(cm.case_path(config.cases_dir, case_id)))
+    tr = state["target_ref"]
+    sha = (tr.get("verified_digest") or {}).get("value")
+    if tr.get("kind") != "FILE" or not sha:
+        raise MvpError("CASE_TARGET_NOT_A_VERIFIED_FILE")
+    action_id = "QACT-" + uuid.uuid4().hex
+    try:
+        plan = _live_engine(config).plan(QuarantineRequest(action_id, state["case_id"], tr["observed"]["path"], sha,
+                                                           "pending-approval"))
+    except LiveError as exc:
+        raise _live_error(exc) from exc
+    procs = _proc_view(plan["processes"])
+    names = ", ".join(f"{p['name']} (PID {p['pid']})" for p in procs) or "none"
+    svc = ApprovalService(ttl_seconds=APPROVAL_TTL_S)
+    req = svc.create_request(state, action_id=action_id, action_type="QUARANTINE_FILE", target_ref=tr,
+                             effect_summary=f"Quarantine {plan['target_path']} (sha256 {sha}): stop processes started "
+                                            f"from it [{names}], move it into the DACN quarantine folder and deny "
+                                            "Execute. Reversible with restore; the file is never executed or deleted.",
+                             risk="HIGH", reason=reason or f"requested by {requester}")
+    rec = {"kind": "QUARANTINE", "request": req, "action_digest": digest(svc.canonical_action(req)),
+           "requester": requester, "requester_subject": "agent:investigation-v5.2" if requester == "AGENT" else
+           (requester_subject or LocalOsAuthenticator().authenticate()[0]),
+           "quarantine": {"case_id": state["case_id"], "case_revision": int(state["revision"]), "target_sha256": sha,
+                          "target_path": plan["target_path"], "processes": procs},
+           "state": "PENDING", "event": None, "results": [], "receipts": []}
+    _save_new(config, rec)
+    _journal(config, {"op": "request", "kind": "QUARANTINE", "request_id": req["request_id"], "requester": requester,
+                      "case_id": case_id, "action_digest": rec["action_digest"]})
+    return {"request_id": req["request_id"], "kind": "QUARANTINE", "confirm_code": rec["action_digest"][:8],
+            "expires_at": req["expires_at"], "requester": requester, "target": plan["target_path"],
+            "processes": procs, "effect_summary": req["effect_summary"]}
+
+
+def _check_quarantine_bound(rec) -> None:
+    req, q = rec["request"], rec["quarantine"]
+    tr = req["target_ref"]
+    if (q["case_id"] != req["case_id"] or q["case_revision"] != req["expected_revision"]
+            or q["target_sha256"] != (tr.get("verified_digest") or {}).get("value")
+            or os.path.normcase(os.path.realpath(q["target_path"])) != os.path.normcase(os.path.realpath(tr["observed"]["path"]))
+            or req["action_type"] != "QUARANTINE_FILE"):
+        raise MvpError("QUARANTINE_NOT_BOUND_TO_APPROVED_ACTION: stored fields differ from the D8-bound target")
+
+
+def _live_receipt(req, event, *, action, status, original, dest, procs, restores=None) -> Dict[str, Any]:
+    from response.prevention.receipt import ENGINE, validate_live_receipt
+    svc = ApprovalService(ttl_seconds=APPROVAL_TTL_S)
+    receipt = {"schema_version": LIVE_RECEIPT, "engine_version": ENGINE, "receipt_id": "RCP-" + uuid.uuid4().hex,
+               "action_id": req["action_id"], "action": action, "case_id": req["case_id"], "target_ref": req["target_ref"],
+               "target_sha256": req["target_ref"]["verified_digest"]["value"],
+               "approved_at_revision": int(req["expected_revision"]), "approved_action": svc.canonical_action(req),
+               "approval_event": event, "status": status, "original_path": str(original), "quarantine_path": str(dest),
+               "processes_stopped": [{"pid": p["pid"], "name": p.get("name"), "create_time": p["create_time"],
+                                      "result": p["result"]} for p in procs],
+               "restores_receipt_id": restores, "recorded_at": _now()}
+    return validate_live_receipt(receipt)
+
+
+def _deliver_receipt(config, receipt) -> Dict[str, Any]:
+    """D9: signed historical receipt into Node C (dedup by receipt_id/action_id under the case lock)."""
+    from orchestrator.case_bridge import CaseBridge
+    from orchestrator.trust import ResponseAuditSigner
+    try:
+        out = CaseBridge().commit_response_receipt(cm.case_path(config.cases_dir, receipt["case_id"]), receipt,
+                                                   signer=ResponseAuditSigner(InMemoryKeyProvider()))
+        return {"state": "IN_NODE_C", "revision": out.get("revision"), "duplicate": bool(out.get("duplicate"))}
+    except Exception as exc:   # the OS effect already happened: never hide it behind an audit failure
+        return {"state": "AUDIT_PENDING", "error": f"{type(exc).__name__}: {str(exc)[:200]}"}
+
+
+def _intent_stopped(engine, action_id) -> List[Dict[str, Any]]:
+    try:
+        intent = json.loads((engine.qdir / f"{action_id}.intent.json").read_text(encoding="utf-8"))
+        return [p for p in intent.get("stopped") or [] if isinstance(p, dict)]
+    except (OSError, ValueError):
+        return []
+
+
+def _approve_quarantine(config, rec, *, confirm, authenticator, confirmer=None) -> Dict[str, Any]:
+    from response.prevention.live import LiveError, QuarantineRequest
+    svc = ApprovalService(ttl_seconds=APPROVAL_TTL_S)
+    req, q = rec["request"], rec["quarantine"]
+    rid = req["request_id"]
+    if rec["state"] != "PENDING":
+        raise MvpError(f"REQUEST_NOT_PENDING ({rec['state']}): approvals are single-use")
+    if digest(svc.canonical_action(req)) != rec["action_digest"]:
+        raise MvpError("ACTION_DIGEST_MISMATCH: stored request was altered")
+    if not isinstance(confirm, str) or confirm.lower() != rec["action_digest"][:8]:
+        raise MvpError("CONFIRM_CODE_MISMATCH")
+    _check_quarantine_bound(rec)
+    if any(j.get("op") == "approve+execute" and j.get("request_id") == rid for j in _read_journal(config)):
+        raise MvpError("REQUEST_ALREADY_USED (journal): approvals are single-use")
+    _native_ok(config, confirmer, "QUARANTINE_FILE", rec)
+    event = svc.record_decision(req, "APPROVED", authenticator or LocalOsAuthenticator())
+    state = cm.validate_case(cm.read_json(cm.case_path(config.cases_dir, req["case_id"])))
+    try:   # D8 verification before any effect: decision, binding, digest, expiry, current revision
+        svc.authorize_response(state, {"action": "QUARANTINE_FILE", "request_id": rid}, req, event, InMemoryKeyProvider())
+    except TrustError as exc:
+        rec["state"] = "REJECTED_BY_D8"
+        _save(config, rec)
+        _journal(config, {"op": "approve", "request_id": rid, "outcome": "REJECTED_BY_D8", "reason": str(exc)})
+        raise MvpError(f"D8_REJECTED: {exc}") from exc
+    approver = event["authenticated_subject"]
+    same = approver == rec["requester_subject"]
+    rec.update(state="APPROVED_USED", event=dict(event, same_subject_approval=same), approver=approver, mode="live")
+    _save(config, rec)   # single use is durable BEFORE the effect
+    engine = _live_engine(config)
+    qreq = QuarantineRequest(req["action_id"], q["case_id"], q["target_path"], q["target_sha256"], approver)
+    receipt = None
+    try:
+        out = engine.apply(qreq, expected_processes=q["processes"])
+        status = out["verification"]["status"]
+        result = {"status": status, "reason_code": "APPLIED", "quarantine_path": out["quarantine_path"],
+                  "processes_stopped": out["processes_stopped"], "move": out["move"]}
+        try:
+            receipt = _live_receipt(req, event, action="QUARANTINE_FILE", status=status, original=q["target_path"],
+                                    dest=out["quarantine_path"], procs=out["processes_stopped"])
+        except ValueError as exc:   # the effect happened: report it, never lose it behind a receipt error
+            result["receipt_error"] = str(exc)[:200]
+    except LiveError as exc:
+        result = {"status": "REFUSED", "reason_code": exc.code, "message": str(_live_error(exc))}
+        intent = engine.qdir / f"{req['action_id']}.intent.json"
+        if intent.exists():   # something may have happened (processes stopped, file moved): audit as manual check
+            result["status"] = "MANUAL_CHECK_REQUIRED"
+            try:   # where the bytes really are now (original / quarantine copy)
+                v = engine.verify(req["action_id"])
+                result.update(original_present=v.get("original_present"), quarantine_present=v.get("quarantine_present"))
+            except LiveError:
+                pass
+            dest = engine.qdir / f"{req['action_id']}.quarantined"
+            try:
+                receipt = _live_receipt(req, event, action="QUARANTINE_FILE", status="MANUAL_CHECK_REQUIRED",
+                                        original=q["target_path"], dest=dest,
+                                        procs=[p for p in _intent_stopped(engine, req["action_id"])
+                                               if p.get("result") in ("TERMINATED", "KILLED", "ALREADY_EXITED")])
+            except ValueError as rexc:
+                result["receipt_error"] = str(rexc)[:200]
+    audit = _deliver_receipt(config, receipt) if receipt else {"state": "NO_EFFECT"}
+    if receipt:
+        rec["receipts"].append({"receipt": receipt, "audit": audit})
+    rec["results"].append(result)
+    if result["status"] != "QUARANTINED_VERIFIED":
+        rec["state"] = "FAILED" if result["status"] == "REFUSED" else "MANUAL_CHECK_REQUIRED"
+    _save(config, rec)
+    _journal(config, {"op": "approve+execute", "kind": "QUARANTINE", "request_id": rid, "mode": "live",
+                      "requester": rec["requester"], "approver": approver, "same_subject_approval": same,
+                      "limitation": SAME_SUBJECT_LIMITATION if same else None, "status": result["status"],
+                      "reason": result["reason_code"], "receipt_id": receipt and receipt["receipt_id"],
+                      "audit": audit["state"]})
+    return {"request_id": rid, "approver": approver, "same_subject_approval": same, "mode": "live",
+            "result": result, "receipt_id": receipt and receipt["receipt_id"], "audit": audit}
+
+
+def _restore_quarantine(config, rec, *, confirm, authenticator, confirmer=None) -> Dict[str, Any]:
+    from response.prevention.live import LiveError
+    req, q = rec["request"], rec["quarantine"]
+    rid = req["request_id"]
+    if rec["state"] != "APPROVED_USED" or not rec["results"] or rec["results"][-1]["status"] != "QUARANTINED_VERIFIED":
+        raise MvpError(f"NOTHING_TO_RESTORE ({rec['state']})")
+    if not isinstance(confirm, str) or confirm.lower() != rec["action_digest"][:8]:
+        raise MvpError("CONFIRM_CODE_MISMATCH")
+    _check_quarantine_bound(rec)
+    _native_ok(config, confirmer, "RESTORE_FILE", rec)
+    state = cm.validate_case(cm.read_json(cm.case_path(config.cases_dir, req["case_id"])))
+    svc = ApprovalService(ttl_seconds=APPROVAL_TTL_S)
+    rreq = svc.create_request(state, action_id="QACT-" + uuid.uuid4().hex, action_type="RESTORE_FILE",
+                              target_ref=state["target_ref"],
+                              effect_summary=f"Restore {q['target_path']} from quarantine (request {rid}); remove the "
+                                             "Execute deny entry. Nothing is executed.",
+                              risk="MEDIUM", reason=f"restore of {rid}")
+    event = svc.record_decision(rreq, "APPROVED", authenticator or LocalOsAuthenticator())
+    try:
+        svc.authorize_response(state, {"action": "RESTORE_FILE", "request_id": rreq["request_id"]}, rreq, event,
+                               InMemoryKeyProvider())
+    except TrustError as exc:
+        raise MvpError(f"D8_REJECTED: {exc}") from exc
+    engine = _live_engine(config)
+    try:
+        out = engine.restore(req["action_id"], event["authenticated_subject"])
+    except LiveError as exc:
+        _journal(config, {"op": "restore", "request_id": rid, "by": event["authenticated_subject"],
+                          "status": "REFUSED", "reason": exc.code})
+        raise _live_error(exc) from exc
+    status = out["verification"]["status"]
+    prior = next((r["receipt"]["receipt_id"] for r in reversed(rec.get("receipts", []))
+                  if r["receipt"]["action"] == "QUARANTINE_FILE"), None)
+    receipt = None
+    if prior:
+        try:
+            receipt = _live_receipt(rreq, event, action="RESTORE_FILE", status=status, original=q["target_path"],
+                                    dest=engine.qdir / f"{req['action_id']}.quarantined", procs=[], restores=prior)
+        except ValueError:
+            receipt = None
+    audit = _deliver_receipt(config, receipt) if receipt else {"state": "NO_QUARANTINE_RECEIPT"}
+    if receipt:
+        rec["receipts"].append({"receipt": receipt, "audit": audit})
+    result = {"status": status, "reason_code": "RESTORED"}
+    rec["results"].append(result)
+    rec["state"] = "RESTORED" if status == "RESTORED_VERIFIED" else "MANUAL_CHECK_REQUIRED"
+    _save(config, rec)
+    _journal(config, {"op": "restore", "request_id": rid, "by": event["authenticated_subject"], "status": status,
+                      "receipt_id": receipt and receipt["receipt_id"], "audit": audit["state"]})
+    return {"request_id": rid, "by": event["authenticated_subject"], "result": result,
+            "receipt_id": receipt and receipt["receipt_id"], "audit": audit}

@@ -18,7 +18,7 @@ from orchestrator.execution_control import adapter_interpreter as _adapter_inter
 TOOL_ID = FACET = "static.pe_structure"
 VERSION = "0.1.0"
 ARGUMENTS = {"rules_version": structure_rules.RULES_VERSION}          # EMBER_FEATURE_RECORD replay (TASK 08)
-ARGUMENTS_RAW = {"rules_version": structure_rules.RULES_VERSION_13}  # RAW_PE (TASK 10; v1.1/v1.2 history only)
+ARGUMENTS_RAW = {"rules_version": structure_rules.RULES_VERSION_14}  # RAW_PE (TASK 15B; v1.1-v1.3 history only)
 
 
 def arguments_for(source_format):

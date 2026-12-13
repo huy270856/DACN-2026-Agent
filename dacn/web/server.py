@@ -176,7 +176,8 @@ class Handler(BaseHTTPRequestHandler):
         m = _INVESTIGATE.fullmatch(path)
         command = {"/api/v2/selections/pick": "pick", "/api/v2/scans": "scan", "/api/v2/jobs/cancel": "cancel",
                    "/api/v2/watches/start":"watch_start","/api/v2/watches/stop":"watch_stop","/api/v2/investigations":"ai",
-                   "/api/v2/lab/request":"lab_request","/api/v2/lab/perform":"lab_perform","/api/v2/lab/recovery":"lab_recovery","/api/v2/lab/deliver":"lab_deliver"}.get(path)
+                   "/api/v2/quarantine/request":"quarantine_request","/api/v2/quarantine/approve":"quarantine_approve",
+                   "/api/v2/quarantine/restore":"quarantine_restore","/api/v2/lab/request":"lab_request","/api/v2/lab/perform":"lab_perform","/api/v2/lab/recovery":"lab_recovery","/api/v2/lab/deliver":"lab_deliver"}.get(path)
         if not m and command is None:
             raise ApiError(404, "NOT_FOUND", "Không có thao tác này.")
         if not secrets.compare_digest(self.headers.get(TOKEN_HEADER, "").encode("utf-8", "replace"), self.server.token.encode()):

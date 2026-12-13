@@ -26,13 +26,15 @@ from orchestrator.result_validator import ResultValidationError, validate_tool_r
 from orchestrator.execution_adapter import make_artifact_reader, wire_error
 
 PREDICTION_FACET = "static.pe_malware_prediction"
+CONTRACT_PAIRS = frozenset({("pe-predict-input-v1", "static-prediction-v1"),
+                            ("pe-predict-input-v2", "static-prediction-v2")})
 
 
 def normalize_pe_prediction_result(payload, receipt, call, spec, *, error=None,
                                    expected_model_id=None, expected_model_sha256=None,
                                    output_schemas=None, artifact_reader=None,
                                    artifact_writer=None):
-    """Validate static-prediction-v1 payload and construct a D.0 ToolResult."""
+    """Validate a static-prediction-v1/v2 payload (per the registered tool spec) and construct a D.0 ToolResult."""
     payload, receipt, call, spec, error = deepcopy((payload, receipt, call, spec, error))
 
     def reject(code, message):
@@ -46,12 +48,12 @@ def normalize_pe_prediction_result(payload, receipt, call, spec, *, error=None,
         except (ContractError, ValueError, TypeError, OverflowError):
             reject('RESULT_INVALID', f'Invalid {name} document')
 
-    if (spec['tool_id'] != 'static.pe_malware_predict' or
-            spec['input_schema_id'] != 'pe-predict-input-v1' or
-            spec['output_schema_id'] != 'static-prediction-v1'):
+    # TASK 16: exactly two registered contract pairs; never a cross-pairing (v1 = EMBER2018, v2 = EMBER2024).
+    pair = (spec['input_schema_id'], spec['output_schema_id'])
+    if spec['tool_id'] != 'static.pe_malware_predict' or pair not in CONTRACT_PAIRS:
         reject('RESULT_INVALID', 'Expected the registered static prediction contracts')
     try:
-        validate('pe-predict-input-v1', call['arguments'])
+        validate(spec['input_schema_id'], call['arguments'])
     except (ContractError, ValueError, TypeError):
         reject('RESULT_INVALID', 'Invalid prediction call arguments')
 
@@ -75,7 +77,7 @@ def normalize_pe_prediction_result(payload, receipt, call, spec, *, error=None,
                     schema, default_specification=DRAFT202012)))
             Draft202012Validator(schemas[schema_id],
                                  registry=Registry().with_resources(resources)).validate(payload)
-            validate('static-prediction-v1', payload)
+            validate(schema_id, payload)
             encoded = canonical_json_bytes(payload)
         except (SchemaError, ValidationError, ContractError, ValueError, TypeError, OverflowError):
             reject('RESULT_INVALID', 'Invalid static prediction payload')

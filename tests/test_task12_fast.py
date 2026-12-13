@@ -68,6 +68,12 @@ def test_fast_no_network_same_t0_as_v5(cfg, tmp_path, monkeypatch):
     assert "prevention_request" not in rec and not mvp.list_requests(cfg)
     state, tools, ledger = _tool_trail(cfg, rec["case_id"])
     assert tools == full_tools                                  # Node B collection, detector, then the six T0 tools
+    full_state = cm.validate_case(cm.read_json(cm.case_path(tmp_path / "full" / "cases", full["case_id"])))
+    full_prediction = inv.read_prediction_evidence(full_state)["value"]
+    fast_prediction = inv.read_prediction_evidence(state)["value"]
+    for field in ("target_sha256", "model_sha256", "raw_score", "threshold", "predicted_label", "feature_count"):
+        assert fast_prediction[field] == full_prediction[field]
+
     assert tools[0] == "context_collector" and tools[2:] == [t.replace(".", "_") for t in T0_TOOLS]
     assert all(r["outcome"] == "SUCCESS" and r["phase"] == "COMMITTED" and r["decision_id"] and r["run_id"]
                for r in ledger) and len(ledger) == len(tools) - 1                   # D4 decision + receipt + D9 commit

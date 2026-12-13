@@ -24,6 +24,19 @@ from dacn import investigation as inv
 
 BENIGN_PE = r"C:\Windows\System32\notepad.exe"
 MODEL_PRESENT = inv.MODEL_PATH.exists()
+
+
+def setUpModule():   # TASK 16: these are the TASK 05B (EMBER2018) detector tests; the product default is now ember2024
+    global _SAVED_DETECTOR
+    _SAVED_DETECTOR = os.environ.get("DACN_DETECTOR")
+    os.environ["DACN_DETECTOR"] = "ember2018"
+
+
+def tearDownModule():
+    if _SAVED_DETECTOR is None:
+        os.environ.pop("DACN_DETECTOR", None)
+    else:
+        os.environ["DACN_DETECTOR"] = _SAVED_DETECTOR
 GOOD_MODEL_SHA = "a" * 64
 GOOD_MODEL_ID = "test-model-1"
 

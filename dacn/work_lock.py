@@ -28,12 +28,49 @@ class WorkStore:
     def __init__(self, home):
         self.path = Path(home) / "jobs" / "user-jobs.sqlite3"
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        # WAL is persistent database configuration; never switch journal modes in
+        # an ordinary read/write transaction.
+        db = sqlite3.connect(self.path, timeout=10, isolation_level=None)
+        try:
+            # journal_mode transitions may report BUSY immediately even with a
+            # busy_timeout when another process is initializing the same store.
+            deadline = time.monotonic() + 10
+            while True:
+                try:
+                    if db.execute("PRAGMA journal_mode").fetchone()[0].lower() != "wal":
+                        db.execute("PRAGMA journal_mode=WAL")
+                    break
+                except sqlite3.OperationalError as exc:
+                    code = getattr(exc, "sqlite_errorcode", 0) & 0xff
+                    if code not in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED) or time.monotonic() >= deadline:
+                        raise
+                    time.sleep(0.01)
+        finally:
+            db.close()
         with self.tx() as db:
             db.execute("CREATE TABLE IF NOT EXISTS heavy (id INTEGER PRIMARY KEY CHECK(id=1), owner TEXT NOT NULL, "
                        "pid INTEGER NOT NULL, started REAL NOT NULL, lease_until REAL NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS worker_tickets (digest TEXT PRIMARY KEY, owner TEXT NOT NULL, "
                        "case_id TEXT NOT NULL, parent_pid INTEGER NOT NULL, parent_started REAL NOT NULL, "
                        "expires REAL NOT NULL, used INTEGER NOT NULL DEFAULT 0)")
+
+    @contextmanager
+    def read(self):
+        """Independent committed snapshot; cannot acquire a write transaction."""
+        db = sqlite3.connect(self.path.resolve().as_uri() + "?mode=ro", uri=True,
+                             timeout=10, isolation_level=None)
+        db.row_factory = sqlite3.Row
+        try:
+            db.execute("PRAGMA synchronous=FULL")
+            db.execute("PRAGMA query_only=ON")
+            db.execute("BEGIN")
+            yield db
+            db.commit()
+        except BaseException:
+            db.rollback()
+            raise
+        finally:
+            db.close()
 
     @contextmanager
     def tx(self):

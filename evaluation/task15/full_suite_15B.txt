@@ -1,0 +1,102 @@
+FFF..................................................................... [  3%]
+........................................................................ [  7%]
+........................................................................ [ 10%]
+........................................................................ [ 14%]
+........................................................................ [ 18%]
+........................................................................ [ 21%]
+........................................................................ [ 25%]
+........................................................................ [ 29%]
+........................................................................ [ 32%]
+..........s............................................................. [ 36%]
+..........................s............................................. [ 40%]
+.........................................s.............................. [ 43%]
+......................................................................................... [ 48%]
+.......................................................................................................... [ 53%]
+...........................................................s............ [ 57%]
+........................................................................ [ 61%]
+........................................................................ [ 64%]
+..................................................................... [ 68%]
+................................................................... [ 71%]
+........................................................................ [ 75%]
+........................................................................ [ 78%]
+........................................................................ [ 82%]
+............................ss.......................................... [ 86%]
+........................................................................ [ 89%]
+........................................................................ [ 93%]
+........................................................................ [ 97%]
+.......................................................                  [100%]
+================================== FAILURES ===================================
+_______________________ test_malformed_never_admitted[] _______________________
+
+data = b''
+
+    @pytest.mark.parametrize('data', [b'', b'plain text', b'MZ'+b'\0'*62])
+    def test_malformed_never_admitted(data):
+>       assert admit(data) != 'OK'
+               ^^^^^^^^^^^
+
+evaluation\ember2024_poc\tests\test_harness.py:10: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+data = b''
+
+    def admit(data):
+>       import pefile
+E       ModuleNotFoundError: No module named 'pefile'
+
+evaluation\ember2024_poc\run.py:31: ModuleNotFoundError
+__________________ test_malformed_never_admitted[plain text] __________________
+
+data = b'plain text'
+
+    @pytest.mark.parametrize('data', [b'', b'plain text', b'MZ'+b'\0'*62])
+    def test_malformed_never_admitted(data):
+>       assert admit(data) != 'OK'
+               ^^^^^^^^^^^
+
+evaluation\ember2024_poc\tests\test_harness.py:10: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+data = b'plain text'
+
+    def admit(data):
+>       import pefile
+E       ModuleNotFoundError: No module named 'pefile'
+
+evaluation\ember2024_poc\run.py:31: ModuleNotFoundError
+_ test_malformed_never_admitted[MZ\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00] _
+
+data = b'MZ\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x...00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00'
+
+    @pytest.mark.parametrize('data', [b'', b'plain text', b'MZ'+b'\0'*62])
+    def test_malformed_never_admitted(data):
+>       assert admit(data) != 'OK'
+               ^^^^^^^^^^^
+
+evaluation\ember2024_poc\tests\test_harness.py:10: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+data = b'MZ\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x...00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00'
+
+    def admit(data):
+>       import pefile
+E       ModuleNotFoundError: No module named 'pefile'
+
+evaluation\ember2024_poc\run.py:31: ModuleNotFoundError
+============================== warnings summary ===============================
+evaluation/task11c_r/tests/test_replay.py: 96 warnings
+  C:\Users\Admin\AppData\Local\Programs\Python\Python312\Lib\site-packages\sklearn\linear_model\_logistic.py:455: OptimizeWarning: Unknown solver options: iprint
+    opt_res = optimize.minimize(
+
+tests/test_task12_web.py::test_core_never_imports_web_layer
+  <unknown>:4: SyntaxWarning: invalid escape sequence '\.'
+
+tests/test_task12_web.py::test_core_never_imports_web_layer
+  <unknown>:2: SyntaxWarning: invalid escape sequence '\.'
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED evaluation/ember2024_poc/tests/test_harness.py::test_malformed_never_admitted[]
+FAILED evaluation/ember2024_poc/tests/test_harness.py::test_malformed_never_admitted[plain text]
+FAILED evaluation/ember2024_poc/tests/test_harness.py::test_malformed_never_admitted[MZ\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00]
+3 failed, 1961 passed, 6 skipped, 98 warnings, 101 subtests passed in 459.65s (0:07:39)

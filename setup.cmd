@@ -1,5 +1,6 @@
 @echo off
-rem TASK 13B: setup for a new machine. Usage: setup.cmd [path\to\model_lightgbm.txt]
+rem TASK 13B: setup for a new machine. Usage: setup.cmd [path\to\EMBER2024_PE.model]
+rem TASK 16: the default detector is EMBER2024; install_model picks the detector from the file SHA-256.
 setlocal
 rem Resolve the model path against the caller's folder BEFORE pushd (review L1).
 set "MODEL_SRC=%~f1"
@@ -23,12 +24,15 @@ if "%~1"=="" goto check_model
 .venv\Scripts\python.exe -m dacn.install_model "%MODEL_SRC%"
 if errorlevel 1 goto bad_model
 :check_model
-if not exist research\independent_static_ml\artifacts\model_lightgbm.txt goto no_model
+if not exist research\ember2024_detector\artifacts\EMBER2024_PE.model goto no_model
+.venv\Scripts\python.exe -B -c "from dacn.investigation import load_model_manifest; load_model_manifest()" >nul 2>nul
+if errorlevel 1 goto bad_model
 rem Analyzers run under .venv\Scripts\python.exe -I (execution-control-v1.1); check that it imports them.
-.venv\Scripts\python.exe -I -c "import jsonschema, numpy, lightgbm, lief" >nul 2>nul
+.venv\Scripts\python.exe -I -c "import jsonschema, numpy, lightgbm, lief, pefile, signify" >nul 2>nul
 if errorlevel 1 goto venv_missing
 .venv\Scripts\python.exe -m unittest -v
 if errorlevel 1 goto tests_failed
+.venv\Scripts\python.exe -B -c "from dacn.web.api import ollama_state; st = ollama_state(); print('CANH BAO: Ollama chua san sang; model cau hinh: ' + str(st.get('model') or 'khong hop le') + ' (van co the quet --fast).') if not (st.get('reachable') and st.get('model_ready')) else None"
 echo Cai dat xong va test deu dat. Xem README.md de biet cach chay.
 popd
 exit /b 0
@@ -45,12 +49,12 @@ goto failed
 echo LOI: file model khong dung hoac SHA-256 khong khop manifest. Model KHONG duoc cai.
 goto failed
 :no_model
-echo THIEU MODEL: chua co research\independent_static_ml\artifacts\model_lightgbm.txt.
-echo Hay lay file model nhom chia se ^(ngoai Git^) roi chay: setup.cmd duong\dan\toi\model_lightgbm.txt
+echo THIEU MODEL: chua co research\ember2024_detector\artifacts\EMBER2024_PE.model.
+echo Hay lay file EMBER2024_PE.model ^(ngoai Git, xem research\ember2024_detector\artifacts\model_manifest.json^) roi chay: setup.cmd duong\dan\toi\EMBER2024_PE.model
 echo Khong co model thi moi file se hien "Loi quet".
 goto failed
 :venv_missing
-echo LOI: .venv chua nap duoc thu vien phan tich ^(jsonschema, numpy, lightgbm, lief^). Hay xoa thu muc .venv roi chay lai setup.cmd.
+echo LOI: .venv chua nap duoc thu vien phan tich ^(jsonschema, numpy, lightgbm, lief, pefile, signify^). Hay xoa thu muc .venv roi chay lai setup.cmd.
 goto failed
 :tests_failed
 echo LOI: co test khong dat. Xem thong bao loi o tren.

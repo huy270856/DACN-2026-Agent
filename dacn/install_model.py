@@ -1,8 +1,10 @@
 """TASK 13B: install the locked LightGBM model shared by the team outside Git.
 
-Usage: python -m dacn.install_model <path-to-model_lightgbm.txt>
+Usage: python -m dacn.install_model [--detector ember2024|ember2018] <path-to-model-file>
+TASK 16: the default detector is ember2024 (EMBER2024_PE.model, manifest research/ember2024_detector/artifacts/);
+ember2018 installs model_lightgbm.txt (manifest research/independent_static_ml/artifacts/).
 The file is copied to a temporary name next to the target, its SHA-256 is checked against
-research/independent_static_ml/artifacts/model_manifest.json, and only then renamed into place.
+the detector's model_manifest.json, and only then renamed into place.
 A mismatch is refused and nothing is installed. The model is never uploaded anywhere.
 """
 import hashlib
@@ -23,9 +25,20 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def install(source, target: Path = None, manifest: Path = None) -> str:
-    target = Path(target or inv.MODEL_PATH)
-    manifest = Path(manifest or inv.MANIFEST_PATH)
+def detector_for(source) -> str:
+    """No --detector given: pick the detector whose manifest lists this file's SHA-256 (TASK 13B usage unchanged)."""
+    got = _sha256(Path(source).resolve())
+    for name in ("ember2024", "ember2018"):
+        manifest = Path(inv.detector_spec(name)["manifest_path"])
+        if manifest.exists() and json.loads(manifest.read_text(encoding="utf-8"))["model_sha256"].lower() == got:
+            return name
+    raise ValueError(f"SHA-256 của model không khớp manifest nào (ember2024, ember2018), KHÔNG cài. File này là {got}.")
+
+
+def install(source, target: Path = None, manifest: Path = None, detector: str = "ember2018") -> str:
+    spec = inv.detector_spec(detector)
+    target = Path(target or spec["model_path"])
+    manifest = Path(manifest or spec["manifest_path"])
     want = json.loads(manifest.read_text(encoding="utf-8"))["model_sha256"].lower()
     source = Path(source).resolve()   # a relative path means the caller's current folder
     if not source.is_file():
@@ -49,14 +62,21 @@ def main(argv=None):
             stream.reconfigure(errors="replace")
         except (AttributeError, ValueError):
             pass
-    argv = sys.argv[1:] if argv is None else argv
+    argv = list(sys.argv[1:] if argv is None else argv)
+    detector = None
+    if len(argv) == 3 and argv[0] == "--detector":
+        detector, argv = argv[1], argv[2:]
     if len(argv) != 1:
-        print("Cách dùng: python -m dacn.install_model <đường dẫn tới model_lightgbm.txt do nhóm chia sẻ>",
+        print("Cách dùng: python -m dacn.install_model [--detector ember2024|ember2018] <đường dẫn tới file model>\n"
+              "  ember2024: EMBER2024_PE.model; ember2018: model_lightgbm.txt do nhóm chia sẻ;\n"
+              "  bỏ --detector thì chọn theo SHA-256 của file",
               file=sys.stderr)
         return 2
     try:
-        sha = install(argv[0])
-    except (OSError, ValueError, KeyError) as exc:
+        if not Path(argv[0]).is_file():
+            raise ValueError(f"Không tìm thấy file model: {Path(argv[0]).resolve()}")
+        sha = install(argv[0], detector=detector or detector_for(argv[0]))
+    except (OSError, ValueError, KeyError, inv.DetectorUnavailableError) as exc:
         print(f"Lỗi cài model: {exc}", file=sys.stderr)
         return 1
     print(f"Đã cài model, SHA-256 khớp manifest: {sha}")
