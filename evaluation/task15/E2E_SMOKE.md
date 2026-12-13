@@ -2,7 +2,7 @@
 
 Ngày chạy: 2026-12-12 (giờ máy +07). Nhánh `feat/task15-product-e2e` tách từ `90bf847`, mang theo working tree dở. **Chưa commit.**
 
-- **Engineering:** 15A PASS; 15B PASS cho mọi bước chạy được trên host. Bước có AI thật bị **BLOCKED** vì Ollama không chạy.
+- **Engineering:** 15A PASS; 15B PASS cho mọi bước chạy được trên host. Bước có AI thật lúc đầu bị **BLOCKED** vì Ollama không chạy; ngày 2026-12-13 đã chạy lại với Qwen thật và **PASS** (mục 7).
 - **Research:** NOT_RUN. Đây là smoke test sản phẩm trên một file lành tính, không phải đánh giá detector hay Agent.
 
 ## 1. Môi trường
@@ -43,7 +43,7 @@ Tiêu chí:
 
 | ID | Mô tả | Loại | Trạng thái |
 |---|---|---|---|
-| E-01 | Ollama không chạy trên host, nên không có lượt AI thật nào | Môi trường, không phải lỗi code | BLOCKED. Cần Owner bật `ollama serve` (model `qwen3.5:4b`) rồi chạy lại bước 3 và 4e |
+| E-01 | Ollama không chạy trên host, nên không có lượt AI thật nào | Môi trường, không phải lỗi code | RESOLVED 2026-12-13: Owner bật Ollama; bước 3 và 4e chạy lại PASS (mục 7) |
 | E-03 | `scan` đầy đủ khi AI lỗi: stdout CLI có `"error": null`, rc 0, nguyên nhân chỉ nằm trong file báo cáo | TRÌNH BÀY | Ghi lại. Trạng thái `INVESTIGATION_INCOMPLETE` + `MANUAL_REVIEW` vẫn đúng (fail-closed) |
 | E-04 | Dashboard nhận "Quét đầy đủ — có AI" khi Ollama tắt. File lành bị gắn "Cần chú ý" chỉ vì AI không chạy | **SAI KẾT QUẢ** (Planner xếp lại) | **FIXED**, xem §6 (chặn nhận job) và §6.3 (hiển thị) |
 | E-05 | notepad.exe (Microsoft ký) có dấu hiệu "chứa thêm chương trình khác (Đáng để ý)" | **SAI KẾT QUẢ** (nguyên nhân gốc: rule `STR_EMBEDDED_MZ`) | **FIXED** bằng `pe-structure-rules-v1.4`, xem §6 |
@@ -113,7 +113,7 @@ Planner xếp lại E-04 và E-05 sang **SAI KẾT QUẢ**. E-03, E-06 vẫn ở
   - lượt chạy: 1954 passed, 4 failed, 6 skipped;
   - 1 trong 4 lỗi là `test_task09a_cli` còn pin v1.3; đã cập nhật, và nhóm targeted liên quan chạy lại được 193 passed;
   - suy ra trạng thái cuối: 1955 passed, 3 failed (đã biết, thiếu `pefile`), 6 skipped.
-- **AI live:** vẫn BLOCKED, chờ Owner bật Ollama.
+- **AI live:** đã chạy ngày 2026-12-13, PASS (mục 7).
 
 ### 6.1 Ghi chú cho người đọc TASK 11 (không sửa `evaluation/task11`)
 RULES arm của TASK 11 (`evaluation/task11/arms.py`) gắn nhãn nhóm STRINGS là SUSPICIOUS dựa trên `STR_EMBEDDED_MZ`. Rules v1.4 xác định rule này không đáng tin: cặp byte "MZ" xuất hiện ngẫu nhiên khoảng 1 lần mỗi 64 KiB, nên rule bật trên phần lớn file lành lớn hơn khoảng 100 KiB. Kết quả TASK 11 giữ nguyên vì đã đóng băng. Tuy vậy, khi đọc phần so sánh AGENT và RULES, cần biết nhãn STRINGS=SUSPICIOUS của RULES có thể đến từ rule này. Tôi chưa đo mức ảnh hưởng: chưa chấm lại và chưa chạy lại gì.
@@ -151,3 +151,21 @@ Ghi chú về các lượt trước, giữ lại cho đủ:
   - `classify_failure` khớp chuỗi tự do. Text do model viết, đi vào `final_validation_error`/`validation_error`, có thể làm đổi cách phân loại. Hậu quả chỉ là câu chữ hiển thị, không đổi policy.
     - Ngoài ra, "empty content" và `SHARED_BUDGET_EXHAUSTED_AFTER_INFERENCE` hiện thành "AI chưa chạy được" dù AI đã chạy.
   - E-04b lấy `failure_kind` từ report mới nhất của case, không phải từ report của chính lần quét đó.
+
+
+## 7. Hai bước AI live (2026-12-13), **inference Qwen thật**
+
+Ollama chạy trên `127.0.0.1:11434`, model `qwen3.5:4b`; Planner kiểm trước khi chạy. Mỗi bước dùng một home tạm mới.
+
+Loại bằng chứng: real Qwen inference trên 1 file lành tính (`C:\Windows\System32\notepad.exe`). Đây là smoke test chứng minh demo chạy được, **không phải** đánh giá chất lượng của Agent.
+
+| # | Bước | Kết quả | Trạng thái |
+|---|---|---|---|
+| 3 (chạy lại) | `python -m dacn --home <tmp> scan --file C:\Windows\System32\notepad.exe` | rc 0, 88 s, `FULL_V5`, `COMPLETED`, detector `benign`, Agent đề xuất `MONITOR`, policy cho ra `MONITOR`. Mọi turn và mọi lượt J đều ghi `reported_model = qwen3.5:4b`, `failure = None`. Token: prompt 38 134, output 2 961. Không có cờ blocking; 1 cờ advisory `free_text_absence_rejected` ([e2e_raw/07 stdout](e2e_raw/07_scan_full_ai_stdout.json), [report](e2e_raw/07_scan_full_ai_report.md)) | **PASS** |
+| 4e (chạy lại) | Dashboard: chạy `scan --fast` trước, rồi bấm "Nhờ AI điều tra" trên trang chi tiết (thao tác qua Playwright) | Hiện "AI đang chờ lượt", sau đó chạy; xong sau 62 s. Trang chi tiết ghi "AI đã điều tra thêm sau lần quét, nhưng có điểm cần xem lại. Đề xuất: Chỉ cần theo dõi"; mục "AI đã điều tra thế nào" có các bước. "Tải báo cáo" trả HTTP 200, 8 106 byte. Report ghi `qwen3.5:4b`, `failure = None`, prompt 19 264 token ([e2e_raw/08 report](e2e_raw/08_dashboard_ai_report.md), [HTML](e2e_raw/08_dashboard_report.html)) | **PASS** |
+
+**Quan sát** (TRÌNH BÀY / nghiên cứu, không phải lỗi demo, không sửa): ở cả hai lượt, Agent tự gán `detector_relation = CONFLICTS`, tức nói bằng chứng mâu thuẫn với nhãn benign.
+- Lượt dashboard dẫn F1 (section tên lạ `fothk`) và F2 (không có chữ ký nhúng; notepad được ký qua catalog).
+- Trong khi đó cả 5 nhóm J đều `COMMON_IN_BENIGN`, nên `investigation_state` là `FINISHED_FLAGGED`.
+- Policy vẫn cho ra `MONITOR`, không hạ hay nâng hành động. Đây là hành vi của model 4B, đúng loại lỗi đã ghi ở TASK 11.
+- Trên dashboard, thanh trạng thái đầu trang vẫn ghi "AI đang điều tra một file" thêm vài giây sau khi job đã xong; đây là độ trễ polling, thuộc loại TRÌNH BÀY.

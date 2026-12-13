@@ -52,6 +52,9 @@ export const submitScan = (selection_id, mode, limit, idempotency_key) =>
 export const cancelUserJob = (job_id) => userCommand("/jobs/cancel", { job_id });
 export const startWatch = (selection_id,mode,idempotency_key) => userCommand("/watches/start",{selection_id,mode,idempotency_key});
 export const stopWatch = (watch_id) => userCommand("/watches/stop",{watch_id});
+export const quarantineRequest = (case_id) => userCommand("/quarantine/request", { case_id });
+export const quarantineApprove = (request_id, confirm) => userCommand("/quarantine/approve", { request_id, confirm });
+export const quarantineRestore = (request_id, confirm) => userCommand("/quarantine/restore", { request_id, confirm });
 export const labRequest = (case_id,action,restores_receipt_id=null) => userCommand("/lab/request",{case_id,action,restores_receipt_id,idempotency_key:crypto.randomUUID()});
 export const labPerform = (action_id) => userCommand("/lab/perform",{action_id});
 export const labRecovery = (action_id) => userCommand("/lab/recovery",{action_id});

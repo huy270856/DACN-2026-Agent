@@ -98,19 +98,24 @@ def build_parser() -> argparse.ArgumentParser:
     db.add_argument("--launcher-handshake", action="store_true", help=argparse.SUPPRESS)
     db.add_argument("--demo-replay", action="store_true",
                     help="Also show one illustrative alert case replayed read-only from a frozen TASK 08 trace")
-    pr = sub.add_parser("prevention", help="Execution-block requests: list / request / approve / rollback")
+    pr = sub.add_parser("prevention", help="Block / quarantine requests: list / request / quarantine / approve / rollback")
     prs = pr.add_subparsers(dest="pcmd", required=True)
     prs.add_parser("list")
     rq = prs.add_parser("request", help="USER-initiated block request for a scanned case (D8 approval still required)")
     rq.add_argument("--case", required=True)
     rq.add_argument("--lab-root", default=None)
     rq.add_argument("--reason", default=None)
+    qr = prs.add_parser("quarantine", help="TASK 15C: request a LIVE quarantine of a scanned file (stops its processes, "
+                                           "moves it, denies Execute). D8 approval with --mode live is still required")
+    qr.add_argument("--case", required=True)
+    qr.add_argument("--reason", default=None)
     ap = prs.add_parser("approve", help="Approve as the authenticated local OS account (D8); one-time; needs --confirm")
     ap.add_argument("--request", required=True)
     ap.add_argument("--confirm", required=True, help="First 8 hex chars of the action digest shown by list/request")
     ap.add_argument("--mode", choices=("mock", "dry-run", "live"), default="mock",
-                    help="mock = simulated persistent rule (no Windows change); dry-run = plan only; live = DISABLED")
-    rb = prs.add_parser("rollback")
+                    help="block requests: mock = simulated rule (no Windows change), dry-run = plan only (live block = DISABLED); "
+                         "quarantine requests: live only (real Windows change)")
+    rb = prs.add_parser("rollback", help="Undo a MOCK block, or restore a quarantined file (needs --confirm)")
     rb.add_argument("--request", required=True)
     rb.add_argument("--confirm", required=True)
 
@@ -307,6 +312,8 @@ def _mvp_command(args, config) -> int:
             _print({"requests": mvp.list_requests(config)})
         elif args.pcmd == "request":
             _print(mvp.request_block(config, args.case, requester="USER", lab_root=args.lab_root, reason=args.reason))
+        elif args.pcmd == "quarantine":
+            _print(mvp.request_quarantine(config, args.case, requester="USER", reason=args.reason))
         elif args.pcmd == "approve":
             _print(mvp.approve(config, args.request, confirm=args.confirm, mode=args.mode))
         else:

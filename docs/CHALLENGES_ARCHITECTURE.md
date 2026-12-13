@@ -140,3 +140,11 @@ Mỗi mục: Task · Vấn đề · Bằng chứng · Quyết định/hướng x
 - **Quyết định:** đóng ở `NOT_RUN`, không mở nhãn, không phân tích. TASK 12 đi theo nhánh "Không rõ" vì thiếu dữ liệu: màn hình chính dùng bằng chứng và tóm tắt của code, hồ sơ SLM ở mục thu gọn.
 - **Bài học:** kiểm người chấm có đọc được hồ sơ hay không trước khi dựng thử nghiệm; khóa tiêu chí chất lượng dữ liệu trong protocol; viết cho người dùng phổ thông trước, chi tiết kỹ thuật để sau.
 - **Trạng thái:** OPEN (chưa có bằng chứng theo chiều nào).
+
+## A17. Case từ `scan` không cho ghi nhật ký phản ứng kiểu cũ vào Node C
+- **Task:** 15C
+- **Vấn đề:** cách ly file thật cần để lại nhật ký trong Node C. Nhưng case sinh từ `scan`/`scan --fast` ở trạng thái `READY_FOR_INVESTIGATION`, còn `_response` kiểu cũ chỉ nhận `AWAITING_APPROVAL`/`INVESTIGATING`. Nếu ép chuyển sang `INVESTIGATING` thì sẽ tạo ra một cuộc điều tra không có thật.
+- **Bằng chứng:** `evaluation/task15/LIVE_DESIGN.md` §2; 3 case thật của E2E 15B.
+- **Quyết định:** dùng envelope mới `response-audit-live-v1`, đi qua đường receipt có chữ ký D8 giống lab-v1. Receipt là audit của thao tác đã xong và không đổi lifecycle. Validator nằm ở `response/prevention`. Các version cũ giữ nguyên.
+- **Bài học:** tách "ghi lại việc đã làm" (audit) khỏi "xin quyền làm" (approval); lifecycle của case không nên chặn audit.
+- **Trạng thái:** RESOLVED (E2E live CLI và dashboard có receipt trong Node C, `evaluation/task15/LIVE_E2E.md`).

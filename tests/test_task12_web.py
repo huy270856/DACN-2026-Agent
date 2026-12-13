@@ -152,7 +152,9 @@ def test_web_layer_imports_no_core_write_or_analyzer_code():
     # analyzers, Node C writers, signing and prevention remain outside web handlers.
     allowed = {"case_manager", "agent.config", "AgentConfig", "orchestrator.execution_control", "WindowsJob",
                "dacn.user_jobs", "UserJobs", "dacn.work_lock", "WorkStore", "dacn.watch", "WatchManager", "dacn.investigation_jobs",
-               "dacn.investigation_reports", "read_bound_report", "dacn.commands", "open_lab_control", "lab_snapshot"}
+               "dacn.investigation_reports", "read_bound_report", "dacn.commands", "open_lab_control", "lab_snapshot",
+               # TASK 15C: live quarantine goes through dacn.commands (like the lab), never dacn.mvp / D8 in web code
+               "QuarantineRefused", "quarantine_confirm", "quarantine_request", "quarantine_restore"}
     local = {p.stem for p in WEB.glob("*.py")}
     for p in WEB.glob("*.py"):
         for name in _imports(p):

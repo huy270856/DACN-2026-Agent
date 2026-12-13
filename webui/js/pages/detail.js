@@ -1,4 +1,4 @@
-import { getFile, getJob, investigate, reportUrl, cancelUserJob, labRequest, labPerform, labRecovery, labDeliver } from "../api.js";
+import { getFile, getJob, investigate, reportUrl, cancelUserJob, labRequest, labPerform, labRecovery, labDeliver, quarantineRequest, quarantineApprove, quarantineRestore } from "../api.js";
 import { badge, card, command, disclosure, failed, h, icon, loading, notice, raw, sign, time } from "../ui.js";
 
 const REPORTS_TITLE = "AI đã điều tra thế nào";
@@ -118,6 +118,62 @@ export function detailPage(root, id) {
       !control.configured&&h('p',{class:'muted'},control.reason||'Cần chuẩn bị VM và manifest file lành tính trước khi dùng.'),actions,status);
   }
 
+  // TASK 15C: live quarantine. The user sees the exact file and processes, then types the confirm code.
+  function quarantineCard(f) {
+    const qz = f.prevention.quarantine || { requests: [], can_request: false };
+    const status = h("div", { role: "status", "aria-live": "polite" });
+    const fail = (e) => { if (!gone) status.replaceChildren(notice(e.message, "error")); };
+    function confirmBox(q, restore) {
+      const input = h("input", { type: "text", inputmode: "latin", autocomplete: "off", maxlength: 8, size: 10,
+        "aria-label": "Mã xác nhận" });
+      const go = h("button", { type: "button", class: "primary" }, restore ? "Khôi phục file" : "Cách ly ngay");
+      const cancel = h("button", { type: "button" }, "Hủy");
+      const box = h("div", { class: "stack" },
+        notice(restore ? "Khôi phục sẽ đưa file về đúng chỗ cũ và cho phép chạy lại."
+          : "Đây là thay đổi THẬT trên Windows: các tiến trình bên dưới sẽ bị dừng, file bị chuyển vào thư mục cách ly và bị chặn chạy.", "warn"),
+        h("p", null, "File: ", raw(q.target)),
+        !restore && h("div", null, h("p", null, q.processes.length ? "Tiến trình sẽ bị dừng:" : "Hiện không có tiến trình nào chạy từ file này."),
+          q.processes.length > 0 && h("ul", null, q.processes.map((p) => h("li", null, raw(`${p.name || "?"} (PID ${p.pid})`))))),
+        h("p", null, "Gõ mã xác nhận ", h("strong", null, raw(q.confirm_code)), " để tiếp tục:"),
+        h("div", { class: "row" }, input, go, cancel));
+      go.onclick = async () => {
+        if (input.value.trim().toLowerCase() !== q.confirm_code) { status.replaceChildren(notice("Mã xác nhận chưa đúng.", "error")); return; }
+        go.disabled = cancel.disabled = true;
+        status.textContent = restore ? "Đang khôi phục…" : "Đang dừng tiến trình và cách ly…";
+        try {
+          const r = (await (restore ? quarantineRestore : quarantineApprove)(q.request_id, input.value.trim().toLowerCase())).quarantine;
+          if (!gone) { await load(); }
+          return r;
+        } catch (e) { go.disabled = cancel.disabled = false; fail(e); }
+      };
+      cancel.onclick = () => box.replaceWith(h("span"));
+      return box;
+    }
+    const body = [h("p", null, "Cách ly dừng các chương trình đang chạy từ file này, chuyển file vào thư mục cách ly của DACN và chặn chạy. "
+      + "Không xóa file, khôi phục được. AI chỉ có thể đề xuất; chỉ bạn mới duyệt được.")];
+    for (const q of qz.requests) {
+      const row = h("div", { class: "stack" },
+        h("p", null, h("strong", null, q.state_text), q.pending ? `, hết hạn lúc ${time(q.expires_at)}` : "",
+          h("span", { class: "muted" }, ` (tạo lúc ${time(q.created_at)})`)),
+        q.result_reason && q.state !== "APPROVED_USED" && h("p", { class: "small" }, "Lý do: ", raw(q.result_reason)),
+        q.audit_pending && notice("Kết quả chưa ghi được vào hồ sơ (Node C). Xem nhật ký trước khi làm tiếp.", "warn"));
+      const holder = h("div");
+      if (q.pending) row.append(h("button", { type: "button", onclick: () => holder.replaceChildren(confirmBox(q, false)) }, "Duyệt cách ly…"), holder);
+      if (q.restorable) row.append(h("button", { type: "button", onclick: () => holder.replaceChildren(confirmBox(q, true)) }, "Khôi phục…"), holder);
+      body.push(row);
+    }
+    if (qz.can_request) {
+      const b = h("button", { type: "button" }, "Yêu cầu cách ly file này");
+      b.onclick = async () => {
+        b.disabled = true;
+        try { await quarantineRequest(f.case_id); if (!gone) await load(); } catch (e) { b.disabled = false; fail(e); }
+      };
+      body.push(b);
+    }
+    body.push(status);
+    return card("Cách ly file (thật)", body);
+  }
+
   function askAi(f) {
     const inv = f.investigation;
     const box = h("div", { class: "stack", "aria-live": "polite" });
@@ -198,7 +254,7 @@ export function detailPage(root, id) {
               : notice(`AI đã điều tra thêm sau lần quét. Đề xuất: ${latest.action_text}. ${f.status === "ATTENTION" ? KEPT : ""}Xem phần "${REPORTS_TITLE}".`,
                   latest.needs_review || f.status === "ATTENTION" ? "warn" : "")
         )),
-      why(f), ...(f.replay ? [replayCard(f)] : [labControl(f), prevention(f), askAi(f), reports(f) || ""]),
+      why(f), ...(f.replay ? [replayCard(f)] : [quarantineCard(f), labControl(f), prevention(f), askAi(f), reports(f) || ""]),
       disclosure("Chi tiết kỹ thuật", h("p", { class: "muted small" }, "Nội dung lấy từ file là dữ liệu chưa được tin cậy (UNTRUSTED_CONTENT)."),
         h("dl", { class: "kv" }, f.technical.flatMap((t) => [h("dt", null, t.label), h("dd", null, raw(t.value))]))));
   }

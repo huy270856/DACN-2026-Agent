@@ -42,7 +42,10 @@ TOOL_VI = {"static.pe_structure": "cấu trúc file", "static.pe_imports_table":
            "static.pe_strings": "chữ trong file", "static.signature": "chữ ký số",
            "static.version_info": "thông tin phiên bản", "context.file_location": "vị trí file và dấu tải từ Internet"}
 REQ_STATE_VI = {"PENDING": "Đang chờ duyệt", "EXPIRED": "Yêu cầu đã hết hạn", "ROLLED_BACK": "Đã hoàn tác",
-                "REJECTED_BY_D8": "Bị từ chối khi duyệt"}
+                "REJECTED_BY_D8": "Bị từ chối khi duyệt", "RESTORED": "Đã khôi phục file",
+                "FAILED": "Không cách ly được, file vẫn ở chỗ cũ",
+                "MANUAL_CHECK_REQUIRED": "Cần kiểm tra bằng tay (trạng thái file không chắc chắn)"}
+QACT_RE = re.compile(r"QACT-[0-9a-f]{32}")
 
 
 class ApiError(Exception):
@@ -112,6 +115,7 @@ class Api:
     def __init__(self, config, jobs: Optional[JobManager] = None, *, ollama=ollama_state, replay=None):
         self.replay = replay   # TASK 12C: opt-in illustrative case (dict from replay.load) or None
         self.config, self.home = config, Path(config.home)
+        self.native_confirmer = None   # None = real native dialog (dacn.commands.native_confirm); tests inject a fake
         self.jobs = jobs or JobManager(self.home)
         self._ollama = ollama
         self._cache: Dict[str, Any] = {}
@@ -138,6 +142,8 @@ class Api:
         allowed = {"pick": {"kind"}, "scan": {"selection_id", "mode", "limit", "idempotency_key"}, "cancel": {"job_id"},
                    "watch_start":{"selection_id","mode","idempotency_key"},"watch_stop":{"watch_id"},
                    "ai":{"case_id","idempotency_key"}}
+        allowed.update({"quarantine_request": {"case_id"}, "quarantine_approve": {"request_id", "confirm"},
+                        "quarantine_restore": {"request_id", "confirm"}})
         allowed.update({"lab_request":{"case_id","action","idempotency_key","restores_receipt_id"},
                         "lab_perform":{"action_id"},"lab_recovery":{"action_id"},"lab_deliver":{"receipt_id"}})
         if not isinstance(body, dict) or operation not in allowed or set(body) != allowed[operation]:
@@ -156,6 +162,8 @@ class Api:
                     return {'receipt':{'receipt_id':receipt['receipt_id'],'mode':receipt['mode'],'status':receipt['status']},'audit':audit}
                 if operation=="lab_deliver":return {'audit':lab.deliver(body['receipt_id'])}
                 return {'recovery':lab.recovery(body['action_id'])}
+            if operation.startswith("quarantine_"):
+                return self._quarantine_command(operation, body)
             if operation in ("scan", "watch_start") and body.get("mode") == "FULL":
                 # TASK 15B E-04: refuse AI work up front (like the AI button) instead of queuing a job
                 # whose AI step must fail; FAST work never depends on Ollama.
@@ -181,6 +189,30 @@ class Api:
             return {"job": jobs.cancel(body["job_id"])}
         except (ValueError, OSError, RuntimeError) as exc:
             raise ApiError(409, "COMMAND_REFUSED", "Không thực hiện được thao tác: " + clean(str(exc), 240)) from exc
+
+    def _quarantine_command(self, operation, body):
+        """TASK 15C. The dashboard user clicks and types the confirm code; D8 records the OS account running this
+        server (LocalOsAuthenticator) as approver. An Agent never reaches this path. Effects live in dacn.commands."""
+        from dacn.commands import QuarantineRefused, quarantine_confirm, quarantine_request, quarantine_restore
+        if operation == "quarantine_request":
+            cid = body["case_id"]
+            if not isinstance(cid, str) or not CASE_ID.fullmatch(cid) or not any(r.get("case_id") == cid for r in self._records()[0]):
+                raise ApiError(404, "NOT_FOUND", "Không tìm thấy hồ sơ này.")
+            if self.jobs.active_case() == cid or any(q["pending"] and q["case_id"] == cid for q in self._requests()[0]):
+                raise ApiError(409, "BUSY", "File này đang có tác vụ hoặc yêu cầu khác chờ xử lý.")
+            try:
+                return {"quarantine": quarantine_request(self.config, cid)}
+            except QuarantineRefused as exc:
+                raise ApiError(409, "QUARANTINE_REFUSED", "Không tạo được yêu cầu cách ly: " + clean(str(exc), 240)) from exc
+        rid, code = body["request_id"], body["confirm"]
+        if not isinstance(rid, str) or not REQ_ID.fullmatch(rid) or not isinstance(code, str) or not CONFIRM.fullmatch(code):
+            raise ApiError(400, "BAD_COMMAND", "Mã yêu cầu hoặc mã xác nhận không hợp lệ.")
+        try:
+            if operation == "quarantine_approve":
+                return {"quarantine": quarantine_confirm(self.config, rid, code, confirmer=self.native_confirmer)}
+            return {"quarantine": quarantine_restore(self.config, rid, code, confirmer=self.native_confirmer)}
+        except QuarantineRefused as exc:
+            raise ApiError(409, "QUARANTINE_REFUSED", "Không thực hiện được: " + clean(str(exc), 240)) from exc
 
     def lab_control(self):
         with self._lab_lock:
@@ -290,6 +322,9 @@ class Api:
         for p in sorted((self.home / "mvp" / "requests").glob("APR-*.json")):
             try:
                 r = _small_json(p)
+                if r.get("kind") == "QUARANTINE":
+                    out.append(self._quarantine_view(p, r))
+                    continue
                 req, state = r["request"], r["state"]
                 rid, exp, case_id = req["request_id"], req["expires_at"], r["block"]["case_id"]
                 code = str(r["action_digest"])[:8]
@@ -313,6 +348,35 @@ class Api:
             except BROKEN:
                 bad += 1
         return out, bad
+
+    def _quarantine_view(self, p: Path, r) -> Dict[str, Any]:
+        """TASK 15C live quarantine request (read only). Unreadable / malformed -> BROKEN (K3 fail-closed)."""
+        req, q, state = r["request"], r["quarantine"], r["state"]
+        rid, exp, case_id, code = req["request_id"], req["expires_at"], q["case_id"], str(r["action_digest"])[:8]
+        if not (rid == p.stem and REQ_ID.fullmatch(rid) and CONFIRM.fullmatch(code) and CASE_ID.fullmatch(case_id)
+                and QACT_RE.fullmatch(req["action_id"])):
+            raise ValueError("bad request record")
+        live = state == "PENDING" and datetime.fromisoformat(exp) > datetime.now(timezone.utc)
+        if state == "PENDING" and not live:
+            state = "EXPIRED"
+        results = [_d(x) for x in _l(r.get("results"))]
+        applied = state == "APPROVED_USED" and bool(results) and results[-1].get("status") == "QUARANTINED_VERIFIED"
+        audits = [_d(_d(x).get("audit")).get("state") for x in _l(r.get("receipts"))]
+        text = "Đã cách ly (file đã chuyển vào thư mục cách ly và bị chặn chạy)" if applied else \
+            REQ_STATE_VI.get(state, "Không rõ")
+        last = results[-1] if results else {}
+        procs = [{"pid": x["pid"], "name": clean(x.get("name"), 120)} for x in (_d(y) for y in _l(q.get("processes")))
+                 if type(x.get("pid")) is int]
+        tail = f"--request {rid} --confirm {code}"
+        return {"request_id": rid, "kind": "QUARANTINE", "case_id": case_id, "state": clean(state), "state_text": text,
+                "pending": live, "applied": applied, "restorable": applied, "requester": clean(r.get("requester")),
+                "expires_at": clean(exp), "created_at": clean(req.get("requested_at")),
+                "target": clean(q.get("target_path"), 4000), "processes": procs, "confirm_code": code,
+                "result_reason": clean(last.get("message") or last.get("reason_code")),
+                "audit_pending": any(a != "IN_NODE_C" for a in audits),
+                "commands": [{"label": "Duyệt cách ly (thay đổi thật trên Windows)",
+                              "command": f"{self._cli()} prevention approve {tail} --mode live"}] if live else
+                [{"label": "Khôi phục file", "command": f"{self._cli()} prevention rollback {tail}"}] if applied else []}
 
     def _cli(self) -> str:
         return f"python -m dacn --home {_ps(self.home)}"
@@ -474,7 +538,12 @@ class Api:
     def _prevention_for(self, r, row, state) -> Dict[str, Any]:
         reqs, bad = self._requests()
         mine = [q for q in reqs if q["case_id"] == row["case_id"]]
-        out = {"simulated": True, "requests": mine, "request_command": None, "outside_lab": False, "unreadable": bad}
+        quarantine = [q for q in mine if q.get("kind") == "QUARANTINE"]
+        mine = [q for q in mine if q.get("kind") != "QUARANTINE"]
+        busy_q = any(q["pending"] or q["applied"] or q["state"] == "MANUAL_CHECK_REQUIRED" for q in quarantine)
+        out = {"simulated": True, "requests": mine, "request_command": None, "outside_lab": False, "unreadable": bad,
+               "quarantine": {"requests": quarantine, "can_request": bool(state) and not busy_q and not bad
+                              and _d(state.get("target_ref") if state else None).get("kind") == "FILE"}}
         if not state or any(q["pending"] or q["applied"] for q in mine):
             return out
         lab = r["lab_root"] if isinstance(r.get("lab_root"), str) else str(self.home / "mvp-lab")
