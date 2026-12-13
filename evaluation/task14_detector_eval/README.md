@@ -33,13 +33,14 @@ Sau bước 2:
 
 Tiếp theo chạy `runner.py` và `export.py create/verify` của kit, theo GUIDE.md của kit.
 
-## Mang về host đúng 5 file (chỉ chứa dữ liệu, không có path)
+## Mang về host đúng 6 file (chỉ chứa dữ liệu, không có path)
 
 1. zip export (`safe_export_*.zip`);
 2. `corpus_001\labels_export.csv`;
 3. `corpus_001\selection_report.json`;
 4. `plan_002\selection_plan.csv`;
-5. `plan_002\plan_report.json`.
+5. `plan_002\plan_report.json`;
+6. `meta_001\fetch_report.json` (provenance của metadata; không mang `bazaar_api.csv` hay thư mục `raw`).
 
 ## Trên host
 

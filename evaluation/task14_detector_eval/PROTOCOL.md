@@ -94,7 +94,7 @@ header `Auth-Key`; đã đối chiếu tài liệu https://bazaar.abuse.ch/api/ 
   (`DUPLICATE_ROW`/`METADATA_CONFLICT`). Ký tự xuống dòng trong `file_name` được đổi thành dấu cách;
   `vtpercent` luôn là `n/a` vì API không có trường này.
 - `raw/NNNN_*.json`: response gốc của từng query, đặt tên theo số thứ tự.
-- `fetch_report.json`: thời điểm, danh sách query và tham số, `query_status`, số entry, sha256 của từng
+- `fetch_report.json` (bắt buộc mang về host, mục 8): thời điểm, danh sách query và tham số, `query_status`, số entry, sha256 của từng
   file raw, sha256 của `recent.csv` và của CSV output, danh sách signature theo nguồn (a) và (b).
 
 **Giao thức gọi API:**
@@ -151,14 +151,16 @@ Tham số mặc định: `--min-first-seen 2025-01-01 --cap 20 --max-bytes 67108
 - Màn hình chỉ in số đếm hoặc mã lỗi, không in path hay traceback.
 
 Sau đó Owner chạy runner và export của kit Codex trong VM, rồi verify zip bằng `export.py` trusted trên
-host. **Mang về host đúng 5 file**, đều chỉ chứa dữ liệu, không có path:
+host. **Mang về host đúng 6 file** (từ v1.2), đều chỉ chứa dữ liệu, không có path:
 1. zip export;
 2. `labels_export.csv`;
 3. `selection_report.json`;
 4. `selection_plan.csv`;
-5. `plan_report.json`.
+5. `plan_report.json`;
+6. `fetch_report.json` (provenance của metadata, mục 4a; từ v1.2).
 
-Không mang mẫu, `corpus.json` hay CSV MalwareBazaar.
+Không mang mẫu, `corpus.json` hay CSV MalwareBazaar (kể cả `bazaar_api.csv`: sha256 của nó đã nằm trong
+`fetch_report.json`). `analyze.py` không đọc `fetch_report.json`; file này được lưu cùng kết quả để đối chiếu.
 
 ## 6. Metric (`analyze.py`, chạy trên host)
 
