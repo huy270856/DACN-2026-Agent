@@ -14,6 +14,9 @@ Security invariants kept here:
   the scanned file, move it into <home>/quarantine and deny Execute; restore needs its own confirmation. Only with
   `--mode live` on a QUARANTINE request; every result is audited into Node C as a signed `response-audit-live-v1`
   receipt (never a lifecycle change). An Agent may only REQUEST it; approval is always the authenticated OS user.
+* TASK 20: vault format `prevention-live-v2` (encoded, neutralised - not secret); permanent delete (`purge_quarantine`,
+  state PURGED, no D8 dialog: it removes risk) and auto purge after the retention period (`purge_expired`, default 30
+  days, 1-365, measured from the vault metadata quarantined_at; run at dashboard start and hourly, no service).
 * The target is never executed.
 """
 from __future__ import annotations
@@ -26,7 +29,7 @@ import threading
 import time
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
@@ -830,7 +833,8 @@ def _request_quarantine(config, case_id: str, *, requester: str, reason: Optiona
     req = svc.create_request(state, action_id=action_id, action_type="QUARANTINE_FILE", target_ref=tr,
                              effect_summary=f"Quarantine {plan['target_path']} (sha256 {sha}): stop processes started "
                                             f"from it [{names}], move it into the DACN quarantine folder and deny "
-                                            "Execute. Reversible with restore; the file is never executed or deleted.",
+                                            "Execute. Reversible with restore until it is deleted for good (by the user, or "
+                                            "automatically after the quarantine retention period); never executed.",
                              risk="HIGH", reason=reason or f"requested by {requester}")
     rec = {"kind": "QUARANTINE", "request": req, "action_digest": digest(svc.canonical_action(req)),
            "requester": requester, "requester_subject": "agent:investigation-v5.2" if requester == "AGENT" else
@@ -1019,6 +1023,155 @@ def _restore_quarantine(config, rec, *, confirm, authenticator, confirmer=None) 
             "receipt_id": receipt and receipt["receipt_id"], "audit": audit}
 
 
+# ------------------------------------------------------------------------------- permanent delete + retention (TASK 20)
+RETENTION_VERSION = "quarantine-retention-v1"
+RETENTION_DEFAULT_DAYS, RETENTION_MIN_DAYS, RETENTION_MAX_DAYS = 30, 1, 365
+RETENTION_REQUESTER = "retention-policy"
+
+
+def _quarantined(rec) -> bool:
+    """Request whose file is in the vault and was verified there (the only state a delete / auto purge accepts)."""
+    return (rec.get("kind") == "QUARANTINE" and rec.get("state") == "APPROVED_USED" and bool(rec.get("results"))
+            and rec["results"][-1].get("status") == "QUARANTINED_VERIFIED")
+
+
+def purge_quarantine(config, request_id: str, *, requester: str = "USER", by: Optional[str] = None) -> Dict[str, Any]:
+    """TASK 20 "Xóa vĩnh viễn": delete the vault bytes and the key of a quarantined file. No D8 / native dialog:
+    deleting the quarantined copy removes risk. The request record and the vault metadata stay as the receipt.
+    requester: "USER" (dashboard / CLI; `by` = the OS account) or "retention-policy" (automatic purge)."""
+    from response.prevention.live import LiveError
+    if requester not in ("USER", RETENTION_REQUESTER):
+        raise MvpError("REQUESTER_UNSUPPORTED")
+    by = by or (RETENTION_REQUESTER if requester == RETENTION_REQUESTER else LocalOsAuthenticator().authenticate()[0])
+    with _request_lock(config, request_id):   # a restore of this request holds it: REQUEST_BUSY, nothing deleted
+        rec = _load(config, request_id)
+        if rec.get("kind") != "QUARANTINE":
+            raise MvpError("NOT_A_QUARANTINE_REQUEST")
+        with _case_op_lock(config, rec["quarantine"]["case_id"]):
+            rec = _load(config, request_id)   # re-read under both locks
+            if not _quarantined(rec):
+                raise MvpError(f"NOTHING_TO_DELETE ({rec['state']}): only a file verified in quarantine is deleted")
+            _check_quarantine_bound(rec)
+            req, q = rec["request"], rec["quarantine"]
+            try:
+                out = _live_engine(config).purge(req["action_id"], by)
+            except LiveError as exc:
+                _journal(config, {"op": "purge", "kind": "QUARANTINE", "request_id": request_id, "case_id": q["case_id"],
+                                  "requester": requester, "by": by, "status": "REFUSED", "reason": exc.code})
+                raise MvpError(f"{exc.code}: the quarantined file was not deleted") from exc
+            meta = out["meta"]
+            status = out["verification"]["status"]
+            purged = {"sha256": meta["sha256"], "original_path": meta["original_path"],
+                      "original_name": Path(meta["original_path"]).name, "quarantined_at": meta.get("quarantined_at"),
+                      "deleted_at": meta["deleted_at"], "requester": requester, "by": by, "status": status}
+            rec["results"].append({"status": status, "reason_code": "PURGED_BY_RETENTION" if requester ==
+                                   RETENTION_REQUESTER else "PURGED_BY_USER", "deleted_at": meta["deleted_at"]})
+            rec.update(state="PURGED" if status == "PURGED_VERIFIED" else "MANUAL_CHECK_REQUIRED", purged=purged)
+            _save(config, rec)
+            # Node C audit: not written. response-audit-live-v1 needs a D8 approval event, which a purge (manual or
+            # by the retention policy) does not have; a new receipt contract would change Node C. Journal + vault
+            # metadata are the receipt (TASK 20 decision, see evaluation/task20/REPORT.md).
+            _journal(config, dict({"op": "purge", "kind": "QUARANTINE", "request_id": request_id,
+                                   "case_id": q["case_id"]}, **purged))
+            return {"request_id": request_id, "state": rec["state"], **purged}
+
+
+def _retention_path(config) -> Path:
+    return _dir(config) / "quarantine_retention.json"
+
+
+def valid_retention_days(days) -> bool:
+    return type(days) is int and RETENTION_MIN_DAYS <= days <= RETENTION_MAX_DAYS
+
+
+def get_retention(config) -> Dict[str, Any]:
+    """{"days": N, "default": bool}; a present but unreadable / out-of-range file raises (auto purge then skips:
+    a corrupt setting must never shorten the retention the user chose)."""
+    p = _retention_path(config)
+    if not p.exists():
+        return {"days": RETENTION_DEFAULT_DAYS, "default": True}
+    try:
+        obj = cm.read_json(p)
+    except (OSError, ValueError) as exc:
+        raise MvpError("RETENTION_CONFIG_UNREADABLE") from exc
+    if not isinstance(obj, dict) or obj.get("version") != RETENTION_VERSION or not valid_retention_days(obj.get("days")):
+        raise MvpError("RETENTION_CONFIG_UNREADABLE")
+    return {"days": obj["days"], "default": False}
+
+
+def set_retention(config, days, *, by: Optional[str] = None) -> Dict[str, Any]:
+    if not valid_retention_days(days):
+        raise MvpError(f"RETENTION_OUT_OF_RANGE: {RETENTION_MIN_DAYS}-{RETENTION_MAX_DAYS} days")
+    cm.write_atomic(_retention_path(config), {"version": RETENTION_VERSION, "days": days, "updated_at": _now(),
+                                               "updated_by": by or LocalOsAuthenticator().authenticate()[0]})
+    _journal(config, {"op": "retention_set", "days": days})
+    return {"days": days, "default": False}
+
+
+def _quarantined_at(config, action_id) -> Optional[datetime]:
+    """quarantined_at from the vault item metadata (never a file mtime). None when missing / unparsable / naive."""
+    from response.prevention.live import ACTION_ID
+    if not isinstance(action_id, str) or not ACTION_ID.fullmatch(action_id):
+        return None
+    try:
+        meta = cm.read_json(Path(config.home) / "quarantine" / f"{action_id}.json")
+        t = datetime.fromisoformat(meta["quarantined_at"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return t if t.tzinfo is not None else None
+
+
+def purge_due(quarantined_at: Optional[datetime], days: int, now: datetime) -> str:
+    """"DUE" | "KEEP" | "MISSING_TIMESTAMP" | "FUTURE_TIMESTAMP". Due when now - quarantined_at >= days."""
+    if quarantined_at is None:
+        return "MISSING_TIMESTAMP"
+    if quarantined_at > now:
+        return "FUTURE_TIMESTAMP"
+    return "DUE" if now - quarantined_at >= timedelta(days=days) else "KEEP"
+
+
+def purge_expired(config, *, now: Optional[datetime] = None) -> Dict[str, Any]:
+    """TASK 20 auto purge: delete every verified-quarantined file older than the retention period. Runs at dashboard
+    start and hourly while it runs (no background service). Each purge is journalled like a manual delete with
+    requester "retention-policy". Items with a missing / future quarantined_at are skipped and reported."""
+    from response.prevention.live import LiveError
+    now = now or datetime.now(timezone.utc)
+    try:
+        days = get_retention(config)["days"]
+    except MvpError as exc:
+        return {"days": None, "purged": [], "skipped": [], "errors": [{"error": str(exc)}]}
+    purged, skipped, errors = [], [], []
+    for p in sorted(_dir(config, "requests").glob("APR-*.json")):
+        try:
+            rec = cm.read_json(p)
+            if not _quarantined(rec):
+                continue
+            rid, aid = rec["request"]["request_id"], rec["request"]["action_id"]
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            errors.append({"request_id": p.stem, "error": f"{type(exc).__name__}"})
+            continue
+        engine = _live_engine(config)
+        try:   # review M3: a purge a crash left half done (vault meta PURGING / PURGED) is completed whatever its age
+            vstate = cm.read_json(engine.qdir / f"{aid}.json").get("state")
+        except (OSError, ValueError, AttributeError):
+            vstate = None
+        if vstate not in ("PURGING", "PURGED"):
+            due = purge_due(_quarantined_at(config, aid), days, now)
+            if due == "KEEP":
+                continue
+            if due != "DUE":
+                skipped.append({"request_id": rid, "reason": due})
+                continue
+        try:
+            if vstate not in ("PURGING", "PURGED") and engine.verify(aid)["status"] != "QUARANTINED_VERIFIED":
+                skipped.append({"request_id": rid, "reason": "NOT_VERIFIED"})
+                continue
+            purged.append(purge_quarantine(config, rid, requester=RETENTION_REQUESTER))
+        except (MvpError, LiveError, OSError, ValueError) as exc:
+            errors.append({"request_id": rid, "error": str(exc)[:200]})
+    return {"days": days, "purged": purged, "skipped": skipped, "errors": errors}
+
+
 # ----------------------------------------------------------------------------------------------- delete scans (TASK 18A)
 DELETE_MAX_IDS = 500
 _SCAN_RE = re.compile(r"SCAN-[0-9a-f]{16}")
@@ -1026,7 +1179,7 @@ _RUN_RE = re.compile(r"RUN-[0-9a-f]{32}")
 _COL_RE = re.compile(r"COL-[0-9a-f]{32}")
 _REPORT_RE = re.compile(r"(CASE-[0-9a-f]{32})-v5-[0-9a-f]{8}\.(json|md)")
 _ACTIVE_JOB = ("QUEUED", "RUNNING", "STOPPING")
-REASON_VI = {"QUARANTINE_ACTIVE": "Có yêu cầu cách ly đang chờ hoặc file đang trong kho cách ly. Hãy Khôi phục trước.",
+REASON_VI = {"QUARANTINE_ACTIVE": "Có yêu cầu cách ly đang chờ hoặc file đang trong kho cách ly. Hãy Khôi phục hoặc Xóa vĩnh viễn trước.",
              "JOB_RUNNING": "Đang có tác vụ quét hoặc AI chạy. Hãy chờ xong.",
              "CASE_LOCKED": "Hồ sơ đang được ghi.",
              "REQUESTS_UNREADABLE": "Không đọc được danh sách yêu cầu cách ly nên không xóa.",
@@ -1081,14 +1234,18 @@ def _case_refs(state) -> tuple:
     return runs, cols
 
 
+_QUARANTINE_HOLDS = ("APPROVED_USED", "MANUAL_CHECK_REQUIRED")   # never PURGED / RESTORED / FAILED / EXPIRED
+
+
 def _quarantine_busy_cases(config) -> set:
-    """Cases whose quarantine/prevention request is live, applied (file in the vault) or uncertain. Unreadable -> raise."""
+    """Cases whose quarantine/prevention request is live, applied (file in the vault) or uncertain. Unreadable -> raise.
+    TASK 20: PURGED (vault bytes and key deleted) and RESTORED no longer hold the case."""
     busy = set()
     for p in sorted(_dir(config, "requests").glob("APR-*.json")):
         r = cm.read_json(p)
         sub = r.get("quarantine") or r.get("block") or {}
         state, exp = r["state"], datetime.fromisoformat(r["request"]["expires_at"])
-        if (state == "PENDING" and exp > datetime.now(timezone.utc)) or state in ("APPROVED_USED", "MANUAL_CHECK_REQUIRED"):
+        if (state == "PENDING" and exp > datetime.now(timezone.utc)) or state in _QUARANTINE_HOLDS:
             busy.add(sub["case_id"])
     return busy
 

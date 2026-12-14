@@ -6,14 +6,16 @@ the UI renders it with textContent only."""
 from __future__ import annotations
 
 import json
+import math
 import ntpath
 import os
 import re
 import socket
+import sys
 import threading
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlsplit
@@ -44,7 +46,9 @@ TOOL_VI = {"static.pe_structure": "cấu trúc file", "static.pe_imports_table":
 REQ_STATE_VI = {"PENDING": "Đang chờ duyệt", "EXPIRED": "Yêu cầu đã hết hạn", "ROLLED_BACK": "Đã hoàn tác",
                 "REJECTED_BY_D8": "Bị từ chối khi duyệt", "RESTORED": "Đã khôi phục file",
                 "FAILED": "Không cách ly được, file vẫn ở chỗ cũ",
-                "MANUAL_CHECK_REQUIRED": "Cần kiểm tra bằng tay (trạng thái file không chắc chắn)"}
+                "MANUAL_CHECK_REQUIRED": "Cần kiểm tra bằng tay (trạng thái file không chắc chắn)",
+                "PURGED": "Đã xóa vĩnh viễn khỏi kho cách ly"}
+RETENTION_INTERVAL_S = 3600   # TASK 20: auto purge at dashboard start, then hourly while it runs (no service)
 QACT_RE = re.compile(r"QACT-[0-9a-f]{32}")
 
 
@@ -127,6 +131,9 @@ class Api:
         self._user_jobs_lock = threading.Lock()
         self._lab_control=None
         self._lab_lock=threading.Lock()
+        self._retention_stop = threading.Event()
+        self._retention_thread = None
+        self._retention_last_skipped = None
         if (self.home / "jobs" / "user-jobs.sqlite3").is_file():
             self.user_jobs()   # startup recovery, never implicit GET initialization
 
@@ -143,7 +150,8 @@ class Api:
                    "watch_start":{"selection_id","mode","idempotency_key"},"watch_stop":{"watch_id"},
                    "ai":{"case_id","idempotency_key"}}
         allowed.update({"quarantine_request": {"case_id"}, "quarantine_approve": {"request_id", "confirm"},
-                        "quarantine_restore": {"request_id", "confirm"}})
+                        "quarantine_restore": {"request_id", "confirm"}, "quarantine_delete": {"request_id"},
+                        "quarantine_retention": {"days"}})
         allowed.update({"lab_request":{"case_id","action","idempotency_key","restores_receipt_id"},
                         "lab_perform":{"action_id"},"lab_recovery":{"action_id"},"lab_deliver":{"receipt_id"}})
         if operation in ("scans_delete", "jobs_clear"):
@@ -224,6 +232,26 @@ class Api:
         """TASK 15C. The dashboard user clicks and types the confirm code; D8 records the OS account running this
         server (LocalOsAuthenticator) as approver. An Agent never reaches this path. Effects live in dacn.commands."""
         from dacn.commands import QuarantineRefused, quarantine_confirm, quarantine_request, quarantine_restore
+        if operation == "quarantine_retention":   # TASK 20: validated here (400) and again in mvp.set_retention
+            from dacn.commands import set_quarantine_retention
+            days = body["days"]
+            if type(days) is not int or not 1 <= days <= 365:
+                raise ApiError(400, "BAD_RETENTION", "Số ngày giữ file cách ly phải là số nguyên từ 1 đến 365.")
+            try:
+                return {"retention": set_quarantine_retention(self.config, days)}
+            except QuarantineRefused as exc:
+                raise ApiError(409, "QUARANTINE_REFUSED", "Không lưu được: " + clean(str(exc), 240)) from exc
+        if operation == "quarantine_delete":   # TASK 20 "Xóa vĩnh viễn": the dashboard modal is the confirmation
+            from dacn.commands import quarantine_delete
+            rid = body["request_id"]
+            if not isinstance(rid, str) or not REQ_ID.fullmatch(rid):
+                raise ApiError(400, "BAD_COMMAND", "Mã yêu cầu không hợp lệ.")
+            if not (self.home / "mvp" / "requests" / f"{rid}.json").is_file():
+                raise ApiError(404, "NOT_FOUND", "Không tìm thấy yêu cầu cách ly này.")
+            try:
+                return {"quarantine": quarantine_delete(self.config, rid)}
+            except QuarantineRefused as exc:
+                raise ApiError(409, "QUARANTINE_REFUSED", "Không xóa được: " + clean(str(exc), 240)) from exc
         if operation == "quarantine_request":
             cid = body["case_id"]
             if not isinstance(cid, str) or not CASE_ID.fullmatch(cid) or not any(r.get("case_id") == cid for r in self._records()[0]):
@@ -243,6 +271,63 @@ class Api:
             return {"quarantine": quarantine_restore(self.config, rid, code, confirmer=self.native_confirmer)}
         except QuarantineRefused as exc:
             raise ApiError(409, "QUARANTINE_REFUSED", "Không thực hiện được: " + clean(str(exc), 240)) from exc
+
+    # ------------------------------------------------------------- TASK 20 retention
+    def _retention(self) -> Dict[str, Any]:
+        """{"days", "default"} or {"days": None, "error"} when the stored setting is unreadable (auto purge skips)."""
+        from dacn.commands import QuarantineRefused, quarantine_retention
+        try:
+            return dict(quarantine_retention(self.config), error=None)
+        except QuarantineRefused:
+            return {"days": None, "default": False, "error": "Không đọc được cài đặt số ngày giữ; chưa tự xóa file nào."}
+
+    def run_retention(self, now: Optional[datetime] = None) -> Dict[str, Any]:
+        """One auto purge pass. Purges are journalled by mvp; skipped items are reported (journal when the set changes,
+        so an hourly pass does not repeat the same line)."""
+        from dacn.commands import journal_retention_run, purge_expired_quarantine
+        out = purge_expired_quarantine(self.config, now=now)
+        sig = json.dumps([out["skipped"], [e.get("request_id") for e in out["errors"]]], sort_keys=True)
+        if (out["skipped"] or out["errors"]) and sig != self._retention_last_skipped:
+            try:
+                journal_retention_run(self.config, out)
+            except OSError:
+                pass
+            for x in out["skipped"]:
+                print(f"dacn retention: skipped {x['request_id']} ({x['reason']})", file=sys.stderr)
+        self._retention_last_skipped = sig
+        return out
+
+    def start_retention(self, interval_s: float = RETENTION_INTERVAL_S) -> None:
+        def loop():
+            while True:
+                try:
+                    self.run_retention()
+                except Exception as exc:   # noqa: BLE001  never kill the dashboard; retried next pass
+                    print(f"dacn retention error: {type(exc).__name__}: {exc}", file=sys.stderr)
+                if self._retention_stop.wait(interval_s):
+                    return
+        if self._retention_thread is None:
+            self._retention_thread = threading.Thread(target=loop, name="dacn-retention", daemon=True)
+            self._retention_thread.start()
+
+    @staticmethod
+    def _auto_delete(qat: Any, days: Optional[int], now: datetime) -> Dict[str, Any]:
+        try:
+            t = datetime.fromisoformat(qat) if isinstance(qat, str) else None
+        except ValueError:
+            t = None
+        if t is not None and t.tzinfo is None:
+            t = None
+        if days is None:
+            return {"auto_delete_in_days": None, "auto_delete_text": "Chưa tự xóa (cài đặt số ngày giữ bị lỗi)"}
+        if t is None:
+            return {"auto_delete_in_days": None, "auto_delete_text": "Không rõ ngày cách ly nên sẽ không tự xóa"}
+        if t > now:
+            return {"auto_delete_in_days": None, "auto_delete_text": "Ngày cách ly ở tương lai nên sẽ không tự xóa"}
+        left = math.ceil((t + timedelta(days=days) - now) / timedelta(days=1))
+        if left <= 0:
+            return {"auto_delete_in_days": 0, "auto_delete_text": "Tự xóa hôm nay"}
+        return {"auto_delete_in_days": left, "auto_delete_text": f"Tự xóa sau {left} ngày"}
 
     def lab_control(self):
         with self._lab_lock:
@@ -279,6 +364,7 @@ class Api:
             raise ApiError(404, "NOT_FOUND", "Không tìm thấy tác vụ.") from exc
 
     def shutdown(self):
+        self._retention_stop.set()
         if self._watches is not None:self._watches.shutdown()
         if self._user_jobs is not None:
             self._user_jobs.shutdown()
@@ -349,11 +435,13 @@ class Api:
     def _requests(self):
         """(request views, unreadable count). Unreadable requests make K3 refuse (fail-closed)."""
         out, bad = [], 0
+        retention, now = None, datetime.now(timezone.utc)
         for p in sorted((self.home / "mvp" / "requests").glob("APR-*.json")):
             try:
                 r = _small_json(p)
                 if r.get("kind") == "QUARANTINE":
-                    out.append(self._quarantine_view(p, r))
+                    retention = retention or self._retention()
+                    out.append(self._quarantine_view(p, r, retention["days"], now))
                     continue
                 req, state = r["request"], r["state"]
                 rid, exp, case_id = req["request_id"], req["expires_at"], r["block"]["case_id"]
@@ -379,7 +467,8 @@ class Api:
                 bad += 1
         return out, bad
 
-    def _quarantine_view(self, p: Path, r) -> Dict[str, Any]:
+    def _quarantine_view(self, p: Path, r, retention_days: Optional[int] = None,
+                         now: Optional[datetime] = None) -> Dict[str, Any]:
         """TASK 15C live quarantine request (read only). Unreadable / malformed -> BROKEN (K3 fail-closed)."""
         req, q, state = r["request"], r["quarantine"], r["state"]
         rid, exp, case_id, code = req["request_id"], req["expires_at"], q["case_id"], str(r["action_digest"])[:8]
@@ -398,7 +487,21 @@ class Api:
         procs = [{"pid": x["pid"], "name": clean(x.get("name"), 120)} for x in (_d(y) for y in _l(q.get("processes")))
                  if type(x.get("pid")) is int]
         tail = f"--request {rid} --confirm {code}"
-        return {"request_id": rid, "kind": "QUARANTINE", "case_id": case_id, "state": clean(state), "state_text": text,
+        extra: Dict[str, Any] = {"deletable": applied, "quarantined_at": None, "auto_delete_in_days": None,
+                                 "auto_delete_text": None, "deleted_at": None, "deleted_by_policy": False}
+        if applied:   # TASK 20: age from the vault metadata quarantined_at (never a file mtime)
+            try:
+                qat = _small_json(self.home / "quarantine" / f"{req['action_id']}.json").get("quarantined_at")
+            except BROKEN:
+                qat = None
+            extra["quarantined_at"] = clean(qat)
+            extra.update(self._auto_delete(qat, retention_days, now or datetime.now(timezone.utc)))
+        if state == "PURGED":
+            pg = _d(r.get("purged"))
+            extra.update(deleted_at=clean(pg.get("deleted_at")), quarantined_at=clean(pg.get("quarantined_at")),
+                         deleted_by_policy=pg.get("requester") == "retention-policy")
+            text = "Tự xóa vĩnh viễn do hết hạn giữ" if extra["deleted_by_policy"] else REQ_STATE_VI["PURGED"]
+        return {**extra, "request_id": rid, "kind": "QUARANTINE", "case_id": case_id, "state": clean(state), "state_text": text,
                 "pending": live, "applied": applied, "restorable": applied, "requester": clean(r.get("requester")),
                 "expires_at": clean(exp), "created_at": clean(req.get("requested_at")),
                 "target": clean(q.get("target_path"), 4000), "processes": procs, "confirm_code": code,
@@ -573,7 +676,8 @@ class Api:
         busy_q = any(q["pending"] or q["applied"] or q["state"] == "MANUAL_CHECK_REQUIRED" for q in quarantine)
         out = {"simulated": True, "requests": mine, "request_command": None, "outside_lab": False, "unreadable": bad,
                "quarantine": {"requests": quarantine, "can_request": bool(state) and not busy_q and not bad
-                              and _d(state.get("target_ref") if state else None).get("kind") == "FILE"}}
+                              and _d(state.get("target_ref") if state else None).get("kind") == "FILE",
+                              "retention": self._retention()}}
         if not state or any(q["pending"] or q["applied"] for q in mine):
             return out
         lab = r["lab_root"] if isinstance(r.get("lab_root"), str) else str(self.home / "mvp-lab")
@@ -818,6 +922,13 @@ class Api:
                     "Đã duyệt, chưa áp dụng chặn"
             elif op == "approve":
                 text = "Yêu cầu chặn bị từ chối khi duyệt"
+            elif op == "purge":   # TASK 20
+                if j.get("status") == "REFUSED":
+                    text = "Không xóa được file cách ly"
+                elif j.get("requester") == "retention-policy":
+                    text = "Tự xóa vĩnh viễn file cách ly (hết hạn giữ)"
+                else:
+                    text = "Đã xóa vĩnh viễn file cách ly"
             elif op == "rollback":
                 text = "Đã hoàn tác chặn (mô phỏng)" if j.get("status") in ("MOCK_ROLLED_BACK", "NOTHING_APPLIED") else \
                     "Hoàn tác không thành công"

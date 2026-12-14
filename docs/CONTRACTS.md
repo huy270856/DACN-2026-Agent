@@ -59,6 +59,38 @@ Receipt `response-audit-live-v1` và engine `prevention-live-v1` (TASK 15C, Plan
   - File có hard link bị từ chối (`HARDLINKED_TARGET`), vì ACE deny nằm trên chính file object nên sẽ áp lên mọi link. Đường dẫn ADS (`file:stream`) cũng bị từ chối.
 - Lệnh `--mode live` chỉ áp dụng cho request `QUARANTINE`. Chặn chạy NTFS kiểu `BLOCK_FILE_EXECUTION` với `--mode live` vẫn bị tắt như trước.
 
+Kho cách ly `prevention-live-v2`, xóa vĩnh viễn và hạn giữ `quarantine-retention-v1` (TASK 20, Owner duyệt ngày 2026-12-15):
+- **Lý do cần version mới:** ở v1, file cách ly nằm nguyên byte trong `<home>/quarantine/<action_id>.quarantined`, chỉ được đổi tên và chặn Execute, và không có cách nào xóa.
+- **Mã hóa khi lưu (v2):** file vào kho dưới dạng đã mã hóa: header `DACNQV2\n`, rồi các byte XOR với keystream SHAKE-256(key ‖ số thứ tự chunk). Key là 32 byte ngẫu nhiên, riêng cho từng file, nằm trong JSON metadata của file đó (và trong intent, để key được lưu bền trước khi mã hóa byte nào). Vì vậy file trong kho không còn là PE chạy được hay quét được. **Mục tiêu là vô hiệu hóa, không phải giữ bí mật:** key nằm ngay cạnh file, ai đọc được kho thì giải mã được.
+- **Thứ tự khi cách ly:**
+  1. Mở file gốc một lần, với quyền đọc và xóa; tiến trình khác chỉ được đọc (share mode).
+  2. Mã hóa vào file tạm, rồi fsync.
+  3. Giải mã lại để kiểm SHA-256 với digest Node B đã xác minh.
+  4. Đổi tên file tạm thành `<action_id>.quarantined`.
+  5. Xóa file gốc qua chính handle đã đọc (disposition delete, POSIX semantics).
+  6. Đặt ACE deny Execute lên file trong kho.
+
+  Lỗi xảy ra trước bước 5 thì bản trong kho bị xóa và file gốc ở nguyên chỗ cũ, ghi intent `FAILED_MOVE`. Trường `move` của metadata là `ENCODE_VERIFY_DELETE`.
+- **Khôi phục (v2):** giải mã vào file tạm trong kho, kiểm SHA-256, rồi đổi tên về đường dẫn gốc. Không bao giờ ghi đè: nếu đã có file ở đó thì báo `ORIGINAL_PATH_OCCUPIED`. Cuối cùng mới xóa bản mã hóa. Bản giải mã là file mới, nên không mang ACE deny nào và không cần `icacls /remove:d`. Khôi phục vẫn phải qua D8 và hộp thoại native như trước.
+- **Item v1:** vẫn đọc, khôi phục theo đúng đường v1 (rename + `icacls /remove:d`) và xóa vĩnh viễn được.
+- **Xóa vĩnh viễn (`PURGED`):**
+  - Xóa byte trong kho, file tạm nếu còn, và key ở cả metadata lẫn intent. Metadata vẫn giữ lại làm biên nhận: sha256, đường dẫn gốc, `quarantined_at`, `deleted_at`, `deleted_by`.
+  - Request chuyển sang `PURGED` và journal có một dòng `op: purge`.
+  - Thao tác lấy request lock và case lock. Nếu đang khôi phục thì bị từ chối (`REQUEST_BUSY`).
+  - Không cần D8 hay hộp thoại native, vì xóa bản cách ly làm giảm rủi ro. Dashboard chỉ hỏi lại bằng modal.
+  - Sau `PURGED`, chức năng xóa kết quả quét của TASK 18 không còn chặn case đó.
+- **Không ghi receipt vào Node C cho thao tác xóa:** `response-audit-live-v1` bắt buộc có approval event của D8, mà thao tác xóa (bằng tay hay do hạn giữ) không có. Muốn ghi thì phải thêm một contract receipt mới, tức là đổi Node C. Vì vậy biên nhận là journal cộng với metadata trong kho. Ngoài ra, receipt RESTORE của item v2 vẫn ghi `engine_version` là `prevention-live-v1` (hằng số của contract receipt, không đổi); format thật của kho nằm trong trường `version` của metadata.
+- **Hạn giữ (`<home>/mvp/quarantine_retention.json`, `quarantine-retention-v1`):**
+  - Mặc định 30 ngày, đặt được từ 1 đến 365. Server kiểm lại cả ở API (400) và ở `mvp.set_retention`.
+  - Tuổi file tính từ `quarantined_at` trong metadata của kho, không bao giờ dùng mtime. Nếu thiếu timestamp hoặc timestamp ở tương lai thì bỏ qua và báo `MISSING_TIMESTAMP` / `FUTURE_TIMESTAMP`.
+  - Chỉ xóa item mà request ghi `QUARANTINED_VERIFIED` và `verify()` lúc đó cũng xác nhận.
+  - Nếu file cài đặt hỏng thì không tự xóa gì cả, để file hỏng không thể làm hạn giữ ngắn lại.
+  - Việc tự xóa chạy khi dashboard/launcher khởi động và mỗi giờ khi dashboard còn chạy. **Không có service chạy nền:** dashboard đóng thì không có gì bị xóa.
+  - Mỗi lần tự xóa được ghi journal giống hệt xóa bằng tay, với requester `retention-policy`.
+- **Giới hạn đã biết:**
+  - File khôi phục từ v2 là file mới, nên mất ACL riêng và timestamp gốc.
+  - File gốc có thuộc tính khác thường mà disposition delete không xóa được thì không cách ly được: file gốc vẫn ở chỗ cũ, kết quả là `MANUAL_CHECK_REQUIRED` như với lỗi move ở v1.
+
 Dashboard (TASK 12): API `dashboard-api-v1`, xem [`DASHBOARD_API_V1.md`](DASHBOARD_API_V1.md). Lớp này chỉ hiển thị, không phải contract điều tra.
 
 Verifier `absence-rules-v1.2` (TASK 13A-2, 2026-12-05) thay `absence-rules-v1.1`. Tên module có đuôi (`.dll`, `.exe`, `.sys`, `.drv`, `.ocx`, `.cpl`) được so nguyên tên. Tên không đuôi trùng gốc tên của bất kỳ module đã khai báo nào thì bị bác (CONTRADICTED); còn lại phải qua cả cách hiểu là module lẫn cách hiểu là API như v1.1. Claim phải khớp một ngữ pháp cho phép (allowlist): tên hoặc tiền tố API (`[a-z0-9_@?$]`, có thể có đúng một `*` ở cuối, coi là dấu tiền tố); tên module có hoặc không có đuôi; `module!API`, `module\API`, `module::API`, hoặc `module.API` khi phần trước dấu chấm cuối là module đã khai báo hoặc DLL vừa truy vấn. Dạng qualified cần phạm vi phủ đúng module đó. Dấu chấm ở cuối bị bỏ. Mọi chuỗi khác là `UNPARSEABLE`, không bao giờ được chấp nhận. Bảng import bị cắt thì loại mọi claim module, mọi claim qualified và cả tên trơn (`TABLE_TRUNCATED`), vì tên trơn không tách được với gốc tên module. Vì vậy "tên API thuần giữ hành vi v1.1" chỉ đúng khi bảng import đầy đủ (Planner duyệt 2026-12-05). Contract v5.2 và v4.3 không đổi. Version này nằm trong khóa scan cache, nên cache cũ tự hết hiệu lực. Trace đã đóng băng không chấm lại.

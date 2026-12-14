@@ -64,7 +64,7 @@ export function filesPage(root) {
       body: [
         h("p", null, all ? `Xóa hẳn ${n} kết quả quét và dữ liệu đi kèm.` : `Xóa hẳn ${n} kết quả đã chọn và dữ liệu đi kèm.`),
         notice("Bản sao file đã quét, hồ sơ và báo cáo cũng bị xóa. Không hoàn tác được. File gốc trên máy không bị đụng tới.", "warn"),
-        h("p", { class: "small muted" }, "Kết quả có yêu cầu cách ly đang chờ, file đang trong kho cách ly, hoặc đang có tác vụ chạy sẽ được giữ lại."),
+        h("p", { class: "small muted" }, "Kết quả có yêu cầu cách ly đang chờ, file đang trong kho cách ly (chưa khôi phục hoặc xóa vĩnh viễn), hoặc đang có tác vụ chạy sẽ được giữ lại."),
         status],
       actions: [go],
       returnFocus: () => delAll,

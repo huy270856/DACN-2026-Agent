@@ -1,4 +1,5 @@
-import { getFile, getJob, investigate, reportUrl, cancelUserJob, quarantineRequest, quarantineApprove, quarantineRestore } from "../api.js";
+import { getFile, getJob, investigate, reportUrl, cancelUserJob, quarantineRequest, quarantineApprove, quarantineRestore,
+  quarantineDelete, setQuarantineRetention } from "../api.js";
 import { badge, card, disclosure, failed, h, icon, loading, modal, notice, raw, sign, time } from "../ui.js";
 
 const REPORTS_TITLE = "AI đã điều tra thế nào";
@@ -111,6 +112,55 @@ export function detailPage(root, id) {
     };
   }
 
+  // TASK 20 "Xóa vĩnh viễn": a dashboard modal is enough (deleting the quarantined copy removes risk, nothing runs).
+  function deleteDialog(q) {
+    const status = h("div", { role: "status", "aria-live": "polite" });
+    const go = h("button", { type: "button", class: "danger" }, icon("cross"), "Xóa vĩnh viễn");
+    let busy = false;
+    const dlg = modal({
+      title: "Xóa vĩnh viễn file cách ly",
+      body: [
+        h("p", null, "File: ", raw(q.target)),
+        notice("Bản cách ly của file sẽ bị xóa hẳn và không khôi phục được nữa. Hồ sơ vẫn ghi lại tên, đường dẫn cũ, mã SHA-256 và thời điểm xóa.", "warn"),
+        status],
+      actions: [go],
+      returnFocus: () => document.querySelector("#sec-quarantine button"),
+      onclose: () => { if (!gone) load(); },
+    });
+    dlg.addEventListener("cancel", (e) => { if (busy) e.preventDefault(); });
+    go.focus();
+    go.onclick = async () => {
+      busy = true; go.disabled = true; dlg.cancelButton.disabled = true;
+      status.textContent = "Đang xóa…";
+      try {
+        await quarantineDelete(q.request_id);
+        busy = false; dlg.close();
+      } catch (e) { busy = false; go.disabled = false; dlg.cancelButton.disabled = false; status.replaceChildren(notice(e.message, "error")); }
+    };
+  }
+
+  // TASK 20: one setting for every quarantined file; the server checks 1–365 again.
+  function retentionForm(ret) {
+    const input = h("input", { type: "number", id: "retention-days", min: 1, max: 365, step: 1, inputmode: "numeric", class: "days-input" });
+    input.value = ret.days ?? 30;
+    const msg = h("span", { role: "status", "aria-live": "polite", class: "small" });
+    const save = h("button", { type: "button" }, "Lưu");
+    const submit = async () => {
+      const n = Number(input.value);
+      if (!Number.isInteger(n) || n < 1 || n > 365) { msg.replaceChildren(notice("Nhập số ngày từ 1 đến 365.", "error")); input.focus(); return; }
+      save.disabled = true;
+      try { await setQuarantineRetention(n); msg.textContent = "Đã lưu."; if (!gone) load(); }
+      catch (e) { msg.replaceChildren(notice(e.message, "error")); }
+      finally { save.disabled = false; }
+    };
+    save.onclick = submit;
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } });
+    return h("div", { class: "stack" },
+      h("div", { class: "row" }, h("label", { for: "retention-days" }, "Giữ file cách ly:"), input, h("span", null, "ngày"), save, msg),
+      ret.error && notice(ret.error, "error"),
+      h("p", { class: "small muted" }, "Hết hạn thì file cách ly tự bị xóa vĩnh viễn. Việc tự xóa chỉ chạy khi dashboard đang mở (lúc mở và mỗi giờ)."));
+  }
+
   // Opens the dialog for the pending request, creating one first only when the server already allows it (can_request).
   async function startQuarantine(f, fail) {
     const qz = f.prevention.quarantine || { requests: [], can_request: false };
@@ -131,21 +181,25 @@ export function detailPage(root, id) {
     const qz = f.prevention.quarantine || { requests: [], can_request: false };
     const status = h("div", { role: "status", "aria-live": "polite" });
     const fail = (e) => { if (!gone) status.replaceChildren(notice(e.message, "error")); };
-    const body = [h("p", { class: "muted" }, "Dừng chương trình đang chạy từ file, chuyển file vào thư mục cách ly và chặn chạy. Không xóa, khôi phục được.")];
+    const body = [h("p", { class: "muted" }, "Dừng chương trình đang chạy từ file, chuyển file vào thư mục cách ly (đã mã hóa) và chặn chạy. Khôi phục được cho tới khi bị xóa vĩnh viễn.")];
     const rows = qz.requests.map((q) => h("li", { class: "q-row" },
       h("div", null, h("strong", null, q.state_text), q.pending ? `, hết hạn lúc ${time(q.expires_at)}` : "",
         h("div", { class: "small muted" }, `Tạo lúc ${time(q.created_at)}`),
-        q.result_reason && q.state !== "APPROVED_USED" && h("p", { class: "small" }, "Lý do: ", raw(q.result_reason)),
+        q.deletable && q.auto_delete_text && h("div", { class: "small" }, raw(q.auto_delete_text)),
+        q.state === "PURGED" && q.deleted_at && h("div", { class: "small muted" }, `Xóa lúc ${time(q.deleted_at)}`),
+        q.result_reason && q.state !== "APPROVED_USED" && q.state !== "PURGED" && h("p", { class: "small" }, "Lý do: ", raw(q.result_reason)),
         q.audit_pending && notice("Kết quả chưa ghi được vào hồ sơ. Xem Nhật ký trước khi làm tiếp.", "warn")),
       h("div", { class: "row" },
         q.pending && h("button", { type: "button", class: "danger", onclick: () => confirmDialog(q, false) }, icon("lock"), "Duyệt cách ly…"),
-        q.restorable && h("button", { type: "button", onclick: () => confirmDialog(q, true) }, "Khôi phục…"))));
+        q.restorable && h("button", { type: "button", onclick: () => confirmDialog(q, true) }, "Khôi phục…"),
+        q.deletable && h("button", { type: "button", class: "danger", onclick: () => deleteDialog(q) }, icon("cross"), "Xóa vĩnh viễn…"))));
     if (rows.length) body.push(h("ul", { class: "plain list" }, rows));
     if (qz.can_request && !qz.requests.some((r) => r.pending)) {
       const b = h("button", { type: "button" }, icon("lock"), "Cách ly file này…");
       b.onclick = async () => { b.disabled = true; await startQuarantine(f, fail); b.disabled = false; };
       body.push(h("div", null, b));
     }
+    if (qz.retention) body.push(retentionForm(qz.retention));
     body.push(status);
     return section("quarantine", "lock", "Cách ly", body);
   }

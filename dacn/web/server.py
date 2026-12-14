@@ -178,7 +178,8 @@ class Handler(BaseHTTPRequestHandler):
                    "/api/v2/watches/start":"watch_start","/api/v2/watches/stop":"watch_stop","/api/v2/investigations":"ai",
                    "/api/v2/quarantine/request":"quarantine_request","/api/v2/quarantine/approve":"quarantine_approve",
                    "/api/v2/quarantine/restore":"quarantine_restore","/api/v2/lab/request":"lab_request","/api/v2/lab/perform":"lab_perform","/api/v2/lab/recovery":"lab_recovery","/api/v2/lab/deliver":"lab_deliver",
-                   "/api/v2/scans/delete":"scans_delete","/api/v2/jobs/clear":"jobs_clear"}.get(path)
+                   "/api/v2/scans/delete":"scans_delete","/api/v2/jobs/clear":"jobs_clear",
+                   "/api/v2/quarantine/delete":"quarantine_delete","/api/v2/quarantine/retention":"quarantine_retention"}.get(path)
         if not m and command is None:
             raise ApiError(404, "NOT_FOUND", "Không có thao tác này.")
         if not secrets.compare_digest(self.headers.get(TOKEN_HEADER, "").encode("utf-8", "replace"), self.server.token.encode()):
@@ -246,6 +247,8 @@ def serve(config, port: int, *, demo_replay: bool = False, launcher_handshake=Fa
     except OSError as exc:
         print(f"dacn dashboard error: cannot open {HOST}:{port} ({exc})", file=sys.stderr)
         return 7
+    if not demo_replay:
+        api.start_retention()   # TASK 20: auto purge of expired quarantine items now, then hourly while running
     print(f"dashboard: http://{HOST}:{srv.server_address[1]}/  (home: {config.home}; Ctrl+C to stop)", flush=True)
     try:
         srv.serve_forever(poll_interval=0.3)

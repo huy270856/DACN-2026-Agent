@@ -127,6 +127,44 @@ def quarantine_restore(config, request_id, confirm, confirmer=None):
         raise QuarantineRefused(str(exc)) from exc
 
 
+def quarantine_delete(config, request_id):
+    """TASK 20 "Xóa vĩnh viễn": no native dialog (deleting the quarantined copy removes risk); the dashboard asks
+    in its own modal. Restore keeps D8 + the native confirmation."""
+    from . import mvp
+    try:
+        return mvp.purge_quarantine(config, request_id, requester="USER")
+    except mvp.MvpError as exc:
+        raise QuarantineRefused(str(exc)) from exc
+
+
+def quarantine_retention(config):
+    from . import mvp
+    try:
+        return mvp.get_retention(config)
+    except mvp.MvpError as exc:
+        raise QuarantineRefused(str(exc)) from exc
+
+
+def set_quarantine_retention(config, days):
+    from . import mvp
+    try:
+        return mvp.set_retention(config, days)
+    except mvp.MvpError as exc:
+        raise QuarantineRefused(str(exc)) from exc
+
+
+def purge_expired_quarantine(config, now=None):
+    from . import mvp
+    return mvp.purge_expired(config, now=now)
+
+
+def journal_retention_run(config, out):
+    """Report skipped / failed auto purge items in the append-only journal (the web layer never writes files)."""
+    from . import mvp
+    mvp._journal(config, {"op": "retention_run", "requester": mvp.RETENTION_REQUESTER, "days": out["days"],
+                          "purged": len(out["purged"]), "skipped": out["skipped"], "errors": out["errors"]})
+
+
 def detector_note(pred):
     """TASK 16: trusted false-alarm note for an EMBER2024 verdict (read-only text; web reaches it only through here)."""
     from dacn.investigation import detector_note as _note

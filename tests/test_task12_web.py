@@ -158,7 +158,10 @@ def test_web_layer_imports_no_core_write_or_analyzer_code():
                # TASK 16: fixed false-alarm text for EMBER2024 verdicts, read-only, through dacn.commands
                "detector_note",
                # TASK 18A: delete scan results / clear finished jobs, through dacn.commands (never dacn.mvp in web code)
-               "DeleteRefused", "delete_scans", "clear_finished_jobs"}
+               "DeleteRefused", "delete_scans", "clear_finished_jobs",
+               # TASK 20: permanent delete + quarantine retention, through dacn.commands (never dacn.mvp in web code)
+               "quarantine_delete", "quarantine_retention", "set_quarantine_retention", "purge_expired_quarantine",
+               "journal_retention_run"}
     local = {p.stem for p in WEB.glob("*.py")}
     for p in WEB.glob("*.py"):
         for name in _imports(p):
