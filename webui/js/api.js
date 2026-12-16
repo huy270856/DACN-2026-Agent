@@ -68,3 +68,6 @@ export const labDeliver = (receipt_id) => userCommand("/lab/deliver",{receipt_id
 export async function investigate(caseId) {
   return userCommand("/investigations",{case_id:caseId,idempotency_key:crypto.randomUUID()});
 }
+// TASK 22 "Xem sâu" (static code view; the file is never run)
+export const getCodeView = (file) => call(`/files/${id(file)}/code-view`, {}, "/api/v2");
+export const startCodeView = (scan_id) => userCommand("/code-view", { scan_id });

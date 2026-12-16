@@ -27,6 +27,10 @@ if errorlevel 1 goto bad_model
 if not exist research\ember2024_detector\artifacts\EMBER2024_PE.model goto no_model
 .venv\Scripts\python.exe -B -c "from dacn.investigation import load_model_manifest; load_model_manifest()" >nul 2>nul
 if errorlevel 1 goto bad_model
+rem TASK 22: optional REA toolchain (Node, rea-agents, Ghidra, JDK; outside Git) for "Xem sau". Checked against
+rem investigation_v4\rea_tools_manifest.json. Missing or different: Xem sau reports NOT_AVAILABLE, the app still works.
+.venv\Scripts\python.exe -m dacn.install_rea >nul 2>nul
+if errorlevel 1 echo CANH BAO: chua co REA/Ghidra/JDK dung manifest; tinh nang Xem sau se bao NOT_AVAILABLE. Cai dat roi chay: .venv\Scripts\python.exe -m dacn.install_rea --help
 rem Analyzers run under .venv\Scripts\python.exe -I (execution-control-v1.1); check that it imports them.
 .venv\Scripts\python.exe -I -c "import jsonschema, numpy, lightgbm, lief, pefile, signify" >nul 2>nul
 if errorlevel 1 goto venv_missing

@@ -149,3 +149,23 @@ Mỗi mục: Task · Vấn đề · Nguyên nhân · Cách xử lý · Bài họ
   - Kết quả của v1 không được dùng.
 - **Bằng chứng:** `evaluation/task16/threshold_v2_results.json` (`duplicate_rows` = 360.006 / 120.007 / 60.047; còn lại 539.940 file).
 - **Trạng thái:** RESOLVED.
+
+## T16. REA/Ghidra chậm và tốn RAM; giới hạn heap làm phân tích quá thời gian; Ghidra tạo đường dẫn dài hơn MAX_PATH
+- **Task:** 22A, 2026-12-15.
+- **Vấn đề:**
+  - CLI của rea (mỗi lệnh một lần chạy) import lại file vào Ghidra mỗi lần, khoảng 3 phút mỗi lệnh. `--snapshot` không lưu chương trình đã phân tích.
+  - Ở chế độ MCP, lần phân tích đầu tốn 168 giây cho notepad (360 KB). Peak RAM của cây Node + Java là 2,6 GiB, gấp bốn lần giới hạn 640 MiB của D6.
+  - Ép heap Java xuống 2,5 GiB khiến Ghidra bị GC chặn: 224 giây, nên notepad TIMEOUT.
+  - Ghidra viết file OSGi dưới scratch với đường dẫn hơn 260 ký tự. `os.unlink` không xóa được nên scratch bị bỏ lại.
+- **Cách xử lý:**
+  - Mỗi file dùng một phiên MCP: phân tích một lần, các truy vấn sau khoảng 0,1 giây mỗi lần.
+  - Heap 4 GiB, giới hạn RAM riêng 6 GiB cho tool ghi scratch (đo trên máy DEV 32 GB).
+  - Hàm xóa dùng đường dẫn `\\?\`. D5 xóa lại scratch sau mỗi lần chạy và ghi `CLEANUP_INCOMPLETE` nếu không xóa được.
+  - Heap 4 GiB vẫn để notepad TIMEOUT: phân tích dao động từ 218 đến 247 giây tùy tải máy. Tắt 6 analyzer (tham số/kiểu, Function ID, PDB, RTTI, embedded media, calling convention) đưa xuống khoảng 152 giây, đánh đổi là kiểu tham số thô hơn và hàm thư viện giữ tên FUN_.
+  - `analyze_function` trả về 4 MB mỗi hàm nên được thay bằng `procedure_pseudo_code`/`procedure_callees`/`procedure_callers` (khoảng 1 giây).
+  - Thêm hạn chót mềm để trả kết quả `partial` thay vì TIMEOUT.
+- **Bằng chứng:** `evaluation/task22/REPORT.md` (E2E, thời gian và RAM theo từng file), `tests/test_task22_code_view.py`.
+- **Trạng thái:** PARTIAL.
+  - Chưa có lần E2E nào chạy trọn notepad với bản sửa cuối, vì lần chạy lại bị Claude Code dừng khi máy thiếu RAM.
+  - Máy ít RAM hơn chưa đo.
+  - File lớn gần 8 MiB có thể chỉ cho kết quả `partial` hoặc TIMEOUT.

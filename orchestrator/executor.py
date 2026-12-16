@@ -22,7 +22,8 @@ import time
 import uuid
 
 from d0.validate import ContractError, canonical_json_bytes, digest, validate, verify_tool_call
-from .execution_control import ExecutionControl
+from .execution_control import (ExecutionControl, SCRATCH_DIR_NAME, SCRATCH_JOB_MEMORY_LIMIT_BYTES,
+                                remove_generated_tree)
 
 
 class ExecutionRejected(ValueError):
@@ -176,6 +177,11 @@ class ToolExecutor:
         effects = spec['effects']
         if any(effects[k] for k in ('executes_foreign_code', 'mutates_target', 'writes_filesystem', 'requires_human_approval')):
             raise ExecutionRejected('POLICY_DENIED', 'Only read-only host analysis supported; VM/approval backend absent')
+        # TASK 22: a scratch-writing tool (D4 already required its explicit opt-in) gets its own RAM cap, and D5
+        # deletes <run>/scratch after the run whatever the adapter did.
+        scratch_tool = effects.get('writes_isolated_scratch') is True
+        if scratch_tool and effects.get('cleanup_required') is not True:
+            raise ExecutionRejected('POLICY_DENIED', 'Scratch-writing tool must declare cleanup')
         if spec['provider'] != adapter.provider() or call['provider_id'] != adapter.provider_id:
             raise ExecutionRejected('PROVIDER_MISMATCH', 'Exact installed provider binding required')
         if not spec['enabled']:
@@ -244,10 +250,11 @@ class ToolExecutor:
                 if len(json.dumps(argv, ensure_ascii=True).encode('ascii')) > 24000:
                     raise ExecutionRejected('BUDGET_EXCEEDED', 'Arguments exceed adapter control-message budget')
                 check_deadline(deadline, cancel)
+                extra = {'memory_limit_bytes': SCRATCH_JOB_MEMORY_LIMIT_BYTES} if scratch_tool else {}
                 control_result = self.control.run(argv, run_dir,
                     timeout_ms=max(1, int((deadline - time.monotonic()) * 1000)),
                     max_output_bytes=limits['max_output_bytes'],
-                    max_artifact_bytes=limits['max_artifact_bytes'], cancel=cancel)
+                    max_artifact_bytes=limits['max_artifact_bytes'], cancel=cancel, **extra)
         except OSError as exc:
             raise ExecutionRejected('TARGET_IDENTITY_UNAVAILABLE', 'File/provider access unavailable; no unsafe fallback') from exc
         finally:
@@ -260,6 +267,10 @@ class ToolExecutor:
             if control_result is not None and control_result.cleanup_status == 'INCOMPLETE':
                 self._quarantined = True
         remaining = list(control_result.remaining_owned_resources)
+        scratch = run_dir / SCRATCH_DIR_NAME
+        if os.path.lexists(scratch) and not remove_generated_tree(scratch):
+            remaining.append('scratch_dir')   # never left silently: the executor quarantines itself
+            self._quarantined = True
         if staged.exists():
             remaining.append('staged_target')
             self._quarantined = True

@@ -163,3 +163,13 @@ Mỗi mục: Task · Vấn đề · Bằng chứng · Quyết định/hướng x
   - Một model "chính thức" chưa phải một detector dùng được: điểm cắt là quyết định của sản phẩm, phải chọn trên dữ liệu độc lập với dữ liệu dùng để báo kết quả.
   - Tỷ lệ báo nhầm kỳ vọng (khoảng 1%, riêng .NET khoảng 2,5%) phải hiện cho người dùng, không được giấu sau Agent.
 - **Trạng thái:** RESOLVED về engineering. Phần research vẫn là PARTIAL: FPR trên file thực tế của người dùng chưa đo (run_001 DEV có 5/134).
+
+## A20. Công cụ đọc mã phải ghi file, trong khi D4 cấm mọi tool ghi lên host
+- **Task:** 22A, 2026-12-15.
+- **Vấn đề:** Ghidra/rea cần ghi project, config và thư mục tạm. D4 cũ coi `writes_filesystem` là cần VM và từ chối. Nếu khai báo là read-only thì sai sự thật; nếu bật `writes_filesystem` thì mở quá rộng.
+- **Quyết định:**
+  - Thêm lớp hiệu ứng có version `isolated-scratch-v1` (`writes_isolated_scratch`). Mặc định vẫn từ chối: tool phải có trong `scratch_write_tools` và phải khai `cleanup_required`.
+  - D5 xóa scratch và nâng giới hạn RAM riêng cho loại tool này.
+  - Tiến trình chạy ở Low integrity nên Windows chặn ghi ra ngoài scratch. Đây là kiểm soát tiến trình, KHÔNG phải sandbox cấp OS, và mạng không bị chặn.
+  - AI không đọc mã. Chọn hàm và chuỗi hành vi là quy tắc tất định, phù hợp với kết quả TASK 11C.
+- **Trạng thái:** RESOLVED về hợp đồng. Chặn mạng của tiến trình con vẫn OPEN, cần tường lửa hoặc AppContainer.

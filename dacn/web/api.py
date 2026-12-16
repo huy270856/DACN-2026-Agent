@@ -48,6 +48,52 @@ REQ_STATE_VI = {"PENDING": "Đang chờ duyệt", "EXPIRED": "Yêu cầu đã h�
                 "FAILED": "Không cách ly được, file vẫn ở chỗ cũ",
                 "MANUAL_CHECK_REQUIRED": "Cần kiểm tra bằng tay (trạng thái file không chắc chắn)",
                 "PURGED": "Đã xóa vĩnh viễn khỏi kho cách ly"}
+# TASK 22 code view ("Xem sâu")
+CODE_VIEW_STATES = ("NONE", "RUNNING", "DONE", "NOT_AVAILABLE", "TIMEOUT", "TOO_LARGE", "UNSUPPORTED", "FAILED")
+CODE_VIEW_STATE_VI = {"NONE": "Chưa xem sâu file này.", "RUNNING": "Đang đọc mã (thường 1 đến 4 phút)…",
+                      "DONE": "Đã đọc xong mã.", "NOT_AVAILABLE": "Máy này chưa cài công cụ đọc mã (REA/Ghidra).",
+                      "TIMEOUT": "Quá 240 giây nên đã dừng. File có thể quá lớn hoặc quá phức tạp để đọc trong giới hạn.",
+                      "TOO_LARGE": "Chỉ xem sâu được file tối đa 8 MiB.",
+                      "UNSUPPORTED": "Công cụ đọc mã không hỗ trợ loại file này.",
+                      "FAILED": "Không đọc được mã của file này."}
+CODE_GROUP_VI = {"NETWORK": "Mạng", "REGISTRY_WRITE": "Ghi registry", "PROCESS_OPEN": "Mở tiến trình khác",
+                 "PROCESS_MEMORY_WRITE": "Ghi bộ nhớ tiến trình khác", "REMOTE_THREAD": "Tạo luồng trong tiến trình khác",
+                 "PROCESS_CREATE": "Chạy chương trình", "FILE_WRITE": "Ghi/xóa file", "DYNAMIC_RESOLVE": "Nạp hàm lúc chạy",
+                 "SERVICE": "Dịch vụ Windows", "KEYBOARD_HOOK": "Theo dõi bàn phím", "MEMORY_EXEC": "Cấp/đổi quyền bộ nhớ",
+                 "CRYPTO": "Mã hóa", "URL": "Địa chỉ web", "IP": "Địa chỉ IP", "RUN_KEY": "Khóa tự chạy (Run)",
+                 "SYSTEM_PATH": "Thư mục hệ thống"}
+
+
+def _code_view_dto(v) -> Dict[str, Any]:
+    """Committed code-view-output-v1 -> what the page shows. File-derived text is clipped and shown as text only."""
+    v = _d(v)
+    group = lambda g: CODE_GROUP_VI.get(g, clean(g, 40))
+    funcs = []
+    for f in _l(v.get("functions"))[:8]:
+        f = _d(f)
+        code = _d(f.get("code"))
+        funcs.append({"id": clean(f.get("id"), 4), "name": clean(f.get("name"), 130), "address": clean(f.get("address"), 64),
+                      "size_bytes": f.get("size_bytes") if isinstance(f.get("size_bytes"), int) and f.get("size_bytes") > 0 else None,
+                      "apis": [{"name": clean(_d(a).get("name"), 200), "group": group(_d(a).get("group"))} for a in _l(f.get("apis"))[:60]],
+                      "strings": [{"value": clean(_d(s).get("value"), 210), "groups": [group(g) for g in _l(_d(s).get("groups"))[:4]]}
+                                  for s in _l(f.get("strings"))[:30]],
+                      "other_calls": [clean(x, 130) for x in _l(f.get("other_calls"))[:30]],
+                      "callers": [clean(x, 130) for x in _l(f.get("callers"))[:30]],
+                      "code_kind": "PSEUDO_C" if code.get("kind") == "PSEUDO_C" else "IL_CALLS",
+                      "code": "\n".join(clean(line.replace("\t", "    "), 300) or "" for line in str(code.get("text") or "")[:8000].splitlines()[:400]), "truncated": code.get("truncated") is True,
+                      "signals": f.get("signals") if isinstance(f.get("signals"), int) else 0})
+    chains = [{"function_id": clean(_d(c).get("function_id"), 4), "text": clean(_d(c).get("text_vi"), 300),
+               "scope": "Trong cùng hàm" if _d(c).get("scope") == "FUNCTION" else "Qua hàm mà nó gọi",
+               "evidence": [clean(x, 130) for x in _l(_d(c).get("evidence"))[:8]]} for c in _l(v.get("chains"))[:24]]
+    timings = _d(v.get("timings"))
+    return {"status": clean(v.get("status"), 20), "target_kind": "NET" if v.get("target_kind") == "MANAGED" else "NATIVE",
+            "functions": funcs, "chains": chains, "partial": v.get("partial") is True,
+            "candidates_total": v.get("candidates_total") if isinstance(v.get("candidates_total"), int) else 0,
+            "total_s": timings.get("total_s") if isinstance(timings.get("total_s"), (int, float)) else None,
+            "rea_version": clean(_d(v.get("provider")).get("rea_version"), 40),
+            "ghidra_version": clean(_d(v.get("provider")).get("ghidra_version"), 40)}
+
+
 RETENTION_INTERVAL_S = 3600   # TASK 20: auto purge at dashboard start, then hourly while it runs (no service)
 QACT_RE = re.compile(r"QACT-[0-9a-f]{32}")
 
@@ -125,6 +171,8 @@ class Api:
         self._cache: Dict[str, Any] = {}
         # On Windows an open reader makes Node C's atomic replace fail, so a case is never read while its job runs.
         self._case_io = threading.RLock()
+        self._code_view_lock = threading.Lock()   # TASK 22: one code view at a time
+        self._code_view_thread, self._code_view_cid = None, None
         self._user_jobs = None
         self._watches = None
         self._watch_lock = threading.Lock()
@@ -151,7 +199,7 @@ class Api:
                    "ai":{"case_id","idempotency_key"}}
         allowed.update({"quarantine_request": {"case_id"}, "quarantine_approve": {"request_id", "confirm"},
                         "quarantine_restore": {"request_id", "confirm"}, "quarantine_delete": {"request_id"},
-                        "quarantine_retention": {"days"}})
+                        "quarantine_retention": {"days"}, "code_view": {"scan_id"}})
         allowed.update({"lab_request":{"case_id","action","idempotency_key","restores_receipt_id"},
                         "lab_perform":{"action_id"},"lab_recovery":{"action_id"},"lab_deliver":{"receipt_id"}})
         if operation in ("scans_delete", "jobs_clear"):
@@ -174,6 +222,8 @@ class Api:
                 return {'recovery':lab.recovery(body['action_id'])}
             if operation.startswith("quarantine_"):
                 return self._quarantine_command(operation, body)
+            if operation == "code_view":
+                return {"code_view": self.code_view_start(body["scan_id"])}
             if operation in ("scan", "watch_start") and body.get("mode") == "FULL":
                 # TASK 15B E-04: refuse AI work up front (like the AI button) instead of queuing a job
                 # whose AI step must fail; FAST work never depends on Ollama.
@@ -192,6 +242,7 @@ class Api:
                 active=jobs.latest_for_case(cid)
                 if active and active["state"] in ("QUEUED","RUNNING","STOPPING"):return {"job":self._user_ai_view(active)}
                 if self.jobs.active_case()==cid:raise self._busy(self.jobs.latest_for(cid),cid)
+                if self.code_view_case()==cid:raise ApiError(409,"CODE_VIEW_RUNNING","File này đang được xem sâu. Hãy chờ xong rồi nhờ AI điều tra.")
                 state=self._case(cid);ref=self._refusal(cid,state)
                 if ref:raise ApiError(*ref)
                 self._require_ollama()
@@ -218,9 +269,9 @@ class Api:
         elif (not isinstance(ids, list) or not 1 <= len(ids) <= self.DELETE_IDS_PER_REQUEST
               or not all(isinstance(x, str) and SCAN_ID.fullmatch(x) for x in ids)):
             raise ApiError(400, "BAD_SCAN_ID", "Mã kết quả không hợp lệ.")
-        active = self.jobs.active_case()
+        active = {c for c in (self.jobs.active_case(), self.code_view_case()) if c}
         try:
-            return delete_scans(self.config, ids, all="all" in body, busy_cases={active} if active else set())
+            return delete_scans(self.config, ids, all="all" in body, busy_cases=active)
         except DeleteRefused as exc:
             if str(exc) == "BAD_ID":
                 raise ApiError(400, "BAD_SCAN_ID", "Mã kết quả không hợp lệ.") from exc
@@ -256,7 +307,8 @@ class Api:
             cid = body["case_id"]
             if not isinstance(cid, str) or not CASE_ID.fullmatch(cid) or not any(r.get("case_id") == cid for r in self._records()[0]):
                 raise ApiError(404, "NOT_FOUND", "Không tìm thấy hồ sơ này.")
-            if self.jobs.active_case() == cid or any(q["pending"] and q["case_id"] == cid for q in self._requests()[0]):
+            if (self.jobs.active_case() == cid or self.code_view_case() == cid
+                    or any(q["pending"] and q["case_id"] == cid for q in self._requests()[0])):
                 raise ApiError(409, "BUSY", "File này đang có tác vụ hoặc yêu cầu khác chờ xử lý.")
             try:
                 return {"quarantine": quarantine_request(self.config, cid)}
@@ -362,6 +414,74 @@ class Api:
             return {"jobs": self._user_jobs.all()} if job_id is None else {"job": self._user_jobs.get(job_id)}
         except ValueError as exc:
             raise ApiError(404, "NOT_FOUND", "Không tìm thấy tác vụ.") from exc
+
+    # ------------------------------------------------------------- TASK 22 code view ("Xem sâu")
+    def code_view_case(self) -> Optional[str]:
+        """Case whose code view runs now in this server (one at a time), or None."""
+        th = getattr(self, "_code_view_thread", None)
+        return getattr(self, "_code_view_cid", None) if th is not None and th.is_alive() else None
+
+    def _scan_case(self, scan_id: Any) -> tuple:
+        if not isinstance(scan_id, str) or not SCAN_ID.fullmatch(scan_id):
+            raise ApiError(400, "BAD_SCAN_ID", "Mã kết quả không hợp lệ.")
+        r = next((x for x in self._records()[0] if x["scan_id"] == scan_id), None)
+        cid = r.get("case_id") if r else None
+        if r is None or not isinstance(cid, str) or not CASE_ID.fullmatch(cid):
+            raise ApiError(404, "NOT_FOUND", "Không tìm thấy lần quét này hoặc nó không có hồ sơ.")
+        return r, cid
+
+    def code_view_start(self, scan_id: Any) -> Dict[str, Any]:
+        """Start the code view of one scanned file in the background. Never during an AI job or a pending request
+        on the same file, because the view adds evidence to its case (new revision)."""
+        from dacn.commands import code_view_run
+        _, cid = self._scan_case(scan_id)
+        with self._code_view_lock:
+            running = self.code_view_case()
+            if running == cid:
+                return self.code_view(scan_id)["status"]
+            if running:
+                raise ApiError(409, "CODE_VIEW_BUSY", "Đang xem sâu một file khác. Mỗi lần chỉ xem sâu một file.")
+            durable = self._user_jobs.latest_for_case(cid) if self._user_jobs is not None else None
+            if self.jobs.active_case() == cid or (durable and durable["state"] in ("QUEUED", "RUNNING", "STOPPING")):
+                raise ApiError(409, "AI_RUNNING", "AI đang điều tra file này. Hãy chờ xong rồi xem sâu.")
+            try:
+                state = self._case(cid)
+            except BROKEN:
+                state = None
+            ref = self._refusal(cid, state)
+            if ref:
+                code, msg = ref[1], ref[2]
+                if code == "FILE_TOO_LARGE":
+                    msg = "Chỉ xem sâu được file tối đa 8 MiB."
+                elif code == "BLOCK_REQUEST_PENDING":
+                    msg = "File này đang có yêu cầu chờ duyệt. Hãy xử lý yêu cầu đó trước khi xem sâu."
+                raise ApiError(409, code, msg.replace("điều tra", "xem sâu"))
+            self._code_view_cid = cid
+            self._code_view_thread = threading.Thread(target=code_view_run, args=(self.config, cid),
+                                                      name="dacn-code-view", daemon=True)
+            self._code_view_thread.start()
+        return {"state": "RUNNING", "started_at": None, "error": None, "duration_s": None}
+
+    def code_view(self, scan_id: Any) -> Dict[str, Any]:
+        from dacn.commands import code_view_committed, code_view_status
+        r, cid = self._scan_case(scan_id)
+        row = code_view_status(self.config, cid) or {"state": "NONE"}
+        status = {k: row.get(k) for k in ("state", "started_at", "finished_at", "duration_s")}
+        status["error"] = clean(row.get("error") or "", 240) or None
+        if status["state"] == "RUNNING" and self.code_view_case() != cid:
+            status.update(state="FAILED", error="Bị gián đoạn: dashboard đã tắt khi đang xem sâu.")
+        if status["state"] not in CODE_VIEW_STATES:
+            status["state"] = "FAILED"
+        status["text"] = CODE_VIEW_STATE_VI[status["state"]]
+        view = None
+        if status["state"] != "RUNNING":
+            try:
+                found = code_view_committed(self._case(cid))
+            except BROKEN:
+                found = None
+            view = _code_view_dto(found["value"]) if found else None
+        return {"api_version": API_VERSION, "scan_id": scan_id, "name": ntpath.basename(str(r.get("path") or "")),
+                "status": status, "view": view}
 
     def shutdown(self):
         self._retention_stop.set()
@@ -815,6 +935,8 @@ class Api:
             running = self._running()
             if running:
                 raise self._busy(running, case_id)
+            if self.code_view_case() == case_id:   # TASK 22 review M2
+                raise ApiError(409, "CODE_VIEW_RUNNING", "File này đang được xem sâu. Hãy chờ xong rồi nhờ AI điều tra.")
             try:
                 state = self._case(case_id)
             except BROKEN:

@@ -186,3 +186,19 @@ def delete_scans(config, scan_ids=None, *, all=False, busy_cases=()):
 def clear_finished_jobs(config):
     from . import mvp
     return mvp.clear_finished_jobs(config)
+
+
+def code_view_run(config, case_id):
+    """TASK 22: static code view ("Xem sâu") of one case through D1-D9; returns the final status row."""
+    from investigation_v4 import code_view_tool
+    return code_view_tool.run(config, case_id)
+
+
+def code_view_status(config, case_id):
+    from investigation_v4 import code_view_tool
+    return code_view_tool.read_status(config, case_id)
+
+
+def code_view_committed(state):
+    from investigation_v4 import code_view_tool
+    return code_view_tool.committed_view(state)

@@ -287,6 +287,8 @@ export function detailPage(root, id) {
       actions.push(h("button", { type: "button", class: flagged && canQuarantine ? "" : "primary",
         onclick: () => document.getElementById("ask-ai")?.click() }, icon("spark"), "Nhờ AI điều tra"));
     }
+    // TASK 22B: static code view of this file (REA/Ghidra; the file is never run). Only files with a case.
+    if (!f.replay && f.case_id) actions.push(h("a", { class: "button", href: `#/code/${encodeURIComponent(f.id)}` }, icon("eye"), "Xem sâu"));
     if (!f.replay) actions.push(h("a", { class: "button", href: reportUrl(f.id), download: true }, icon("download"), "Tải báo cáo"));
     const tone = f.status === "ATTENTION" ? "attention" : f.status === "ERROR" ? "error" : f.status === "NO_ALERT" ? "neutral" : "muted";
     return h("section", { class: `hero tone-${tone}` },

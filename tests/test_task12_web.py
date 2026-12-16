@@ -161,7 +161,8 @@ def test_web_layer_imports_no_core_write_or_analyzer_code():
                "DeleteRefused", "delete_scans", "clear_finished_jobs",
                # TASK 20: permanent delete + quarantine retention, through dacn.commands (never dacn.mvp in web code)
                "quarantine_delete", "quarantine_retention", "set_quarantine_retention", "purge_expired_quarantine",
-               "journal_retention_run"}
+               "journal_retention_run",
+            "code_view_run", "code_view_status", "code_view_committed"}
     local = {p.stem for p in WEB.glob("*.py")}
     for p in WEB.glob("*.py"):
         for name in _imports(p):
@@ -535,3 +536,21 @@ def test_replay_case_has_no_actions_when_enabled(cfg):
     assert f["replay"] and f["reports"] == [] and f["prevention"] is None
     with pytest.raises(A.ApiError):
         api.investigate("CASE-" + "0" * 32)
+
+
+def test_task22_code_view_api_states_and_refusals(running, cfg):
+    sid = make_scan(cfg, 1, case_id="CASE-" + "a" * 32)
+    lone = make_scan(cfg, 2)
+    api, req, token, port = running()
+    r, body = req("GET", f"/api/v2/files/{sid}/code-view")
+    assert r.status == 200 and body["status"]["state"] == "NONE" and body["view"] is None
+    assert req("GET", f"/api/v2/files/{lone}/code-view")[0].status == 404       # no case, nothing to read
+    assert req("GET", "/api/v2/files/SCAN-xyz/code-view")[0].status == 404       # route never matches bad ids
+    h = {"Origin": f"http://127.0.0.1:{port}", S.TOKEN_HEADER: token, "Content-Type": "application/json"}
+    send = lambda b, hh=h: req("POST", "/api/v2/code-view", hh, json.dumps(b).encode())
+    assert send({"scan_id": "../x"})[0].status == 400
+    assert send({"scan_id": sid, "address": "0x401000"})[0].status == 400        # no extra field reaches the tool
+    assert send({"scan_id": sid}, {**h, S.TOKEN_HEADER: "bad"})[0].status == 403
+    r, body = send({"scan_id": sid})                                              # case file missing -> refused
+    assert r.status == 409 and body["error"]["code"] == "CASE_UNREADABLE"
+    assert api.code_view_case() is None
