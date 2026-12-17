@@ -2,7 +2,7 @@ import { deleteAllScans, deleteScans, getFiles } from "../api.js";
 import { badge, command, empty, failed, h, icon, loading, modal, notice, pageHeader, time, toast } from "../ui.js";
 
 const FILTERS = [["ALL", "Tất cả"], ["ATTENTION", "Cần chú ý"], ["NO_ALERT", "Chưa thấy cảnh báo"], ["ERROR", "Lỗi quét"],
-  ["TOO_LARGE", "Chưa phân tích (file > 8 MiB)"]];
+  ["TOO_LARGE", "Chưa phân tích (file > 16 MiB)"]];
 const INV_LABELS = {
   NONE: "Chưa", QUEUED: "Đang chờ", RUNNING: "Đang điều tra", STOPPING: "Đang dừng",
   DONE: "Đã điều tra", FLAGGED: "Cần xem lại", FAILED: "Điều tra thất bại", CANCELLED: "Đã hủy",

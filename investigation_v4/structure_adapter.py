@@ -17,7 +17,7 @@ if str(_REPO) not in sys.path:
 from investigation_v4 import feature_record, structure_rules  # noqa: E402
 
 SCHEMA = "pe-structure-output-v1"
-MAX_PE_BYTES = 8 * 1024 * 1024
+MAX_PE_BYTES = 16 * 1024 * 1024   # TASK 24 (task24-v1)
 LIMITATIONS = [
     "Facts are deterministic structural observations (rules pe-structure-rules-v1), not a maliciousness verdict.",
     "Strings facts are counts only; string contents are not returned.",
@@ -26,7 +26,7 @@ LIMITATIONS = [
 
 def _raw_pe(data):
     if len(data) > MAX_PE_BYTES:
-        raise ValueError("PE exceeds 8 MiB analyzer budget")
+        raise ValueError("PE exceeds 16 MiB analyzer budget")
     if len(data) < 64 or data[:2] != b"MZ":
         raise ValueError("RAW_PE mode: target is not a PE image")
     from research.independent_static_ml import pe_extractor

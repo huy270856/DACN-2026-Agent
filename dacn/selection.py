@@ -24,13 +24,13 @@ def snapshot(path, kind):
         out.update(size=st.st_size, mtime_ns=st.st_mtime_ns)
         # Large files retain Node B's existing too-large outcome. Do not pre-read
         # arbitrary-sized bytes in the picker; Node B owns authoritative hashing.
-        if st.st_size <= 8 * 1024 * 1024:
+        if st.st_size <= 16 * 1024 * 1024:
             with resolved.open("rb") as handle:
                 before = os.fstat(handle.fileno())
-                value = handle.read(8 * 1024 * 1024 + 1)
+                value = handle.read(16 * 1024 * 1024 + 1)
                 after = os.fstat(handle.fileno())
             sig = lambda s: (s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns)
-            if len(value) > 8 * 1024 * 1024 or sig(st) != sig(before) or sig(before) != sig(after) or sig(after) != sig(resolved.stat()):
+            if len(value) > 16 * 1024 * 1024 or sig(st) != sig(before) or sig(before) != sig(after) or sig(after) != sig(resolved.stat()):
                 raise ValueError("SELECTED_TARGET_CHANGED")
             out["sha256"] = hashlib.sha256(value).hexdigest()
     return out

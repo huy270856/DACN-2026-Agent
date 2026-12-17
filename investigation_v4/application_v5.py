@@ -64,8 +64,12 @@ def _sig_status(state):
 
 
 NOT_ANALYZED_TOO_LARGE = "NOT_ANALYZED_TOO_LARGE"
-TOO_LARGE_REASON_VI = ("AI chỉ điều tra file tối đa 8 MiB, vì các bước kiểm tra mà AI dựa vào chưa được kiểm chứng "
-                       "trên file lớn hơn.")
+def too_large_reason_vi(limit_bytes: int) -> str:
+    return (f"AI chỉ điều tra file tối đa {limit_bytes // (1024 * 1024)} MiB, vì các bước kiểm tra mà AI dựa vào chưa "
+            "được kiểm chứng trên file lớn hơn.")
+
+
+TOO_LARGE_REASON_VI = too_large_reason_vi(16 * 1024 * 1024)   # TASK 24: product default (ember2024)
 
 
 def target_size(state) -> Optional[int]:
@@ -74,11 +78,12 @@ def target_size(state) -> Optional[int]:
     return v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else None
 
 
-def too_large_result(case_id, size) -> Dict[str, Any]:
+def too_large_result(case_id, size, limit=None) -> Dict[str, Any]:
     """TASK 13A-1 (1c): the file has a case and SHA-256 but no analyzer and no Agent ran. Never an error, never
     a 'no alert' result."""
     return {"supported": True, "overall_status": NOT_ANALYZED_TOO_LARGE, "case_id": case_id, "error": None,
-            "size_bytes": size, "limit_bytes": v43.MAX_BYTES, "reason": TOO_LARGE_REASON_VI,
+            "size_bytes": size, "limit_bytes": limit or v43.MAX_BYTES,
+            "reason": too_large_reason_vi(limit or v43.MAX_BYTES),
             "detector_verdict": None, "recommendation_action": None, "report_paths": {}}
 
 
@@ -102,8 +107,13 @@ def prepare_t0(config, *, file: Optional[str] = None, case_id: Optional[str] = N
     if sf != "RAW_PE":
         raise app.ApplicationError("--agent-mode v5 accepts real PE files only")
     size = target_size(state)
-    if size is None or size > v43.MAX_BYTES:   # before any analyzer: same 8 MiB budget as before TASK 13
-        return dict(out, stop=too_large_result(case_id, size))
+    try:   # TASK 24: the active detector's limit (ember2024 16 MiB, ember2018 8 MiB), never above v4.3's ceiling
+        limit = min(v43.MAX_BYTES, inv.analysis_limit_bytes())
+    except inv.DetectorUnavailableError as exc:
+        return dict(out, stop={"supported": True, "overall_status": "BLOCKED_DETECTOR", "error": str(exc),
+                               "report_paths": {}})
+    if size is None or size > limit:   # before any analyzer
+        return dict(out, stop=too_large_result(case_id, size, limit))
     try:
         registry, orch = inv.build_detector_backend(config, include_imports_table=True, include_structure=True,
                                                     source_format=sf, evidence_tools=tuple(ET.TOOLS),

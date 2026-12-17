@@ -29,7 +29,7 @@ NOTABLE_CODES = frozenset(c for c, v in X.TEXT.items() if v[2] == X.NOTABLE)
 
 ATTENTION, NO_ALERT, ERROR, TOO_LARGE = "ATTENTION", "NO_ALERT", "ERROR", "TOO_LARGE"
 STATUS_VI = {ATTENTION: "Cần chú ý", NO_ALERT: "Chưa thấy cảnh báo", ERROR: "Lỗi quét",
-             TOO_LARGE: "Chưa phân tích: file lớn hơn 8 MiB"}
+             TOO_LARGE: "Chưa phân tích: file lớn hơn 16 MiB"}
 TOO_LARGE_STATUSES = ("NOT_ANALYZED_TOO_LARGE",)   # TASK 13A-1 (1c), scan record overall_status / triage_status
 ACTION_VI = {"BLOCK_EXECUTION_PROPOSED": "Đề xuất chặn file này", "QUARANTINE_PROPOSED": "Đề xuất cách ly file này",
              "MANUAL_REVIEW": "Cần người xem lại", "MONITOR": "Chỉ cần theo dõi",
@@ -116,7 +116,7 @@ def ai_down_conclusion():
 
 def conclusion(r: Dict[str, Any], status: str, codes=()):
     if status == TOO_LARGE:
-        return ("File lớn hơn 8 MiB nên hệ thống chưa phân tích nội dung.",
+        return ("File lớn hơn 16 MiB nên hệ thống chưa phân tích nội dung.",
                 "Hệ thống mới chỉ ghi nhận file và mã SHA-256 của nó. Chưa có kết luận nào về file, nên đừng coi là "
                 "file không có vấn đề. Nếu không rõ file từ đâu ra, hãy hỏi người phụ trách máy trước khi mở.")
     if status == ERROR and "file_open_for_writing" in str(r.get("error") or ""):

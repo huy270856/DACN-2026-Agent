@@ -37,7 +37,12 @@ OUT = REPO / ".tmp" / "task24"
 MIB = 1024 * 1024
 LO, HI, MID = 8 * MIB, 32 * MIB, 16 * MIB
 CAP_SHARE = 0.15
-THRESHOLD = 0.6343   # product threshold-2024-v2 (checked against the manifest at scan time)
+THRESHOLD_ROUNDED = 0.6343   # as written in the decision rule; the exact product value comes from the manifest
+
+
+def product_threshold() -> float:
+    m = json.loads((REPO / "research/ember2024_detector/artifacts/model_manifest.json").read_text(encoding="utf-8"))
+    return float(m["threshold_selection"]["primary_threshold"])
 CODEVIEW_TARGETS_MIB = (10, 14, 18, 24, 30)
 _DROP = re.compile(r"\(r\)|®|™|[.,]|\b(inc|ltd|llc|gmbh|co|corp|corporation|company|limited|s\.?a)\b")
 
@@ -273,18 +278,22 @@ def malware(_args):
     if not zip_path.is_file() or sha256_file(str(zip_path)) != expect:
         out = {"status": "NOT_RUN", "reason": "stored TASK 14 export missing or SHA-256 differs"}
     else:
-        res, _meta = T14.load_results(zip_path)
-        labels = T14.load_labels(labels_path)
-        by_sha = {r["target_sha256"]: r for r in (res.values() if isinstance(res, dict) else res)}
-        out = {"status": "ANALYZED", "kind": "DEV/post-hoc (stored scores, VM run 2026-12-13)", "threshold": THRESHOLD}
+        # Same population as TASK 14 run_001 "primary malware" (analyze.analyze): MALICIOUS, not dual-use, in plan.
+        results, _meta = T14.load_results(zip_path)
+        labels, _ = T14.load_labels(labels_path)
+        plan, _ = T14.load_plan(Path(r"D:\dacn_task14\in\selection_plan.csv"))
+        rows = T14.join(results, labels)
+        primary = [r for r in rows if r["label"] == "MALICIOUS" and not r["dual_use"] and r["sha256"] in plan]
+        thr = product_threshold()
+        out = {"status": "ANALYZED", "kind": "DEV/post-hoc (stored scores, VM run 2026-12-13)", "threshold": thr,
+               "check_gt8_matches_run001": None}
         for name, lo, hi in (("8_32", LO, HI), ("8_16", LO, MID), ("16_32", MID, HI), ("gt_8", LO, 1 << 62)):
-            rows = [l for l in labels.values() if l["label"] == "MALICIOUS" and l["group"] == "PRIMARY"
-                    and lo < l["size_bytes"] <= hi]
-            ok = [by_sha[l["sha256"]] for l in rows if l["sha256"] in by_sha and by_sha[l["sha256"]]["status"] == "OK"
-                  and by_sha[l["sha256"]]["score2024"] is not None]
-            hits = sum(r["score2024"] >= THRESHOLD for r in ok)
-            out[name] = {"n_planned": len(rows), "n_scored": len(ok), "tpr_ok_only": rate(hits, len(ok)),
-                         "tpr_itt": rate(hits, len(rows))}
+            part = [r for r in primary if lo < r["size_bytes"] <= hi]
+            ok = [r for r in part if r["status"] == "OK" and r["score2024"] is not None]
+            hits = sum(r["score2024"] >= thr for r in ok)
+            out[name] = {"n_planned": len(part), "n_scored": len(ok), "tpr_ok_only": rate(hits, len(ok)),
+                         "tpr_itt": rate(hits, len(part))}
+        out["check_gt8_matches_run001"] = (out["gt_8"]["n_planned"], out["gt_8"]["n_scored"]) == (59, 48)
     (OUT / "malware_posthoc.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
     print(json.dumps(out, indent=1))
 
@@ -296,7 +305,7 @@ def summarize(_args):
     for name, lo, hi in (("all", LO, HI), ("8_16", LO, MID), ("16_32", MID, HI)):
         band = [r for r in rows if lo < r["size"] <= hi]
         scored = [r for r in band if isinstance(r.get("raw_score"), (int, float))]
-        alerts = sum(r["raw_score"] >= THRESHOLD for r in scored)
+        alerts = sum(r["raw_score"] >= r["threshold"] for r in scored)   # the committed product threshold
         jobs = [j for r in band for j in r["jobs"]]
         lat = sorted(r["wall_s"] for r in band)
         per_tool = {}

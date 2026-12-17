@@ -103,6 +103,15 @@ Giới hạn 8 MiB (TASK 13A-1, Bậc 1b/1c, 2026-12-05):
 - `--fast` dùng `triage-policy-v1.1`: thêm đúng trạng thái này, ba trạng thái cũ giữ nguyên. Luồng v5.2 chỉ ghi scan record.
 - Contract v5.2 và v4.3 không đổi. Không giới hạn nào được tăng.
 
+Giới hạn phân tích 16 MiB với EMBER2024 (TASK 24, protocol `task24-v1`, đo ngày 2026-12-17; số liệu trong `evaluation/task24/REPORT.md`):
+- Giới hạn nay đi theo detector: `dacn.investigation.analysis_limit_bytes()`. EMBER2024 (mặc định) là 16 MiB. EMBER2018 vẫn là 8 MiB vì chưa được đo trên file lớn hơn.
+- Các cổng v5/`--fast`, v4.3 và legacy dùng giới hạn đó; mỗi cổng có trần riêng 16 MiB.
+- Các hằng số cùng đổi lên 16 MiB: extractor EMBER2024, adapter cấu trúc, adapter imports, picker của dashboard, cổng AI trong web API. Model, ngưỡng 0.6343 (`threshold-2024-v2`), đặc trưng, RAM 640 MiB và ngân sách D6 không đổi.
+- Vì sao 16 MiB mà không phải 32 MiB: ở 16–32 MiB, detector chạm giới hạn RAM 640 MiB với 9/94 file lành, nên không đạt quy tắc RAM. Dải 8–16 MiB đạt cả quy tắc FPR lẫn RAM/thời gian.
+- File phân tích được mà lớn hơn 8 MiB có thêm ghi chú trên dashboard: "File lớn hơn 8 MiB: bộ phát hiện mới được đo riêng trên ít file cỡ này…".
+- "Xem sâu" và bộ cách ly (`response/control`: broker, case_io, Preflight.cs) vẫn giữ 8 MiB riêng của chúng. File 8–16 MiB bị cảnh báo thì yêu cầu cách ly sẽ bị preflight từ chối (fail-closed).
+- Trạng thái `NOT_ANALYZED_TOO_LARGE` và `triage-policy-v1.1` giữ nguyên ý nghĩa; chỉ ngưỡng đổi.
+
 ## 13A-1 Bậc 1a. `execution-control-v1.1` (D6, 2026-12-05, Owner duyệt)
 
 - Mỗi lần D6 chạy một tool, cả nhóm tiến trình (gated worker, adapter, conhost và mọi tiến trình con, cháu) nằm trong một Job có `JOB_OBJECT_LIMIT_JOB_MEMORY` = **640 MiB**. Không cấp quyền breakaway.

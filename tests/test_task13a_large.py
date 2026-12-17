@@ -1,4 +1,4 @@
-"""TASK 13A-1 Bậc 1b/1c: bounded detector read, 8 MiB gate on the legacy path, and files over 8 MiB still pass
+"""TASK 13A-1 Bậc 1b/1c (+ TASK 24: gate 16 MiB with ember2024, 8 MiB with ember2018): bounded detector read, gate on the legacy path, and files over 8 MiB still pass
 Node B (case + SHA-256) with the status "Chưa phân tích: file lớn hơn 8 MiB" (never an error, never "no alert").
 Deterministic tests; no analyzer and no SLM runs on the large file."""
 import json
@@ -15,7 +15,8 @@ from investigation_v4 import application_v5 as v5, triage_policy as TP
 from research.independent_static_ml import pe_extractor as PX
 from tests.test_task12_web import running  # noqa: F401  (fixture)
 
-LIMIT = 8 * 1024 * 1024
+LIMIT = 8 * 1024 * 1024          # EMBER2018 extractor budget (unchanged by TASK 24)
+GATE = 16 * 1024 * 1024          # TASK 24: analysis gate with the default detector (ember2024)
 
 
 @pytest.fixture
@@ -84,32 +85,34 @@ def test_d5_adapter_passes_the_budget(tmp_path, monkeypatch):
 
 # ---------------------------------------------------------------- 1b: legacy path gate
 @pytest.mark.skipif(os.name != "nt", reason="Windows only path")
-def test_legacy_investigate_real_has_the_8_mib_gate(cfg, tmp_path, monkeypatch):
+def test_legacy_investigate_real_has_the_size_gate(cfg, tmp_path, monkeypatch):
     monkeypatch.setattr(inv, "load_model_manifest", lambda: {})
     monkeypatch.setattr(inv, "build_detector_backend", _no_backend)
-    out = app.investigate_real(cfg, file=str(_pe(tmp_path, LIMIT + 1)))
-    assert out["overall_status"] == "NOT_ANALYZED_TOO_LARGE" and out["case_id"] and out["size_bytes"] == LIMIT + 1
+    out = app.investigate_real(cfg, file=str(_pe(tmp_path, GATE + 1)))
+    assert out["overall_status"] == "NOT_ANALYZED_TOO_LARGE" and out["case_id"] and out["size_bytes"] == GATE + 1
+    assert out["limit_bytes"] == GATE
 
 
 # ---------------------------------------------------------------- 1c: Node B first, then the gate
 def test_large_file_gets_a_case_with_sha256_and_no_analyzer(cfg, tmp_path, monkeypatch):
     monkeypatch.setattr(inv, "build_detector_backend", _no_backend)
-    out = v5.investigate(cfg, file=str(_pe(tmp_path, LIMIT + 1)))
+    out = v5.investigate(cfg, file=str(_pe(tmp_path, GATE + 1)))
     assert out["overall_status"] == "NOT_ANALYZED_TOO_LARGE" and out["error"] is None
     assert out["recommendation_action"] is None and out["detector_verdict"] is None
-    assert "8 MiB" in out["reason"]
+    assert "16 MiB" in out["reason"] and out["limit_bytes"] == GATE
     state = cm.validate_case(cm.read_json(cm.case_path(cfg.cases_dir, out["case_id"])))
     assert len(state["target_ref"]["verified_digest"]["value"]) == 64
     assert [r["tool"] for r in state["tool_runs"]] == ["context_collector"]   # Node B only
 
 
-def test_exactly_8_mib_still_goes_to_the_analyzers(cfg, tmp_path, monkeypatch):
+def test_exactly_the_gate_still_goes_to_the_analyzers(cfg, tmp_path, monkeypatch):
     def unavailable(*a, **k):
         raise inv.DetectorUnavailableError("stop here")
     monkeypatch.setattr(inv, "build_detector_backend", unavailable)
     monkeypatch.setattr(inv, "source_format_of", lambda st: "RAW_PE")   # the padded stub is not a full PE
-    out = v5.investigate(cfg, file=str(_pe(tmp_path, LIMIT)))
-    assert out["overall_status"] == "BLOCKED_DETECTOR"   # passed the size gate
+    for size in (LIMIT + 1, GATE):   # TASK 24: 8-16 MiB now reach the analyzers with ember2024
+        out = v5.investigate(cfg, file=str(_pe(tmp_path, size, name=f"f{size}.exe")))
+        assert out["overall_status"] == "BLOCKED_DETECTOR"   # passed the size gate
 
 
 def test_unknown_size_is_refused(cfg, tmp_path, monkeypatch):
@@ -126,14 +129,14 @@ def test_unknown_size_is_refused(cfg, tmp_path, monkeypatch):
 
 def test_fast_and_full_scan_records(cfg, tmp_path, monkeypatch):
     monkeypatch.setattr(inv, "build_detector_backend", _no_backend)
-    p = _pe(tmp_path, LIMIT + 5)
+    p = _pe(tmp_path, GATE + 5)
     fast = mvp.scan_file_fast(cfg, str(p))
     full = mvp.scan_file(cfg, str(p), investigate=v5.investigate)
     assert fast["triage_status"] == TP.NOT_ANALYZED_TOO_LARGE and fast["policy"] == "triage-policy-v1.1"
     assert fast["overall_status"] == full["overall_status"] == "NOT_ANALYZED_TOO_LARGE"
     for r in (fast, full):
-        assert r["case_id"] and r["effective_action"] is None and r["size_bytes"] == LIMIT + 5
-        assert V.status_of(r) == V.TOO_LARGE and V.STATUS_VI[V.TOO_LARGE] == "Chưa phân tích: file lớn hơn 8 MiB"
+        assert r["case_id"] and r["effective_action"] is None and r["size_bytes"] == GATE + 5
+        assert V.status_of(r) == V.TOO_LARGE and V.STATUS_VI[V.TOO_LARGE] == "Chưa phân tích: file lớn hơn 16 MiB"
         assert "prevention_request" not in r
     assert not list((Path(cfg.home) / "mvp").glob("requests/*.json"))
 
@@ -143,7 +146,7 @@ def test_too_large_is_never_no_alert_even_with_a_stale_benign_label():
          "scan_mode": "FAST_T0", "triage_status": "NO_ALERT"}
     assert V.status_of(r) == V.TOO_LARGE
     head, _ = V.conclusion(r, V.TOO_LARGE)
-    assert "8 MiB" in head
+    assert "16 MiB" in head
 
 
 # ---------------------------------------------------------------- dashboard: AI button locked with the reason
@@ -152,7 +155,7 @@ def test_dashboard_refuses_ai_for_large_file(running, cfg):
     cid = make_case(cfg)
     p = Path(cfg.cases_dir) / cid / "case_state.json"
     st = json.loads(p.read_text(encoding="utf-8"))
-    st["target_ref"]["snapshot"]["size_bytes"] = LIMIT + 1
+    st["target_ref"]["snapshot"]["size_bytes"] = GATE + 1
     p.write_text(json.dumps(st), encoding="utf-8")
     sid = make_scan(cfg, 1, case_id=cid, overall_status="NOT_ANALYZED_TOO_LARGE", triage_status="NOT_ANALYZED_TOO_LARGE",
                     detector_verdict=None, effective_action=None, policy="triage-policy-v1.1")
@@ -160,8 +163,8 @@ def test_dashboard_refuses_ai_for_large_file(running, cfg):
     files = req("GET", "/api/v1/files")[1]
     assert files["files"][0]["status"] == "TOO_LARGE" and files["counts"]["TOO_LARGE"] == 1
     f = req("GET", f"/api/v1/files/{sid}")[1]
-    want = "AI chỉ điều tra file tối đa 8 MiB, vì các bước kiểm tra mà AI dựa vào chưa được kiểm chứng trên file lớn hơn."
-    assert f["status_text"] == "Chưa phân tích: file lớn hơn 8 MiB" and not f["investigation"]["allowed"]
+    want = "AI chỉ điều tra file tối đa 16 MiB, vì các bước kiểm tra mà AI dựa vào chưa được kiểm chứng trên file lớn hơn."
+    assert f["status_text"] == "Chưa phân tích: file lớn hơn 16 MiB" and not f["investigation"]["allowed"]
     assert f["investigation"]["reason"] == want
     r = post(req, token, port, cid)
     assert r[0].status == 409 and r[1]["error"]["code"] == "FILE_TOO_LARGE"

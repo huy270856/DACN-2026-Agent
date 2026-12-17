@@ -185,7 +185,17 @@ def write_status(config, case_id, row):
     p = status_path(config, case_id)
     tmp = p.with_name(p.name + "." + uuid.uuid4().hex[:8] + ".tmp")
     tmp.write_text(json.dumps(row, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, p)
+    # TASK 24 E2E: on Windows the replace is refused while the dashboard is reading the same file; a row left at
+    # RUNNING is later shown as "interrupted". Retry briefly, then raise as before.
+    for attempt in range(20):
+        try:
+            os.replace(tmp, p)
+            return
+        except PermissionError:
+            if attempt == 19:
+                tmp.unlink(missing_ok=True)
+                raise
+            time.sleep(0.05)
 
 
 def read_status(config, case_id):

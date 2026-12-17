@@ -6,7 +6,7 @@ detector label alone:
   benign    -> NO_ALERT / MONITOR  (not ALLOW: "no alert seen" is not a statement that the file is safe)
   anything else -> ERROR / no action (fail-closed; never shown as "no alert")
 triage-policy-v1.1 (TASK 13A-1, 1c) adds one state that is decided BEFORE the detector runs:
-  file larger than the 8 MiB analyzer budget -> NOT_ANALYZED_TOO_LARGE / no action (Node B identity only;
+  file larger than the analyzer budget (TASK 24: 16 MiB with ember2024, 8 MiB with ember2018) -> NOT_ANALYZED_TOO_LARGE / no action (Node B identity only;
   not an error and never "no alert"). The three states above are unchanged.
 T0 tools never change the status; a missing one is listed in `t0_missing`. No block proposal is ever produced.
 """

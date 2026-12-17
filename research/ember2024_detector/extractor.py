@@ -13,7 +13,7 @@ from typing import Optional
 
 from . import FEATURE_COUNT, FEATURES_PATH, FEATURES_SHA256, WARNINGS_PATH, WARNINGS_SHA256
 
-MAX_TARGET_BYTES = 8 * 1024 * 1024  # same budget as the 2018 extractor (TASK 13A-1)
+MAX_TARGET_BYTES = 16 * 1024 * 1024  # TASK 24 (task24-v1): 16 MiB; the 2018 extractor stays at 8 MiB
 _MODULE = None
 
 

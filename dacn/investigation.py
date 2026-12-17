@@ -53,6 +53,10 @@ EMBER2024_MODEL_PATH = EMBER2024_ARTIFACT_DIR / "EMBER2024_PE.model"
 EMBER2024_MANIFEST_PATH = EMBER2024_ARTIFACT_DIR / "model_manifest.json"
 DEFAULT_DETECTOR = "ember2024"
 DETECTOR_ENV = "DACN_DETECTOR"
+MIB = 1024 * 1024
+# TASK 24 (task24-v1 measurement, 2026-12-17): EMBER2024 analyses PE files up to 16 MiB (benign 8-16 MiB: FPR 1/144,
+# 0 analyzer OOM/timeouts at the 640 MiB cap; 16-32 MiB failed the RAM rule). EMBER2018 was not measured above 8 MiB.
+DETECTOR_MAX_TARGET_BYTES = {"ember2018": 8 * MIB, "ember2024": 16 * MIB}
 
 
 def detector_spec(name: str) -> Dict[str, Any]:
@@ -62,7 +66,7 @@ def detector_spec(name: str) -> Dict[str, Any]:
                 "adapter_script": ADAPTER_SCRIPT, "tool_version": TOOL_VERSION, "provider_id": PROVIDER_ID,
                 "adapter_id": ADAPTER_ID, "input_schema_id": "pe-predict-input-v1",
                 "output_schema_id": "static-prediction-v1", "feature_version": 2, "feature_count": 2381,
-                "extra_pins": (),
+                "extra_pins": (), "max_target_bytes": DETECTOR_MAX_TARGET_BYTES["ember2018"],
                 "description": "Real EMBER v2 + LightGBM static PE malware prediction (read-only)"}
     if name == "ember2024":
         return {"name": "ember2024", "model_path": EMBER2024_MODEL_PATH, "manifest_path": EMBER2024_MANIFEST_PATH,
@@ -73,9 +77,16 @@ def detector_spec(name: str) -> Dict[str, Any]:
                 "extra_pins": (EMBER2024_DIR / "__init__.py", EMBER2024_DIR / "extractor.py",
                                EMBER2024_DIR / "vendor" / "thrember" / "features.py",
                                EMBER2024_DIR / "vendor" / "thrember" / "pefile_warnings.txt"),
+                "max_target_bytes": DETECTOR_MAX_TARGET_BYTES["ember2024"],
                 "description": "Official EMBER2024_PE LightGBM static PE malware prediction, "
                                "EMBER feature version 3 (read-only)"}
     raise DetectorUnavailableError(f"unknown detector: {name!r} (expected ember2024 or ember2018)")
+
+
+def analysis_limit_bytes(name: Optional[str] = None) -> int:
+    """TASK 24: largest PE (bytes) the analysers run on for the active detector; larger files stop after Node B
+    (NOT_ANALYZED_TOO_LARGE). An unknown detector raises DetectorUnavailableError (fail closed)."""
+    return int(detector_spec(name or active_detector())["max_target_bytes"])
 
 
 def active_detector() -> str:

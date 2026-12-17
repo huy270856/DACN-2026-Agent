@@ -24,7 +24,7 @@ import case_manager as cm
 import dacn.investigation_reports as _ir
 from . import explain_vi as X
 from .jobs import JobBusy, JobManager
-from .views import (AI_DOWN_TEXT, ERROR, INV_STATE_VI, STATUS_VI, ai_did_not_run, ai_down_conclusion, as_dict as _d, as_list as _l, clean, conclusion, mode_of,
+from .views import (AI_DOWN_TEXT, ATTENTION, ERROR, INV_STATE_VI, NO_ALERT, STATUS_VI, ai_did_not_run, ai_down_conclusion, as_dict as _d, as_list as _l, clean, conclusion, mode_of,
                     report_view, status_of, technical)
 
 API_VERSION = "dashboard-api-v1"
@@ -35,7 +35,11 @@ REQ_ID = re.compile(r"APR-[A-Za-z0-9-]{1,80}")
 REPORT_STEM = re.compile(r"(CASE-[0-9a-f]{32})-v5-[0-9a-f]{8}")
 CONFIRM = re.compile(r"[0-9a-f]{8}")
 MAX_SMALL_JSON = 1024 * 1024
-TOO_LARGE_BYTES = 8 * 1024 * 1024   # TASK 13A-1: same budget as investigation_v4 (the core is not imported here)
+TOO_LARGE_BYTES = 16 * 1024 * 1024   # TASK 24: same budget as investigation_v4 for the default detector (core not imported)
+CODE_VIEW_MAX_BYTES = 8 * 1024 * 1024   # TASK 24: "Xem sâu" keeps its own 8 MiB (= code_view_tool.MAX_TARGET_BYTES)
+LARGE_NOTE_BYTES = 8 * 1024 * 1024   # TASK 24: analysed files above this get a plain note (measured separately)
+LARGE_NOTE_VI = ("File lớn hơn 8 MiB: bộ phát hiện mới được đo riêng trên ít file cỡ này, nên kết quả kém chắc chắn "
+                 "hơn so với file nhỏ.")
 _TEXT_FIELDS = ("detector_verdict", "effective_action", "triage_status", "scan_mode", "case_id", "lab_root")
 MAX_REPORTS, MAX_EVENTS = 10, 500
 _UNSET = object()
@@ -503,6 +507,9 @@ class Api:
                 elif code == "BLOCK_REQUEST_PENDING":
                     msg = "File này đang có yêu cầu chờ duyệt. Hãy xử lý yêu cầu đó trước khi xem sâu."
                 raise ApiError(409, code, msg.replace("điều tra", "xem sâu"))
+            size = _d(_d(_d(state).get("target_ref")).get("snapshot")).get("size_bytes") if state else None
+            if type(size) is not int or size > CODE_VIEW_MAX_BYTES:   # TASK 24: analysis is 16 MiB, code view 8 MiB
+                raise ApiError(409, "FILE_TOO_LARGE", "Chỉ xem sâu được file tối đa 8 MiB.")
             self._code_view_cid = cid
             self._code_view_thread = threading.Thread(target=code_view_run, args=(self.config, cid),
                                                       name="dacn-code-view", daemon=True)
@@ -821,8 +828,12 @@ class Api:
             it["values"] = [clean(v, 160) for v in it["values"]]
         sg["unexplained"] = [clean(v, 60) for v in sg["unexplained"]]
         missing = [_d(m).get("tool_id") for m in _l(r.get("t0_missing"))]
+        notes = [f"Lần quét này chưa kiểm được: {TOOL_VI.get(t) or clean(t, 60)}." for t in missing]
+        size = _d(_d(_d(state).get("target_ref")).get("snapshot")).get("size_bytes") if state else None
+        if type(size) is int and size > LARGE_NOTE_BYTES and row["status"] in (ATTENTION, NO_ALERT):
+            notes.insert(0, LARGE_NOTE_VI)   # TASK 24: detector results on 8-16 MiB files were measured separately
         return {"api_version": API_VERSION, **row, "headline": head, "next_step": step,
-                "notes": [f"Lần quét này chưa kiểm được: {TOOL_VI.get(t) or clean(t, 60)}." for t in missing],
+                "notes": notes,
                 "case_error": case_error, "signs": {**sg, "disclaimer": X.DISCLAIMER},
                 "prevention": self._prevention_for(r, row, state), "investigation": self._investigation_for(row, state, reports.get(row["case_id"])),
                 "reports": self._reports_for(row["case_id"]), "technical": technical(r, state),'lab_control':self.lab_view(row['case_id'])}
@@ -876,7 +887,7 @@ class Api:
             return 409, "NOT_A_PE_FILE", "Chỉ điều tra được file chương trình Windows (PE)."
         size = _d(_d(state.get("target_ref")).get("snapshot")).get("size_bytes")
         if not isinstance(size, int) or isinstance(size, bool) or size > TOO_LARGE_BYTES:   # TASK 13A-1 (1c)
-            return (409, "FILE_TOO_LARGE", "AI chỉ điều tra file tối đa 8 MiB, vì các bước kiểm tra mà AI dựa vào chưa "
+            return (409, "FILE_TOO_LARGE", "AI chỉ điều tra file tối đa 16 MiB, vì các bước kiểm tra mà AI dựa vào chưa "
                     "được kiểm chứng trên file lớn hơn.")
         reqs, bad = self._requests()
         if any(q["pending"] and q["case_id"] == case_id for q in reqs):

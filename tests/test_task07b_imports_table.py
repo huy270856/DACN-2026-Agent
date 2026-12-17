@@ -32,7 +32,7 @@ def need(p):
 def test_invalid_pe_and_size_budget():
     with pytest.raises(ValueError, match="Invalid PE"):
         A.inspect_bytes(b"not PE")
-    with pytest.raises(ValueError, match="8 MiB"):
+    with pytest.raises(ValueError, match="16 MiB"):   # TASK 24
         A.inspect_bytes(b"MZ" + b"0" * A.MAX_BYTES)
 
 
