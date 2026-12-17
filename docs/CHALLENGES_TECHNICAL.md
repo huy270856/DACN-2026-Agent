@@ -169,3 +169,9 @@ Mỗi mục: Task · Vấn đề · Nguyên nhân · Cách xử lý · Bài họ
   - Chưa có lần E2E nào chạy trọn notepad với bản sửa cuối, vì lần chạy lại bị Claude Code dừng khi máy thiếu RAM.
   - Máy ít RAM hơn chưa đo.
   - File lớn gần 8 MiB có thể chỉ cho kết quả `partial` hoặc TIMEOUT.
+- **Cập nhật 22D (2026-12-17): "Xem sâu" hỏng với mọi file (DLL lẫn EXE), báo `provider_failed` sau chưa tới 1 giây.**
+  - Đã chạy và thấy: stderr của adapter là `OSError: icacls could not label the scratch folder Low`. Chạy tay `icacls /setintegritylevel` trong `dacn_data\artifacts` bị từ chối (rc 5), còn trong `%TEMP%` thì chạy được. Gốc repo đang có ACE Modify tường minh (có nhóm `CodexSandboxUsers`). Token người dùng ở mức Medium nên không dùng được quyền Administrators F. Đổi nhãn bằng icacls cần WRITE_OWNER, mà quyền Modify không có.
+  - Suy luận, chưa chứng minh: ACL đổi sau E2E TASK 22, nhiều khả năng do sandbox của Codex.
+  - Cách sửa: tạo scratch với nhãn Low ngay trong security descriptor của `CreateDirectoryW` (`S:(ML;OICI;NW;;;LW)`, không kèm DACL nên DACL vẫn kế thừa như cũ). Cách này không cần WRITE_OWNER và không đổi ACL nào. containment-v1 giữ nguyên.
+  - Giới hạn của rea (không vá): nếu đường dẫn thư mục tạm có một thành phần bắt đầu bằng dấu chấm (ví dụ `.tmp`), rea bỏ nó và tạo `rea-ghidra-*` ở thư mục cha "an toàn" gần nhất. Tiến trình Low không ghi được ở đó nên báo `execution_failure`. Vì vậy home của DACN không được nằm dưới thư mục có tên bắt đầu bằng dấu chấm.
+  - Bằng chứng: `tests/test_task22d_code_view_fixes.py`, E2E dashboard 22D (trong báo cáo gửi coordinator).

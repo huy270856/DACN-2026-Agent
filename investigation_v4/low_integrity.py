@@ -128,6 +128,37 @@ def low_token():
     return token
 
 
+LOW_LABEL_SDDL = "S:(ML;OICI;NW;;;LW)"   # Low mandatory label, no-write-up, inherited by files and subfolders
+_SDDL_REVISION_1 = 1
+
+
+def create_low_dir(folder: Path):
+    """Create `folder` already carrying the Low mandatory label (TASK 22D).
+
+    The label is part of the security descriptor given to CreateDirectoryW, so no WRITE_OWNER right is needed: a
+    process may label a new object up to its own integrity. label_low() relabels an existing folder with icacls,
+    which needs WRITE_OWNER and fails ("Access is denied") where the user only has Modify on the parent, e.g. after
+    a tool added explicit Modify ACEs to the repository root. The descriptor carries no DACL, so the folder keeps
+    the DACL it inherits from its parent exactly as os.mkdir would; only the integrity label differs."""
+    adv = ctypes.WinDLL("advapi32", use_last_error=True)
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    conv = adv.ConvertStringSecurityDescriptorToSecurityDescriptorW
+    conv.argtypes = [w.LPCWSTR, w.DWORD, ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(w.ULONG)]
+    conv.restype = w.BOOL
+    mkdir = k32.CreateDirectoryW
+    mkdir.argtypes, mkdir.restype = [w.LPCWSTR, ctypes.POINTER(_SA)], w.BOOL
+    k32.LocalFree.argtypes, k32.LocalFree.restype = [ctypes.c_void_p], ctypes.c_void_p
+    sd = ctypes.c_void_p()
+    if not conv(LOW_LABEL_SDDL, _SDDL_REVISION_1, ctypes.byref(sd), None):
+        raise _err()
+    try:
+        sa = _SA(ctypes.sizeof(_SA), sd, False)
+        if not mkdir(str(folder), ctypes.byref(sa)):
+            raise _err()
+    finally:
+        k32.LocalFree(sd)
+
+
 def label_low(folder: Path):
     """Give one folder (and what is created inside it) the Low mandatory label, so a Low child can write there."""
     icacls = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "icacls.exe"

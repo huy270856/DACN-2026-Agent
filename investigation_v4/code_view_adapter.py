@@ -425,8 +425,7 @@ def run(tools_path: Path, target: Path, arguments: dict) -> dict:
     used = []
     clock = {"deadline": deadline, "partial": False, "analysis_s": None}
     try:
-        scratch.mkdir()
-        LI.label_low(scratch)
+        LI.create_low_dir(scratch)   # TASK 22D: labelled at creation; icacls relabel needs WRITE_OWNER
         for d in ("home", "appdata", "localappdata", "tmp"):
             (scratch / d).mkdir()
         job = WindowsJob()   # nested in the D6 job: kill on close, D6 RAM cap still covers the whole tree

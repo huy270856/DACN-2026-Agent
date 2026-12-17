@@ -56,12 +56,32 @@ CODE_VIEW_STATE_VI = {"NONE": "Chưa xem sâu file này.", "RUNNING": "Đang đ�
                       "TOO_LARGE": "Chỉ xem sâu được file tối đa 8 MiB.",
                       "UNSUPPORTED": "Công cụ đọc mã không hỗ trợ loại file này.",
                       "FAILED": "Không đọc được mã của file này."}
+# TASK 22D: plain text for a refused code view whose source file cannot be opened (the fail-closed refusal itself is
+# unchanged; the reason code stays in the stored status row and is returned as status.reason_code).
+CODE_VIEW_TARGET_GONE_VI = ("File gốc không còn ở vị trí lúc quét (đã bị xóa hoặc di chuyển). "
+                            "Hãy quét lại file rồi bấm Xem sâu.")
+CODE_VIEW_TARGET_UNREADABLE_VI = ("Không mở được file gốc (có thể đang bị chương trình khác khóa hoặc không đủ quyền). "
+                                  "Hãy thử lại sau.")
 CODE_GROUP_VI = {"NETWORK": "Mạng", "REGISTRY_WRITE": "Ghi registry", "PROCESS_OPEN": "Mở tiến trình khác",
                  "PROCESS_MEMORY_WRITE": "Ghi bộ nhớ tiến trình khác", "REMOTE_THREAD": "Tạo luồng trong tiến trình khác",
                  "PROCESS_CREATE": "Chạy chương trình", "FILE_WRITE": "Ghi/xóa file", "DYNAMIC_RESOLVE": "Nạp hàm lúc chạy",
                  "SERVICE": "Dịch vụ Windows", "KEYBOARD_HOOK": "Theo dõi bàn phím", "MEMORY_EXEC": "Cấp/đổi quyền bộ nhớ",
                  "CRYPTO": "Mã hóa", "URL": "Địa chỉ web", "IP": "Địa chỉ IP", "RUN_KEY": "Khóa tự chạy (Run)",
                  "SYSTEM_PATH": "Thư mục hệ thống"}
+
+
+def _code_view_plain_error(status: Dict[str, Any], source_path: Any) -> Dict[str, Any]:
+    """TASK 22D: a code view refused because the source file could not be opened (TARGET_IDENTITY_UNAVAILABLE) is
+    shown in plain Vietnamese; the code moves to status.reason_code. Display only: nothing is retried or allowed."""
+    if status.get("state") != "FAILED" or "TARGET_IDENTITY_UNAVAILABLE" not in (status.get("error") or ""):
+        return status
+    status["reason_code"], status["error"] = status["error"], None
+    try:
+        gone = not os.path.isfile(str(source_path or ""))
+    except BROKEN:
+        gone = True
+    status["text"] = CODE_VIEW_TARGET_GONE_VI if gone else CODE_VIEW_TARGET_UNREADABLE_VI
+    return status
 
 
 def _code_view_dto(v) -> Dict[str, Any]:
@@ -473,6 +493,7 @@ class Api:
         if status["state"] not in CODE_VIEW_STATES:
             status["state"] = "FAILED"
         status["text"] = CODE_VIEW_STATE_VI[status["state"]]
+        _code_view_plain_error(status, r.get("path"))
         view = None
         if status["state"] != "RUNNING":
             try:
