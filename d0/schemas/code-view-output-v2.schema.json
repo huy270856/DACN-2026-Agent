@@ -1,0 +1,367 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/dacn/d0/code-view-output-v2.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "target_sha256",
+    "target_kind",
+    "select_version",
+    "chain_version",
+    "status",
+    "error_code",
+    "provider",
+    "functions",
+    "chains",
+    "candidates_total",
+    "commands_used",
+    "timings",
+    "containment",
+    "limitations",
+    "partial",
+    "code_sections"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "code-view-output-v2"
+    },
+    "target_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "target_kind": {
+      "enum": [
+        "NATIVE",
+        "MANAGED"
+      ]
+    },
+    "select_version": {
+      "const": "code-select-v1"
+    },
+    "chain_version": {
+      "const": "code-chain-rules-v1"
+    },
+    "status": {
+      "enum": [
+        "OK",
+        "TIMEOUT",
+        "UNSUPPORTED",
+        "PROVIDER_ERROR"
+      ]
+    },
+    "error_code": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 60
+    },
+    "provider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rea_version",
+        "ghidra_version"
+      ],
+      "properties": {
+        "rea_version": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "ghidra_version": {
+          "type": "string",
+          "maxLength": 40
+        }
+      }
+    },
+    "functions": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "address",
+          "name",
+          "size_bytes",
+          "apis",
+          "other_calls",
+          "strings",
+          "callers",
+          "callees",
+          "code",
+          "signals",
+          "trust_level"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^K[1-8]$"
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 130
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "apis": {
+            "type": "array",
+            "maxItems": 60,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "group"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "group": {
+                  "type": "string",
+                  "maxLength": 40
+                }
+              }
+            }
+          },
+          "other_calls": {
+            "type": "array",
+            "maxItems": 60,
+            "items": {
+              "type": "string",
+              "maxLength": 400
+            }
+          },
+          "callers": {
+            "type": "array",
+            "maxItems": 60,
+            "items": {
+              "type": "string",
+              "maxLength": 400
+            }
+          },
+          "callees": {
+            "type": "array",
+            "maxItems": 60,
+            "items": {
+              "type": "string",
+              "maxLength": 400
+            }
+          },
+          "strings": {
+            "type": "array",
+            "maxItems": 30,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "value",
+                "groups"
+              ],
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "maxLength": 210
+                },
+                "groups": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 40
+                  }
+                }
+              }
+            }
+          },
+          "code": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "text",
+              "truncated",
+              "original_chars"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "PSEUDO_C",
+                  "IL_CALLS"
+                ]
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 8000
+              },
+              "truncated": {
+                "type": "boolean"
+              },
+              "original_chars": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "signals": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "trust_level": {
+            "const": "UNTRUSTED_CONTENT"
+          }
+        }
+      }
+    },
+    "chains": {
+      "type": "array",
+      "maxItems": 24,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule_id",
+          "function_id",
+          "scope",
+          "evidence",
+          "via_callees",
+          "text_vi"
+        ],
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "function_id": {
+            "type": "string",
+            "pattern": "^K[1-8]$"
+          },
+          "scope": {
+            "enum": [
+              "FUNCTION",
+              "CALLER_CALLEE"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "maxItems": 60,
+            "items": {
+              "type": "string",
+              "maxLength": 400
+            }
+          },
+          "via_callees": {
+            "type": "array",
+            "maxItems": 60,
+            "items": {
+              "type": "string",
+              "maxLength": 400
+            }
+          },
+          "text_vi": {
+            "type": "string",
+            "maxLength": 300
+          }
+        }
+      }
+    },
+    "candidates_total": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "commands_used": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "inspect",
+          "function",
+          "decompile",
+          "xrefs",
+          "search",
+          "trace",
+          "inspect-managed-members",
+          "inspect-managed-native-boundaries",
+          "inspect-pe-resources"
+        ]
+      }
+    },
+    "timings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "analysis_s",
+        "total_s"
+      ],
+      "properties": {
+        "analysis_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "total_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "containment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "integrity",
+        "job_object",
+        "scratch_removed",
+        "network_blocked"
+      ],
+      "properties": {
+        "version": {
+          "const": "containment-v1"
+        },
+        "integrity": {
+          "const": "LOW"
+        },
+        "job_object": {
+          "const": true
+        },
+        "scratch_removed": {
+          "type": "boolean"
+        },
+        "network_blocked": {
+          "type": "boolean"
+        }
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 400
+      }
+    },
+    "partial": {
+      "type": "boolean"
+    },
+    "code_sections": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 96,
+      "description": "TASK 22E: PE section headers flagged CNT_CODE or MEM_EXECUTE, parsed by the trusted adapter from the SHA-bound staged bytes; null when the section table cannot be read. 0 = no machine code to read."
+    }
+  }
+}

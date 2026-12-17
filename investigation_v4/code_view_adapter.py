@@ -26,7 +26,7 @@ if str(_REPO) not in sys.path:
 
 from investigation_v4 import code_rules as R  # noqa: E402
 
-SCHEMA = "code-view-output-v1"
+SCHEMA = "code-view-output-v2"   # TASK 22E: + code_sections
 ARGS = {"select_version": R.SELECT_VERSION, "chain_version": R.CHAIN_VERSION}
 MAX_PE_BYTES = 8 * 1024 * 1024
 DEADLINE_S = 225.0
@@ -106,6 +106,26 @@ def is_managed(data: bytes) -> bool:
         return rva != 0 and size != 0
     except struct.error:
         return False
+
+
+_SCN_CNT_CODE, _SCN_MEM_EXECUTE = 0x20, 0x20000000
+
+
+def code_sections(data: bytes):
+    """TASK 22E: number of section headers flagged as code (CNT_CODE or MEM_EXECUTE), from the header only.
+    0 means the file has no machine code to read (e.g. a resource-only DLL). None if the table cannot be read."""
+    try:
+        pe = struct.unpack_from("<I", data, 0x3C)[0]
+        if data[pe:pe + 4] != b"PE\0\0":
+            return None
+        count, opt_size = struct.unpack_from("<H", data, pe + 6)[0], struct.unpack_from("<H", data, pe + 20)[0]
+        table = pe + 24 + opt_size
+        if count == 0 or count > 96 or table + 40 * count > len(data):   # no section table: unknown, not "no code"
+            return None
+        return sum(1 for i in range(count)
+                   if struct.unpack_from("<I", data, table + 40 * i + 36)[0] & (_SCN_CNT_CODE | _SCN_MEM_EXECUTE))
+    except struct.error:
+        return None
 
 
 class Session:
@@ -408,6 +428,7 @@ def run(tools_path: Path, target: Path, arguments: dict) -> dict:
         raise ValueError("target is not a PE image")
     sha = hashlib.sha256(data).hexdigest()
     managed = is_managed(data)
+    n_code = code_sections(data)
     del data
     tools = json.loads(tools_path.read_text(encoding="utf-8"))
     from investigation_v4 import low_integrity as LI
@@ -416,7 +437,8 @@ def run(tools_path: Path, target: Path, arguments: dict) -> dict:
     out = {"schema_version": SCHEMA, "target_sha256": sha, "target_kind": "MANAGED" if managed else "NATIVE",
            "select_version": R.SELECT_VERSION, "chain_version": R.CHAIN_VERSION, "status": "OK", "error_code": None,
            "provider": {"rea_version": str(tools.get("rea_version")), "ghidra_version": str(tools.get("ghidra_version"))},
-           "functions": [], "chains": [], "candidates_total": 0, "commands_used": [], "partial": False,
+           "functions": [], "chains": [], "candidates_total": 0, "code_sections": n_code, "commands_used": [],
+           "partial": False,
            "timings": {"analysis_s": None, "total_s": None},
            "containment": {"version": CONTAINMENT, "integrity": "LOW", "job_object": True,
                            "scratch_removed": False, "network_blocked": False},

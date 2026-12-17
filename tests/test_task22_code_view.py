@@ -33,7 +33,7 @@ def fixture(name):
 
 
 def payload(sha="a" * 64, **over):
-    p = {"schema_version": "code-view-output-v1", "target_sha256": sha, "target_kind": "NATIVE",
+    p = {"schema_version": "code-view-output-v2", "target_sha256": sha, "target_kind": "NATIVE",
          "select_version": R.SELECT_VERSION, "chain_version": R.CHAIN_VERSION, "status": "OK", "error_code": None,
          "provider": {"rea_version": "6.7.0", "ghidra_version": "12.1.4"},
          "functions": [{"id": "K1", "address": "0x140001000", "name": "FUN_140001000", "size_bytes": 10,
@@ -44,7 +44,8 @@ def payload(sha="a" * 64, **over):
          "chains": [{"rule_id": "C_URL_NETWORK", "function_id": "K1", "scope": "FUNCTION",
                      "evidence": ["InternetOpenW", "http://x.invalid/a"], "via_callees": [],
                      "text_vi": R.CHAIN_TEXT_VI["C_URL_NETWORK"]}],
-         "candidates_total": 1, "commands_used": ["inspect", "trace", "function"], "partial": False,
+         "candidates_total": 1, "code_sections": 1, "commands_used": ["inspect", "trace", "function"],
+         "partial": False,
          "timings": {"analysis_s": 1.0, "total_s": 2.0},
          "containment": {"version": "containment-v1", "integrity": "LOW", "job_object": True,
                          "scratch_removed": True, "network_blocked": False},
@@ -176,7 +177,9 @@ class SelectionAndChainTests(unittest.TestCase):
 
     def test_payload_contract_and_checks(self):
         p = payload()
-        validate("code-view-output-v1", p)
+        validate("code-view-output-v2", p)
+        old = {k: v for k, v in p.items() if k != "code_sections"}   # TASK 22E: v1 records stay valid under v1
+        validate("code-view-output-v1", dict(old, schema_version="code-view-output-v1"))
         CV.check_payload(p)
         for bad in (payload(chains=[dict(p["chains"][0], function_id="K2")]),
                     payload(status="TIMEOUT"),
@@ -184,7 +187,7 @@ class SelectionAndChainTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 CV.check_payload(bad)
         with self.assertRaises(Exception):
-            validate("code-view-output-v1", payload(functions=[dict(p["functions"][0], trust_level="TRUSTED")]))
+            validate("code-view-output-v2", payload(functions=[dict(p["functions"][0], trust_level="TRUSTED")]))
 
     def test_managed_detection(self):
         self.assertFalse(A.is_managed(b"MZ" + b"\0" * 200))

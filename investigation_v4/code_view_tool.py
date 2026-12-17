@@ -29,9 +29,9 @@ from . import rea_tools as RT
 from .imports_table_tool import file_sha
 
 TOOL_ID = FACET = "static.code_view_rea"
-VERSION = "0.1.0"
+VERSION = "0.2.0"   # TASK 22E: output v2 (code_sections)
 PROVIDER_ID = "dacn_code_view_rea"
-INPUT_SCHEMA, OUTPUT_SCHEMA = "code-view-input-v1", "code-view-output-v1"
+INPUT_SCHEMA, OUTPUT_SCHEMA = "code-view-input-v1", "code-view-output-v2"
 ARGUMENTS = {"select_version": R.SELECT_VERSION, "chain_version": R.CHAIN_VERSION}
 LIMITS = {"timeout_ms": 240000, "max_output_bytes": 262144, "max_artifact_bytes": 524288, "max_concurrency": 1}
 MAX_TARGET_BYTES = 8 * 1024 * 1024
@@ -197,7 +197,7 @@ def read_status(config, case_id):
 
 
 def committed_view(state):
-    """Latest committed code-view evidence in Node C (value = code-view-output-v1), or None."""
+    """Latest committed code-view evidence in Node C (value = code-view-output-v1 or -v2), or None."""
     best = None
     for e in state.get("evidence", []):
         if e.get("facet") == FACET and e.get("status") == "SUCCESS" and isinstance(e.get("value"), dict):

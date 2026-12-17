@@ -132,6 +132,7 @@ Giới hạn 8 MiB (TASK 13A-1, Bậc 1b/1c, 2026-12-05):
 - **Hợp đồng:**
   - `code-view-input-v1`: chỉ có `select_version` = `code-select-v1` và `chain_version` = `code-chain-rules-v1`, cả hai là hằng số. Model không đưa được lệnh, đường dẫn hay địa chỉ.
   - `code-view-output-v1`: tối đa 8 hàm, mỗi hàm có địa chỉ, tên, API, chuỗi, mã giả cắt ở 8000 ký tự, và tối đa 24 chuỗi hành vi.
+  - `code-view-output-v2` (TASK 22E, tool 0.2.0, 2026-12-17): giống v1 và thêm `code_sections` (bắt buộc, số nguyên hoặc null). Đây là số section có cờ CNT_CODE hoặc MEM_EXECUTE, do adapter (trusted) đọc từ header của bản đã stage và đã khớp SHA. Giá trị 0 nghĩa là file không có mã máy, ví dụ DLL chỉ chứa tài nguyên; null nghĩa là không đọc được bảng section. Lý do: trang "Xem sâu" cần phân biệt "không có mã để đọc" với "có mã nhưng không có hàm đáng chú ý". Bản ghi v1 cũ vẫn hợp lệ theo schema v1 và vẫn hiển thị (không có câu "không chứa mã máy").
 - **Hiệu ứng mới `isolated-scratch-v1`:** thêm trường tùy chọn `writes_isolated_scratch` vào `effects` d0-v1. Thay đổi này chỉ bổ sung, các spec cũ vẫn hợp lệ.
   - D4 từ chối (`scratch_write_not_allowlisted`) trừ khi identity của tool có trong cả `tool_allowlist` và `PolicyConfig.scratch_write_tools`. Mặc định danh sách này rỗng.
   - Tool phải khai `cleanup_required`, nếu không D4 từ chối (`scratch_cleanup_undeclared`).

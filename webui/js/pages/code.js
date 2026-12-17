@@ -43,7 +43,7 @@ export function codePage(root, id) {
     const st = d.status;
     const v = d.view;
     const runBtn = h("button", { type: "button", class: "primary", id: "code-view-run" }, icon("search"),
-      v ? "Đọc lại mã" : "Bắt đầu xem sâu");
+      st.state === "FAILED" ? "Xem sâu lại" : v ? "Đọc lại mã" : "Bắt đầu xem sâu");
     const msg = h("div", { role: "status", "aria-live": "polite" });
     runBtn.onclick = async () => {
       runBtn.disabled = true;
@@ -63,9 +63,14 @@ export function codePage(root, id) {
     const parts = [back(), head];
     if (v && !running) {
       if (v.status === "OK" && v.partial) parts.push(notice("Hết thời gian cho phép nên việc tìm hàm dừng sớm: danh sách dưới đây có thể chưa đủ.", "warn"));
-      if (v.status !== "OK") parts.push(notice("Lần đọc mã gần nhất không hoàn tất nên không có hàm nào để hiện.", "warn"));
-      else if (!v.functions.length) {
-        parts.push(notice(`Không tìm thấy hàm nào gọi hàm Windows đáng chú ý hoặc chứa địa chỉ web, IP, khóa Run hay thư mục hệ thống (đã xét ${v.candidates_total} hàm). Điều này không chứng minh file an toàn.`));
+      // TASK 22E: the status line above already explains a failed run; an older successful result is labelled.
+      if (v.status === "OK" && st.state !== "DONE") parts.push(notice("Bên dưới là kết quả của lần Xem sâu thành công trước đó.", "warn"));
+      if (v.status !== "OK") {
+        if (st.state === "DONE") parts.push(notice("Lần đọc mã gần nhất không hoàn tất nên không có hàm nào để hiện.", "warn"));
+      } else if (!v.functions.length && v.code_sections === 0) {
+        parts.push(notice("File này không chứa mã máy (chỉ chứa tài nguyên như ngôn ngữ, hình ảnh), nên không có hàm để đọc."));
+      } else if (!v.functions.length) {
+        parts.push(notice("Ghidra đã đọc xong mã của file nhưng không thấy hàm nào gọi hàm Windows đáng chú ý hoặc chứa địa chỉ web, IP, khóa Run hay thư mục hệ thống. Điều này không chứng minh file an toàn."));
       } else {
         parts.push(h("section", { class: "card stack" },
           h("h2", { class: "section-head" }, icon("alert"), "Chuỗi hành vi tìm thấy"),

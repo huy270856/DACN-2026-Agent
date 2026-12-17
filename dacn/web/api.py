@@ -70,17 +70,42 @@ CODE_GROUP_VI = {"NETWORK": "Mạng", "REGISTRY_WRITE": "Ghi registry", "PROCESS
                  "SYSTEM_PATH": "Thư mục hệ thống"}
 
 
+# TASK 22E: plain reason for a FAILED code view, matched on the stored code (first match wins). Display only.
+CODE_VIEW_REASON_VI = (
+    ("TARGET_CHANGED", "file đã bị sửa sau lần quét, hãy quét lại file"),
+    ("resource_constraint", "máy không đủ bộ nhớ hoặc tài nguyên cho công cụ đọc mã"),
+    ("BUDGET_EXCEEDED", "vượt giới hạn bộ nhớ hoặc dung lượng cho phép"),
+    ("CLEANUP_INCOMPLETE", "không dọn được thư mục làm việc tạm"),
+    ("dashboard đã tắt", "dashboard đã tắt khi đang xem sâu"),
+    ("CANCELLED", "đã bị hủy"),
+    ("POLICY_DENIED", "chính sách an toàn không cho phép chạy"),
+    ("PROVIDER_MISMATCH", "công cụ đọc mã trên máy khác với bản đã kiểm"),
+    ("TOOL_DISABLED", "công cụ đọc mã đang bị tắt"),
+    ("SCHEMA_INVALID", "kết quả của công cụ đọc mã không hợp lệ"),
+    ("BAD_OUTPUT", "kết quả của công cụ đọc mã không hợp lệ"),
+    ("CASE_REVISION_STALE", "hồ sơ quét vừa thay đổi, hãy thử lại"),
+)
+CODE_VIEW_REASON_OTHER_VI = "công cụ đọc mã (REA/Ghidra) gặp lỗi khi chạy"
+
+
 def _code_view_plain_error(status: Dict[str, Any], source_path: Any) -> Dict[str, Any]:
-    """TASK 22D: a code view refused because the source file could not be opened (TARGET_IDENTITY_UNAVAILABLE) is
-    shown in plain Vietnamese; the code moves to status.reason_code. Display only: nothing is retried or allowed."""
-    if status.get("state") != "FAILED" or "TARGET_IDENTITY_UNAVAILABLE" not in (status.get("error") or ""):
+    """FAILED code views in plain Vietnamese; the stored code moves to status.reason_code (the stored row is
+    unchanged). Display only: nothing is retried or allowed.
+    TASK 22D: the source file could not be opened (TARGET_IDENTITY_UNAVAILABLE).
+    TASK 22E: any other failure -> "Lần Xem sâu trước bị lỗi (<plain reason>). ...". """
+    if status.get("state") != "FAILED":
         return status
-    status["reason_code"], status["error"] = status["error"], None
-    try:
-        gone = not os.path.isfile(str(source_path or ""))
-    except BROKEN:
-        gone = True
-    status["text"] = CODE_VIEW_TARGET_GONE_VI if gone else CODE_VIEW_TARGET_UNREADABLE_VI
+    code = status.get("error") or ""
+    status["reason_code"], status["error"] = code or None, None
+    if "TARGET_IDENTITY_UNAVAILABLE" in code:
+        try:
+            gone = not os.path.isfile(str(source_path or ""))
+        except BROKEN:
+            gone = True
+        status["text"] = CODE_VIEW_TARGET_GONE_VI if gone else CODE_VIEW_TARGET_UNREADABLE_VI
+        return status
+    reason = next((vi for key, vi in CODE_VIEW_REASON_VI if key in code), CODE_VIEW_REASON_OTHER_VI)
+    status["text"] = f"Lần Xem sâu trước bị lỗi ({reason}). Bấm “Xem sâu lại” để chạy lại."
     return status
 
 
@@ -109,6 +134,8 @@ def _code_view_dto(v) -> Dict[str, Any]:
     return {"status": clean(v.get("status"), 20), "target_kind": "NET" if v.get("target_kind") == "MANAGED" else "NATIVE",
             "functions": funcs, "chains": chains, "partial": v.get("partial") is True,
             "candidates_total": v.get("candidates_total") if isinstance(v.get("candidates_total"), int) else 0,
+            # TASK 22E: v2 only; None for v1 records and unreadable section tables (then no "no machine code" text)
+            "code_sections": v.get("code_sections") if type(v.get("code_sections")) is int and v.get("code_sections") >= 0 else None,
             "total_s": timings.get("total_s") if isinstance(timings.get("total_s"), (int, float)) else None,
             "rea_version": clean(_d(v.get("provider")).get("rea_version"), 40),
             "ghidra_version": clean(_d(v.get("provider")).get("ghidra_version"), 40)}

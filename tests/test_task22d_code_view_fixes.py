@@ -119,10 +119,10 @@ class PlainMissingSourceTextTests(unittest.TestCase):
         finally:
             os.unlink(path)
 
-    def test_other_failures_unchanged(self):
+    def test_other_states_unchanged(self):
         from dacn.web import api
-        for st in ({"state": "FAILED", "error": "FAILED: provider_failed", "text": "t"},
-                   {"state": "TIMEOUT", "error": "TARGET_IDENTITY_UNAVAILABLE", "text": "t"}):
+        for st in ({"state": "TIMEOUT", "error": "TARGET_IDENTITY_UNAVAILABLE", "text": "t"},
+                   {"state": "DONE", "error": None, "text": "t"}):
             before = dict(st)
             api._code_view_plain_error(st, r"C:\missing.exe")
             self.assertEqual(st, before)
