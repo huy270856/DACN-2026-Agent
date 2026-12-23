@@ -5,11 +5,11 @@
 - **Ký hiệu:** B1 luật; B2 AI hiểu câu, bước cố định; B3 AI tự chọn bước; H là B2, chuyển sang B3 khi bí.
 
 ## 1. Kết luận
-1. **AI thua chủ yếu ở bước hiểu câu**, không phải ở định dạng hay an toàn. Nếu bản hiểu câu đúng hoàn toàn, cùng quy trình đó đạt 85,0% (51/60) và sai mà chắc 8,3%, tức qua ngưỡng G6. Đây là trần lý thuyết, không phải dự báo; một ca trong đó (S08-04) còn tranh cãi, không tính thì là 50/60.
+1. **AI thua chủ yếu ở bước hiểu câu**, không phải ở định dạng hay an toàn. Nếu bản hiểu câu đúng hoàn toàn, cùng quy trình đó đạt 85,0% (51/60). Sai mà chắc là 8,3% theo cách tính ban đầu, nhưng **11,1%** khi mọi ca đều dùng bản hiểu câu viết sẵn (`oracle/RESULT.md`), tức chưa qua ngưỡng 10% của G6. Đây là trần lý thuyết, không phải dự báo; một ca trong đó (S08-04) còn tranh cãi, không tính thì là 50/60.
 2. **Không có một lỗi đơn lẻ nào để vá.** Sửa hoàn hảo riêng một loại trường chỉ đưa B2 lên 45,6–54,4%.
 3. **Con số 83% so với 63% không chứng minh AI hơn luật.** Nó đến từ 5 ca, trong đó chỉ 2 ca đạt khi chấm chặt.
 4. **Benchmark có thể có lợi cho luật** (cùng một họ AI viết cả luật và câu thử), dù không tìm thấy dấu hiệu lộ đề. Bằng chứng về hướng lệch này còn yếu. Khoảng cách trên câu của người thật chưa biết.
-5. **AI tự chọn bước nên dừng.** Fine-tune chỉ đáng cân nhắc cho phần hiểu câu, và chỉ sau khi có câu của người thật.
+5. **AI tự chọn bước nên dừng.** Cho sẵn bản hiểu câu đúng, nó vẫn chỉ đạt 52,8%, so với 85,0% của quy trình cố định (`oracle/RESULT.md`). Fine-tune chỉ đáng cân nhắc cho phần hiểu câu, và chỉ sau khi có câu của người thật.
 
 ## 2. Luật đúng, AI sai
 26/32 ca luật đúng có ít nhất một lần AI sai. Input, kết quả đúng, trả lời thực tế và lý do của từng ca: `planner_check/error_analysis/CASES.md`.
@@ -163,6 +163,8 @@ Kết quả trên các lượt có file cần tìm (67 lượt):
 - **Không thu đủ câu trước hạn Owner chọn:** dừng, dùng kết quả TASK 25 hiện có.
 
 Với 60 câu, sai số khoảng ±18 điểm. Đây là quy tắc để quyết định có đầu tư tiếp hay không, **không** phải bằng chứng AI hơn luật.
+
+**Cập nhật 2026-12-23:** Owner duyệt bước kiểm và chỉnh điểm chốt. Bản có hiệu lực là `human/PROTOCOL.md` mục 6; phần đề nghị ở trên giữ lại làm lịch sử.
 
 ## 8. Trạng thái
 - **Engineering:** PASS cho phạm vi phân tích ngoại tuyến. Không sửa code sản phẩm hay file đã khóa.

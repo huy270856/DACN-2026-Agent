@@ -57,3 +57,4 @@ Báo kèm khoảng tin cậy 95% bootstrap theo người, `confident_wrong` ở 
 
 ## 8. Sửa đổi
 - 2026-12-23, **trước khi phát biểu mẫu nào**, theo review: (1) câu hỏi lại được trả lời khi bảng còn che điều đã quên; (2) tách hai phần để các lựa chọn không gợi từ cho tin nhắn sau; (3) `run.py` báo thêm số khi bỏ nhóm "Điều khác"; (4) một mã có hai bản khác nhau thì không tự chọn bản nào.
+- 2026-12-23, trước khi khóa tập câu: bốn câu mở đầu cố định đạt ở B1 và ở B2 4B cả 3 seed (`check_openings.py`, `openings.json`).
