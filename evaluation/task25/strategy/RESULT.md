@@ -25,19 +25,21 @@
 Rơi vào **trường hợp 2**: còn nhiều chỗ hơn luật hiện có, nhưng dưới 10 điểm so với luật tốt nhất có thể. Theo cách đọc đã khóa, về **độ chính xác** thì việc nên làm trước là viết luật tốt hơn.
 
 ## 3. Kiểm thêm sau khi thấy kết quả (không thay mốc đã khóa)
-RULE* có thể chỉ học thuộc 48 ca. Dò luật trên 23 cặp rồi thử trên cặp còn lại chỉ đạt **47,9%**, kém cả RULE (−16,7 [−29,2; −6,2]). Vậy 91,7% không phải mức luật thật sẽ đạt.
+RULE* có thể chỉ học thuộc 48 ca. Dò luật trên 23 cặp rồi thử trên cặp còn lại chỉ đạt **47,9%**, kém cả RULE (−16,7 [−29,2; −6,2]). Vậy **bảng luật dò tự động** không dùng được cho ca mới: chỉ 16/48 ca nằm trọn trong tình huống nó từng gặp.
 
-Phép này cũng thiên lệch theo chiều ngược lại: máy dò luật không biết ưu tiên luật hợp lý như người viết. BEST cũng là trần dò trên chính bộ này. Vì vậy chỗ trống thật nằm **đâu đó giữa 8 và 35 điểm**, bước 0 không chốt được con số.
+Phép này **không** cho biết luật do người viết cẩn thận sẽ đạt bao nhiêu. RULE* cũng không đọc tên hay tuổi file, nên không phải trần của mọi loại luật. BEST = 100 chỉ nói mọi cặp đều phân biệt được. Vì vậy chỗ trống so với **luật tốt** là **chưa biết**; cách đọc đã khóa ở mục 2, sửa luật trước, vẫn giữ nguyên.
 
 ## 4. Luật trượt 17 ca vì sao (Planner phân loại bằng tay)
 
 | Nguyên nhân | Số ca | Ca |
 |---|---|---|
-| Luật chung sửa được: nới sai điều kiện, không ưu tiên file tự khởi động, không xem file đi kèm | 8 | STRAIGHT-2B, ADAPT-2A, 4B, 7B, CONTEXT-3A, 3B, OPEN-1A, 1B |
+| Luật chung sửa được: nới sai điều kiện, không ưu tiên file tự khởi động, không xem file đi kèm, không ưu tiên file mới nhất | 9 | STRAIGHT-2B, ADAPT-2A, 4B, 5A, 7B, CONTEXT-3A, 3B, OPEN-1A, 1B |
 | Phải thêm mẫu yêu cầu hoặc bộ lọc mới: "chưa từng kiểm", "so sánh hai file" | 5 | OPEN-3A, 3B, 4A, 4B, 5A |
-| Phải hiểu nghĩa tên file và câu nói: "để nghe nhạc", "giống thư mời", "giả làm phần mềm nổi tiếng" | 4 | ADAPT-5A, CONTEXT-5A, OPEN-2A, 2B |
+| Phải hiểu nghĩa tên file và câu nói: "giống thư mời", "giả làm phần mềm nổi tiếng" | 3 | CONTEXT-5A, OPEN-2A, 2B |
 
-Nếu sửa hết 8 ca luật chung, luật lên khoảng 39/48 (81%). 9 ca còn lại là chỗ Agent có lý do tồn tại: **việc chưa có mẫu** và **việc cần hiểu nghĩa**.
+Ban đầu Planner xếp ADAPT-5A vào nhóm hiểu nghĩa. Review thử luật "không có cảnh báo thì trả lời file mới nhất" và ca này đạt, nên đã chuyển nhóm. Hai ca khác cũng cần xem lại: ở CONTEXT-5A, liệt kê cả ba file là câu trả lời chấp nhận được với người dùng; ở STRAIGHT-2B, quy trình thật của POC cũ vốn đã đạt.
+
+Nếu sửa hết 9 ca luật chung, luật lên khoảng 40/48 (83%) **trên chính bộ này**. 8 ca còn lại là chỗ Agent có lý do tồn tại: **việc chưa có mẫu** và **việc cần hiểu nghĩa**.
 
 ## 5. Các mặt khác tính được trên giấy
 - **Quyền quyết định là thật:** 142 điểm quyết định trên các đường đúng ngắn nhất, điểm nào cũng có từ 2 lựa chọn hợp lệ, trung vị 19. Con số 19 cũng là rủi ro: model 4B dễ chọn sai khi danh sách dài.
