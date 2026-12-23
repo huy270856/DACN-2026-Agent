@@ -191,4 +191,5 @@ Mỗi mục: Task · Vấn đề · Bằng chứng · Quyết định/hướng x
 - **Bằng chứng:** `evaluation/task26/REPORT.md` (12 câu, 3 file sạch, một seed, LLM chấm).
 - **Cách xử lý hiện tại:** code in nguyên văn bằng chứng cạnh từng ý, gắn cờ tên không khớp, câu "không có" và câu buộc tội; kết luận chỉ thuộc về bộ phát hiện. Cờ chỉ cảnh báo người đọc, không làm câu trả lời đúng hơn.
 - **Bài học:** biết chọn công cụ và biết diễn giải kết quả là hai năng lực khác nhau. Câu chữ của công cụ cũng gây sai, nên phải viết cho model đọc.
+- **Bổ sung 2026-12-24, so sánh 4B và 9B trên cùng backend** (`evaluation/task26/compare/REPORT.md`): nâng model không đủ. Hỏi liên tục, 9B còn 3/12 câu có ý sai (4B 4/12), vẫn trượt ngưỡng. Trên file Owner thử, khi công cụ tìm chuỗi không hiện manh mối đúng thì 9B sai 7/7 câu, khi có hiện thì 1/7. Kết quả tìm kiếm phải luôn báo phần bị ẩn, và dữ liệu phải ghi rõ nằm ở vùng nào của file.
 - **Trạng thái:** PARTIAL (POC, chưa vào sản phẩm).
