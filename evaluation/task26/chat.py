@@ -31,7 +31,7 @@ from investigation_v4 import query as Q, strings_query as SQ, structure_tool as 
 from investigation_v4.application_v5 import _call  # noqa: E402
 from investigation_v4.controller import ToolBinding, V4Controller  # noqa: E402
 
-VERSION = "task26-chat-v1"
+VERSION = "task26-chat-v1.1"   # v1 = commit 542446e, the locked 12-question run; v1.1 only clarifies what tools show
 MODEL, DIGEST = "qwen3.5:4b", "d8b0f5e9760c"
 MAX_STEPS = 6
 NUM_CTX, CONTEXT_CHARS = 16384, 30000
@@ -47,7 +47,7 @@ TOOLS_VI = {
                "value là từ cần tìm: các chuỗi có chứa từ đó",
     "structure": "Cấu trúc file: các phần, dấu hiệu nén hoặc mã hóa, dấu hiệu lạ. value để rỗng",
     "signature": "Chữ ký số: ai ký, có hợp lệ không. value để rỗng",
-    "version": "Thông tin tác giả tự khai: tên sản phẩm, mô tả công dụng, công ty. Có thể giả mạo; muốn biết ai thật sự "
+    "version": "File này là gì, dùng để làm gì: tên sản phẩm, mô tả công dụng, công ty do tác giả tự khai. Có thể giả mạo; muốn biết ai thật sự "
                "phát hành thì dùng signature. value để rỗng",
     "deep_code": "Phân tích chuyên sâu: dịch ngược mã bằng Ghidra, CHẬM (tới vài phút). Trả về danh sách hàm K1, K2... "
                  "value để rỗng. Chỉ dùng khi phải biết mã bên trong làm gì",
@@ -257,7 +257,8 @@ class CaseFile:
             hit = [r for r in rows if any(len(w) >= 3 and w in label(r).lower() for w in ws)]
         return ([f"{r['library']}!{label(r)}" for r in hit[:40]],
                 f"Tìm '{value}' trong {len(rows)} hàm khai báo của file: khớp {len(hit)}, hiện {min(40, len(hit))}. "
-                f"Hàm được nạp lúc chạy không nằm trong bảng này.{cut}")
+                f"Hàm được nạp lúc chạy không nằm trong bảng này.{cut}"
+                + ("" if hit else " Các DLL file có dùng: " + ", ".join(d["dll"] for d in dlls)[:900]))
 
     def _strings(self, v, value):
         items = v["items"]
@@ -274,13 +275,16 @@ class CaseFile:
         return [row(i) for i in hit[:25]], f"Tìm '{value}': khớp {len(hit)}, hiện {min(25, len(hit))}. " + base
 
     def _structure(self, v, value):
-        return ([f"{f['description']} | quan sát: {json.dumps(f['observed'], ensure_ascii=False)}" for f in v["facts"]],
+        return (["Không thấy chữ ký nhúng trong file; file hệ thống thường được ký bằng danh mục, phải dùng signature mới biết"
+                 if f["description"].startswith("no embedded Authenticode") else
+                 f"{f['description']} | quan sát: {json.dumps(f['observed'], ensure_ascii=False)}" for f in v["facts"]],
                 f"Các luật kiểm tra cấu trúc {v['rules_version']}; chỉ liệt kê điều luật quan sát được.")
 
     def _signature(self, v, value):
         vi = {"VALID": "hợp lệ trên máy này", "NOT_SIGNED": "file không có chữ ký số", "INVALID": "KHÔNG hợp lệ",
               "NOT_CHECKED": "chưa kiểm tra được", "UNAVAILABLE": "không kiểm tra được"}
-        return ([f"Trạng thái chữ ký: {v['status']} ({vi.get(v['status'], '?')})", f"Loại: {v['signature_type']}",
+        return ([f"Trạng thái chữ ký: {v['status']} ({vi.get(v['status'], '?')})", "Loại: " + {"CATALOG": "CATALOG (chữ ký nằm trong danh mục của Windows, bình thường với file hệ thống)",
+                             "EMBEDDED": "EMBEDDED (chữ ký nằm trong file)"}.get(v["signature_type"], str(v["signature_type"])),
                  f"Người ký: {v['signer']}", f"Nơi cấp: {v['issuer']}"],
                 "Kiểm tra chữ ký bằng Windows. Chữ ký hợp lệ cho biết ai phát hành, không chứng minh file vô hại.")
 
@@ -310,9 +314,9 @@ class CaseFile:
             raise ToolProblem("Không có hàm đó. Các hàm có thể đọc: " + ", ".join(
                 f"{x['id']} {x['name']}" for x in v["functions"]))
         out = [f"{f['id']} {f['name']}",
-               "Được gọi bởi: " + (", ".join(f["callers"][:10]) or "không thấy nơi gọi trực tiếp"),
-               "Gọi tới hàm khác trong file: " + (", ".join(f["callees"][:12]) or "không thấy"),
-               "Gọi hàm hệ thống: " + (", ".join([a["name"] for a in f["apis"]][:20] + f["other_calls"][:15]) or "không thấy")]
+               f"Những hàm gọi tới {f['id']} (ai gọi nó): " + (", ".join(f["callers"][:10]) or "không thấy nơi gọi trực tiếp"),
+               f"{f['id']} gọi tới các hàm khác trong file: " + (", ".join(f["callees"][:12]) or "không thấy"),
+               f"{f['id']} gọi hàm hệ thống: " + (", ".join([a["name"] for a in f["apis"]][:20] + f["other_calls"][:15]) or "không thấy")]
         out += ["Chuỗi dùng trong hàm: " + "; ".join(repr(s["value"][:120]) for s in f["strings"][:12])] if f["strings"] else []
         code = [x.rstrip() for x in f["code"]["text"][:4500].splitlines() if x.strip()]
         out += ["mã: " + " ⏎ ".join(x.strip() for x in code[i:i + 6]) for i in range(0, len(code), 6)]
@@ -332,7 +336,7 @@ class Chat:
     def opening(self):
         d, loc = self.case.detector, self.case.location or {}
         self.lines["DET"] = (f"Bộ phát hiện: {'CẢNH BÁO, nghi là mã độc' if self.case.alerted else 'KHÔNG cảnh báo'} (điểm {d['raw_score']:.4f}, ngưỡng cảnh báo "
-                             f"{d['threshold']:.4f}; điểm không phải xác suất)" + (" [GIẢ LẬP để thử]" if self.case.simulated else ""))
+                             f"{d['threshold']:.4f}; điểm chỉ để so với ngưỡng, KHÔNG phải xác suất; bộ phát hiện không cho biết lý do)" + (" [GIẢ LẬP để thử]" if self.case.simulated else ""))
         zone = (loc.get("motw") or {}).get("zone")
         self.lines["FILE"] = (f"Tên file: \"{clean(self.case.name, 100)}\"; dung lượng: {self.case.size} byte; nơi lưu: {loc.get('location_bucket', 'không rõ')}; "
                               f"dấu tải từ mạng: {zone or 'không có'}")
@@ -478,7 +482,14 @@ class Chat:
     NAMES = re.compile(r"\b[\w-]+\.(?:dll|exe|sys|DLL|EXE)\b|\b[A-Z][a-z0-9]+(?:[A-Z][A-Za-z0-9]*)+\b|https?://\S+|\bHKEY_\w+|\bK[1-8]\b")
     ABSENT = re.compile(r"không (?:có|chứa|thấy|tìm thấy|gọi|dùng|sử dụng|kết nối)", re.I)
 
+    ACCUSE = re.compile(r"độc hại|mã độc|lừa đảo|giả mạo|đáng ngờ|che giấu|không bị phát hiện", re.I)
+    HEDGE = re.compile(r"không phải|chưa đủ|không có nghĩa|không chứng minh|chưa thấy|không có dấu hiệu", re.I)
+
     def check(self, p, question):
+        accuse = self.ACCUSE.search(p["text"]) and not self.HEDGE.search(p["text"]) and p["evidence"] != ["DET"]
+        return self.check_names(p, question) + (["AI tự suy ra ý xấu này; kết luận nguy hiểm hay không chỉ thuộc về bộ phát hiện"] if accuse else [])
+
+    def check_names(self, p, question):
         """Names in the sentence that the cited lines do not contain. A screen only; it does not judge the meaning."""
         if not p["evidence"]:
             return [] if re.search(r"chưa (?:thấy|được|biết|rõ)", p["text"], re.I) else ["không kèm bằng chứng"]

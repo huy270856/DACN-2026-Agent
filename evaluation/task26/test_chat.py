@@ -99,3 +99,10 @@ def test_wrong_model_digest_is_refused(tmp_path, monkeypatch):
     monkeypatch.setattr(C, "local_ollama_json", lambda *a, **k: {"models": [{"name": C.MODEL, "digest": "zzz"}]})
     with pytest.raises(C.ToolProblem):
         C.Chat(FakeCase(), tmp_path / "t.jsonl")
+
+
+@pytest.mark.parametrize("text,ev,flagged", [("File tải mã độc ẩn", ["O1.1"], True), ("Thiếu chữ ký không có nghĩa là mã độc", ["O1.1"], False),
+                                             ("Bộ phát hiện nghi là mã độc", ["DET"], False)])
+def test_accusation_by_the_model_is_flagged(tmp_path, monkeypatch, text, ev, flagged):
+    c = chat(tmp_path, monkeypatch, [step("imports"), step("answer"), final(text, ev)])
+    assert any("AI tự suy ra" in f for f in c.ask("q")["answer"]["points"][0]["flags"]) is flagged

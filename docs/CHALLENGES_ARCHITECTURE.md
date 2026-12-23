@@ -184,3 +184,11 @@ Mỗi mục: Task · Vấn đề · Bằng chứng · Quyết định/hướng x
   - Quy trình cố định cũng có trần: ở 9/60 ca, không bản hiểu câu mở lượt trung thực nào giúp nó đạt. Cần đo trần này trước khi quy lỗi cho model.
 - **Giới hạn:** câu do AI viết, dữ liệu giả lập, chưa có người dùng thật.
 - **Trạng thái:** OPEN (negative result trên DEV).
+
+## A22. Agent tự điều tra được một file, nhưng câu trả lời vẫn hay có ý sai
+- **Task:** 26, 2026-12-24.
+- **Vấn đề:** lần đầu ghép đủ file thật chọn sẵn, câu hỏi tự do, AI tự yêu cầu chạy analyzer và nhiều lượt. Phần điều tra đạt (12/12 câu tự kết thúc, 3/3 lần đổi hướng khi kết quả bị đổi). Phần viết câu trả lời trượt: 7/12 câu có ý trái bằng chứng, và khi có cảnh báo thì AI tự dựng lý do buộc tội một file sạch.
+- **Bằng chứng:** `evaluation/task26/REPORT.md` (12 câu, 3 file sạch, một seed, LLM chấm).
+- **Cách xử lý hiện tại:** code in nguyên văn bằng chứng cạnh từng ý, gắn cờ tên không khớp, câu "không có" và câu buộc tội; kết luận chỉ thuộc về bộ phát hiện. Cờ chỉ cảnh báo người đọc, không làm câu trả lời đúng hơn.
+- **Bài học:** biết chọn công cụ và biết diễn giải kết quả là hai năng lực khác nhau. Câu chữ của công cụ cũng gây sai, nên phải viết cho model đọc.
+- **Trạng thái:** PARTIAL (POC, chưa vào sản phẩm).
