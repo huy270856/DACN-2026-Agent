@@ -4,6 +4,8 @@ Owner chỉ thị ngày 2026-12-24: tách ba mục tiêu; Agent không bắt bu�
 
 Tài liệu này thay mục 6 bước 1 của `AGENT_ARCHITECTURE.md` ở **đúng một** điều kiện: "không kém luật". Các điều kiện khác ở đó giữ nguyên, gồm hơn ngẫu nhiên ít nhất 10 điểm. Đổi **trước khi** có bất kỳ số nào của Constrained Agent. Kết quả và các cổng G1–G6 đã công bố của POC cũ giữ nguyên.
 
+**Cập nhật cùng ngày:** Owner tạm dừng TASK 25 trước khi bước 1a, 1b, 1c bắt đầu. Cả ba bước là `NOT_RUN`. Hướng ưu tiên mới: `evaluation/task26/PROPOSAL.md`.
+
 ## 1. Ba mục tiêu, ba câu trả lời riêng
 
 | Mục tiêu | Đạt khi | Không đạt thì |
