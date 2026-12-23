@@ -163,6 +163,7 @@ Nhánh được chọn vẫn là **B2** (45,0%, cao nhất).
 - **S04, quên tên hoặc nơi lưu:** đây là nhóm duy nhất mà cả 6 kết quả SLM (3 nhánh × 2 model) đều hơn luật: 22,2% đến 55,6%, trong khi luật được 0/6 ca. Nhóm này chỉ có 6 ca và được chọn ra **sau khi đã thấy kết quả**, nên chỉ là mô tả.
 - **H so với B2 ở nhóm phải lập kế hoạch, model 9B:** +12,5 điểm [1,4; 26,4]. Đây là so sánh phụ, một trong nhiều so sánh, không hiệu chỉnh cho việc so sánh nhiều lần. H cũng **kém** B2 ở các ca còn lại: −9,3 điểm [−20,4; −0,9]. Với 4B, chênh lệch ở nhóm lập kế hoạch là +4,2 [−8,3; 15,3].
 - **Chấm nới (`lenient`), góc nhìn có lợi nhất cho H:** ở nhóm phải lập kế hoạch, H đạt 72,2% (4B) và 83,3% (9B), luật đạt 62,5%. Tức là H hay đưa được file đúng ra danh sách, nhưng kèm file thừa hoặc kết luận sai. Tính tổng thể, H ngang luật với 4B (75,6% so với 75,0%) và thấp hơn với 9B (71,7%). Các chênh lệch này chưa tính khoảng tin cậy.
+  - **Đính chính (sau phân tích lỗi):** cụm "kèm file thừa" không đúng với H 9B ở nhóm này: 0,15 file thừa mỗi lượt, luật 0,17. Lý do trượt là hỏi quá một câu, kết luận sai hoặc hiểu sai. Xem `ERROR_ANALYSIS.md` mục 4. Số liệu không đổi.
 - Ở câu đơn giản (S01), nút bấm đã đúng 6/6 ca, nên AI không còn gì để cải thiện.
 
 ## 6. Phương án kết hợp
