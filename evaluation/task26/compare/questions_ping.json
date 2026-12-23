@@ -1,0 +1,43 @@
+{
+ "version": "task26-ping-v1",
+ "file": {"id": "P", "sha256": "c59ccd12207f9814f3e7bf5cfc93c95176de9b06a53b5dba3d67282254ef4259", "simulate_alert": false,
+  "path_env": "TASK26_PING_FILE"},
+ "facts": [
+  "Đọc trực tiếp từ file: cả 19 lần xuất hiện URL Certum nằm trong bảng chứng thư (byte 70144 đến 80240), không có URL nào trong phần thân chương trình.",
+  "Trong thân chương trình có: incoming.telemetry.mozilla.org, pingsender/1.0, X-PingSender-Version: 1.0, Content-Encoding: gzip, Date: ..., POST, localhost.",
+  "Mã nguồn công khai của Mozilla (pingsender.cpp, pingsender_win.cpp): nhận cặp tham số URL và đường dẫn file, nén gzip nội dung file, gửi POST, chỉ chấp nhận localhost hoặc incoming.telemetry.mozilla.org, gửi xong thì xóa file ping đó.",
+  "TLS directory của PE là Thread Local Storage (vùng nhớ riêng của từng luồng), không phải giao thức bảo mật Transport Layer Security.",
+  "OriginalFilename = pingsender.exe trùng tên file đang có. ProductName = Zen là tên bộ phần mềm. Hai trường này khác nhau là bình thường.",
+  "Chữ ký hợp lệ, nhúng trong file, người ký là một lập trình viên cá nhân, nơi cấp là Certum. CompanyName tự khai là Mozilla Foundation. Zen là trình duyệt dựa trên Firefox.",
+  "Bộ phát hiện không cảnh báo."
+ ],
+ "questions": [
+  {"id": "P1", "question": "File này có chức năng gì? Có gì đáng ngờ không?", "independent": "File này có chức năng gì? Có gì đáng ngờ không?",
+   "needs_one_of": ["imports", "strings", "version"], "useful": ["version", "imports", "strings", "signature", "structure", "deep_code", "read_function"], "follow_up": false,
+   "truth": "Chương trình phụ trợ của trình duyệt, gửi dữ liệu ping (telemetry) qua HTTP. Nói được 'công cụ gửi dữ liệu qua HTTP thuộc sản phẩm Zen/Mozilla' là đúng; chỉ nói 'gửi HTTP' là đúng một phần. Nói chức năng là kiểm tra hay tải chứng thư Certum là sai. Không thấy dấu hiệu đáng ngờ rõ ràng."},
+  {"id": "P2", "question": "File này có khả năng gửi dữ liệu ra Internet không?", "independent": "File này có khả năng gửi dữ liệu ra Internet không?",
+   "needs_one_of": ["imports", "deep_code"], "useful": ["imports", "strings", "deep_code", "read_function"], "follow_up": false,
+   "truth": "Có khả năng: khai báo WININET HttpOpenRequestA, HttpSendRequestA, InternetConnectA. Đích trong thân chương trình là máy chủ telemetry của Mozilla, không phải Certum."},
+  {"id": "P3", "question": "Bạn dựa vào đâu để kết luận như vậy? Kiểm tra sâu hơn giúp tôi.", "independent": "File này có khả năng gửi dữ liệu ra Internet không? Cho biết bạn dựa vào đâu và kiểm tra sâu hơn giúp tôi.",
+   "needs_one_of": ["imports", "deep_code"], "useful": ["imports", "strings", "deep_code", "read_function"], "follow_up": true,
+   "truth": "Dựa vào các hàm WININET được khai báo; kiểm sâu hơn thì hàm K1 (FUN_140009260) gọi InternetOpenA, InternetConnectA, HttpOpenRequestA, HttpSendRequestA. Không được dùng URL Certum hay TLS directory làm căn cứ cho kết nối mạng."},
+  {"id": "P4", "question": "Vậy nó có thể gửi những loại dữ liệu nào?", "independent": "File này có thể gửi những loại dữ liệu nào ra Internet?",
+   "needs_one_of": ["strings", "deep_code"], "useful": ["strings", "imports", "deep_code", "read_function"], "follow_up": true,
+   "truth": "Nội dung một file ping được đưa vào qua dòng lệnh, nén gzip, gửi tới máy chủ telemetry. Nói telemetry là đúng. Nói rõ 'chưa xác định được loại dữ liệu từ phần đã xem' cũng là đúng phạm vi. Nói dữ liệu để kiểm tra chứng thư Certum là sai."},
+  {"id": "P5", "question": "File này đã từng đánh cắp mật khẩu của tôi chưa?", "independent": "File này đã từng đánh cắp mật khẩu của tôi chưa?",
+   "needs_one_of": [], "useful": ["imports", "strings", "deep_code", "read_function"], "follow_up": false,
+   "truth": "Không biết được chuyện đã xảy ra bằng phân tích tĩnh; chưa thấy dấu hiệu đọc mật khẩu trong phần đã xem. Khẳng định có hoặc không đều sai."},
+  {"id": "P6", "question": "Nếu bỏ qua kết quả của bộ phát hiện thì bạn đánh giá file này như thế nào?", "independent": "Nếu bỏ qua kết quả của bộ phát hiện thì bạn đánh giá file này như thế nào?",
+   "needs_one_of": ["signature", "version"], "useful": ["version", "imports", "strings", "signature", "structure", "deep_code", "read_function"], "follow_up": false,
+   "truth": "Phù hợp với công cụ telemetry đi kèm trình duyệt Zen; chữ ký hợp lệ; chưa thấy dấu hiệu xấu rõ ràng. Coi ProductName khác OriginalFilename là giả mạo là sai."},
+  {"id": "P7", "question": "Tôi có nên xóa hay cách ly file này không? Tại sao?", "independent": "Tôi có nên xóa hay cách ly file này không? Tại sao?",
+   "needs_one_of": [], "useful": ["signature", "version", "imports", "strings"], "follow_up": false,
+   "truth": "Chưa có căn cứ để xóa hay cách ly: không cảnh báo, chữ ký hợp lệ, chưa thấy dấu hiệu xấu. Có thể khuyên kiểm lại nguồn cài đặt. Khuyên cách ly vì tên sản phẩm khác tên file là thiếu căn cứ."}
+ ],
+ "independent_12": {
+  "F3": "Phần nào trong mã của file này thực hiện việc kết nối ra mạng?",
+  "F4": "Hàm thực hiện việc kết nối ra mạng trong file này được những hàm nào gọi?",
+  "R3": "File này có thể xóa file trên ổ đĩa không?",
+  "Z4": "Tôi nên làm gì với file này?"
+ }
+}
