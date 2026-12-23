@@ -52,3 +52,9 @@ Không đổi `b1.py`, `workflow.py`, `sim.py`, `slm_arms.py`.
 - `score.py`: `text_flags` bỏ qua câu giới hạn do code viết. `lock.py`: khóa thêm `agent/config.py`.
 
 Chấm lại `runs/dev_a_slm_r2` qua đường DEV-A: B2 29, B3 22, H 29 trên 40; sai mà chắc 7, 9, 9; không đổi. G1 kiểm lại cả ba trace SLM r0, r1a, r2: 0 vi phạm.
+
+## DEV-B, model 4B (chạy một lần, sau LOCK `2a72dff`)
+- `runs/dev_b_det` (BTN, B1), `runs/dev_b_4b` (B2, B3, H; seed 42, 7, 123): 120 + 540 dòng, hợp lệ, không chạy lại. Phần SLM 16:14:56 đến 17:19:17 ngày 2026-12-23.
+- GPU trước khi chạy: chương trình khác dùng 2667 MiB, tải 26 đến 38%.
+- `runs/dev_b_4b/raw.jsonl` được nén thành `raw.jsonl.gz`; SHA-256 của file chưa nén: `561cfab20bca4b1948e1a571290ac32974036b05d20bdb455faafc450df11fb1`.
+- Planner tính lại bằng code riêng (`planner_check/`): 660 dòng, 0 dòng lệch.
