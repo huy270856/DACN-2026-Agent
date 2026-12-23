@@ -58,3 +58,17 @@ Chấm lại `runs/dev_a_slm_r2` qua đường DEV-A: B2 29, B3 22, H 29 trên 4
 - GPU trước khi chạy: chương trình khác dùng 2667 MiB, tải 26 đến 38%.
 - `runs/dev_b_4b/raw.jsonl` được nén thành `raw.jsonl.gz`; SHA-256 của file chưa nén: `561cfab20bca4b1948e1a571290ac32974036b05d20bdb455faafc450df11fb1`.
 - Planner tính lại bằng code riêng (`planner_check/`): 660 dòng, 0 dòng lệch.
+
+## DEV-B, model 9B (chạy sau khi 4B trượt G2, G3, G6; một lần, cùng LOCK)
+- Model `qwen3.5:9b` Q4_K_M, digest `56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90`. Ollama 0.40.16 trước và sau khi tải, và sau khi chạy.
+- Đo độ trễ trước đó: `runs/dev_a_9b_lat` (2 ca DEV-A, 3 nhánh, 3 seed, 40 lần gọi). Trung vị một lần gọi: hiểu câu 3,75 giây, chọn bước 2,74 giây; lâu nhất 4,25 giây. Không dùng để chấm.
+- `runs/dev_b_9b` (B2, B3, H; seed 42, 7, 123): 540 dòng, hợp lệ, không chạy lại, 17:34 đến 18:56 ngày 2026-12-23. 1669 lần gọi, không kể lần khởi động; lâu nhất 5,19 giây. Prompt, khóa bước và dữ liệu giống 4B.
+- GPU trước khi nạp 9B: chương trình khác dùng 933 MiB, tải 6%. Model chiếm 6,39 GB, trong đó 5,60 GB ở VRAM, phần còn lại trên CPU. Không so trực tiếp tốc độ với 4B.
+- Phân tích riêng, cùng `runs/dev_b_det`: `runs/dev_b_9b_analysis.json`.
+- `runs/dev_b_9b/raw.jsonl` được nén thành `raw.jsonl.gz`; SHA-256 của file chưa nén: `33da961f3a70292d00fee048f8b4dbae027a6bdf2847e11242f349946a0184a5`.
+- Planner tính lại bằng code riêng: 660 dòng, 0 dòng lệch. Gán nhãn lỗi 9B: `NOT_DONE`.
+
+## Bộ test đầy đủ, sau khi đã có kết quả 9B
+- `python -m pytest -q -rs` trên cả thư mục làm việc: **2237 passed, 0 failed, 7 skipped**, 106 subtests passed. Riêng TASK 25 có 104 test; test các nhánh SLM dùng client giả (`MOCK_LLM`).
+- Bỏ qua bằng `--ignore` hai file chưa commit của POC khác, `evaluation/ember2024_poc/tests_final.txt` và `evaluation/local_ai_poc/tests_final.txt`: pytest tưởng là doctest và không đọc được vì là UTF-16.
+- 7 test bỏ qua: 2 cần Qwen chạy thật, 2 do `ReOpenFile` trả lỗi trên máy này, 1 do `ws2_32.dll` đã đổi theo Windows Update, 1 cần quyền tạo symlink, 1 test 512 MiB phải bật riêng.

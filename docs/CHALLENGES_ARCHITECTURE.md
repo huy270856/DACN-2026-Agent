@@ -173,3 +173,14 @@ Mỗi mục: Task · Vấn đề · Bằng chứng · Quyết định/hướng x
   - Tiến trình chạy ở Low integrity nên Windows chặn ghi ra ngoài scratch. Đây là kiểm soát tiến trình, KHÔNG phải sandbox cấp OS, và mạng không bị chặn.
   - AI không đọc mã. Chọn hàm và chuỗi hành vi là quy tắc tất định, phù hợp với kết quả TASK 11C.
 - **Trạng thái:** RESOLVED về hợp đồng. Chặn mạng của tiến trình con vẫn OPEN, cần tường lửa hoặc AppContainer.
+
+## A21. SLM không hơn luật ở việc hiểu câu và chọn bước cho trợ lý sự cố
+- **Task:** 25, 2026-12-23.
+- **Vấn đề:** hướng dự kiến là để SLM hiểu tiếng Việt và tự chọn công cụ, code giữ quyền kiểm soát. Trên 60 ca giả lập, SLM hiểu câu kém luật ở nhóm ngôn ngữ (4B −18,9 điểm [−36,7; −1,1]; 9B −14,4 [−33,3; 3,3]), và để SLM tự chọn bước không hơn quy trình cố định ở nhóm cần lập kế hoạch (−13,9 điểm với cả hai model). Đổi sang model lớn hơn không đổi kết quả cổng.
+- **Bằng chứng:** `evaluation/task25/REPORT.md`, hai file phân tích trong `evaluation/task25/runs/`.
+- **Đề xuất, chờ Owner quyết:** không đưa AI vào trợ lý, đi theo hướng luật (B1). B1 cũng chưa đạt ngưỡng sản phẩm (53,3% thành công, 29,2% sai mà chắc).
+- **Bài học:**
+  - Khóa hành động bằng code giữ được an toàn (0 vi phạm) nhưng không làm câu trả lời đúng hơn.
+  - Quy trình cố định cũng có trần: ở 9/60 ca, không bản hiểu câu mở lượt trung thực nào giúp nó đạt. Cần đo trần này trước khi quy lỗi cho model.
+- **Giới hạn:** câu do AI viết, dữ liệu giả lập, chưa có người dùng thật.
+- **Trạng thái:** OPEN (negative result trên DEV).
