@@ -25,7 +25,8 @@ def git(*a):
 def hashes():
     """LF-normalised, so a CRLF checkout gives the same value."""
     out = {f"evaluation/task25/{n}": sha((HERE / n).read_bytes().replace(b"\r\n", b"\n")) for n in SOURCES}
-    out["agent/planner.py"] = sha((HERE.parents[1] / "agent/planner.py").read_bytes().replace(b"\r\n", b"\n"))
+    for n in ("agent/planner.py", "agent/config.py"):
+        out[n] = sha((HERE.parents[1] / n).read_bytes().replace(b"\r\n", b"\n"))
     return out
 
 
@@ -39,6 +40,18 @@ def read_lock():
     if bad:
         raise SystemExit(f"LOCK BROKEN: {bad}")
     return lock
+
+
+RUNTIME = ("digest", "ollama", "temperature", "num_ctx", "think", "num_gpu")
+
+
+def runtime_problems(lock, info, seeds, second_digest=None):
+    """What differs between this model runtime and LOCK. `second_digest` names the registered 9B model."""
+    want = dict(lock["model"], **({"digest": second_digest} if second_digest else {}))
+    bad = [f"{k}: {info[k]!r}, LOCK has {want[k]!r}" for k in RUNTIME if info[k] != want[k]]
+    if list(seeds) != lock["seeds"]:
+        bad.append(f"seeds: {list(seeds)}, LOCK has {lock['seeds']}")
+    return bad
 
 
 if __name__ == "__main__":

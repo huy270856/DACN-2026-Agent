@@ -213,3 +213,6 @@ Trace thô (prompt, phản hồi, audit) lưu ở `evaluation/task25/runs/<run_i
   8. Quy trình chung (B1, B2, H) tự so tên gần đúng sau khi tìm chính xác không ra. B3 không có bước này, nên B3 − B2 gồm cả khác biệt đó. Hàm `name_contains` vẫn so chính xác.
   9. Mọi nhánh SLM: code bỏ trường mà SLM không trích dẫn được chữ có thật trong câu.
   10. Vòng chỉnh thứ hai của B1 làm sau khi đã có prompt B2/B3, bằng câu dev tự nghĩ, không dựa vào output của SLM. Bản B1 đầu tiên có trước mọi prompt.
+  11. Hai khác biệt nữa giữa B3 và quy trình chung, do review nêu, giữ nguyên và chỉ ghi nhận: B3 (và phần vòng lặp của H) không quét lại file đã biết kết quả từ lịch sử hoặc lượt trước, còn quy trình chung thì có thể; khi người dùng nói "không phải file này", code của quy trình chung tự loại file cũ, còn B3 phải tự loại.
+  12. `text_flags` không tính câu giới hạn cố định của công cụ `check_activity`, vì câu đó do code viết.
+  13. Cổng so trên giá trị chưa làm tròn, sai số cho phép 1e-9. Kết quả chính thức cần đúng một lần chạy cho mỗi (nhánh, ca, seed) và một digest model duy nhất.

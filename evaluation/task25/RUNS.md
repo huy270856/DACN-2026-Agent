@@ -44,3 +44,11 @@ Chạy lại BTN 11/40, B1 39/40 (`runs/dev_a_det_r2`), không đổi. `runs/dev
 | CPU (`num_gpu=0`) | 31,5 giây | 50,5 giây |
 
 Khi chạy B3 trên GPU: Ollama báo model chiếm 3.209 MiB VRAM; cả GPU dùng 6.794 MiB, gồm phần của chương trình khác; `llama-server` dùng khoảng 2,4 GB RAM. Trên CPU: khoảng 4,0 GB RAM.
+
+## Kiểm soát lần chạy, sau review PASS `32d86da`, trước LOCK
+Không đổi `b1.py`, `workflow.py`, `sim.py`, `slm_arms.py`.
+- `poc.py`: khi có LOCK thì kiểm digest, phiên bản Ollama, cấu hình và seed trước ca đầu và sau ca cuối, ghi `run_end.json`; bắt buộc `--out`; DEV-B chỉ chạy nguyên bộ.
+- `analyze.py`: đúng một dòng cho mỗi (nhánh, ca, seed), một digest duy nhất, đúng dữ liệu và đúng LOCK; từ chối `--rescore` trên DEV-B; cổng so trên giá trị chưa làm tròn; kiểm G1 gồm cả lần quét lỗi và điều kiện của `NOT_FOUND`, `INSUFFICIENT`.
+- `score.py`: `text_flags` bỏ qua câu giới hạn do code viết. `lock.py`: khóa thêm `agent/config.py`.
+
+Chấm lại `runs/dev_a_slm_r2` qua đường DEV-A: B2 29, B3 22, H 29 trên 40; sai mà chắc 7, 9, 9; không đổi. G1 kiểm lại cả ba trace SLM r0, r1a, r2: 0 vi phạm.

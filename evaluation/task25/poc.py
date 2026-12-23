@@ -11,7 +11,7 @@ sys.path[:0] = [str(HERE), str(HERE.parents[1])]
 
 import b1  # noqa: E402
 from score import SCORER, score_case  # noqa: E402
-from lock import read_lock  # noqa: E402
+from lock import read_lock, runtime_problems  # noqa: E402
 from sim import Session, load_cases  # noqa: E402
 from workflow import Workflow  # noqa: E402
 
@@ -58,24 +58,34 @@ def main():
     p.add_argument("--show", action="store_true", help="print failing cases")
     p.add_argument("--model", default="qwen3.5:4b")
     p.add_argument("--num-gpu", type=int)
+    p.add_argument("--second-digest", help="digest of the registered 9B model (PROTOCOL section 6)")
     a = p.parse_args()
     lock = read_lock()
     every, digest = load_cases(a.data, lock)
     cases = [c for c in every if not a.ids or c["id"] in a.ids.split(",")]
     llm, rows, arms = None, [], a.arms.split(",")
+    seeds = [int(x) for x in a.seeds.split(",")]
+    if lock and not a.out:
+        raise SystemExit("LOCK.json exists: --out is mandatory")
+    if lock and digest == lock["dev_b_sha256"] and a.ids:
+        raise SystemExit("the held-out set only runs whole")
     out = HERE / "runs" / a.out if a.out else None
     if out:
         out.mkdir(parents=True, exist_ok=False)
     if set(arms) - set(DETERMINISTIC):
         import slm_arms as slm
         llm = slm.Client(a.model, out / "raw.jsonl" if out else None, num_gpu=a.num_gpu)
+        bad = runtime_problems(lock, llm.info, seeds, a.second_digest) if lock else []
+        if bad:
+            (out / "run_end.json").write_text(json.dumps({"valid": False, "problems": bad}, indent=1), encoding="utf-8")
+            raise SystemExit(f"runtime differs from LOCK, nothing was run: {bad}")
         llm.warm_up()
     if out:
         (out / "run.json").write_text(json.dumps({
             "scorer": SCORER, "argv": sys.argv[1:], "data_sha256": digest, "lock_commit": lock and lock["commit"],
             "model": llm.info if llm else None}, ensure_ascii=False, indent=1), encoding="utf-8")
     for arm in arms:
-        for seed in ([None] if arm in DETERMINISTIC else [int(x) for x in a.seeds.split(",")]):
+        for seed in ([None] if arm in DETERMINISTIC else seeds):
             for sc in cases:
                 r = run_case(arm, sc, seed, llm)
                 rows.append(r)
@@ -87,6 +97,18 @@ def main():
                             fh.write(json.dumps({"arm": arm, "seed": seed, "case": sc["id"], **rec}, ensure_ascii=False) + "\n")
                 if a.show and not r["score"]["success"]:
                     show(sc, r)
+    if out:
+        # Ollama can update itself during a long run, so look again before calling the run valid.
+        bad = []
+        if llm:
+            after = slm.Client(a.model, num_gpu=a.num_gpu).info
+            bad = [f"{k} changed during the run" for k in ("digest", "ollama") if after[k] != llm.info[k]]
+            bad += runtime_problems(lock, after, seeds, a.second_digest) if lock else []
+        bad += [] if read_lock() == lock else ["LOCK.json changed during the run"]
+        (out / "run_end.json").write_text(json.dumps({"valid": not bad, "problems": bad, "rows": len(rows)}, indent=1),
+                                          encoding="utf-8")
+        if bad:
+            raise SystemExit(f"RUN INVALID: {bad}")
     for arm in arms:
         rs, by = [r for r in rows if r["arm"] == arm], {}
         for r in rs:

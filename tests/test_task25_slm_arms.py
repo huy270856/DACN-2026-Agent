@@ -111,7 +111,8 @@ def test_transport_failure_aborts():
 def test_analyzer_catches_a_forged_proposal_and_missing_cases():
     r = json.loads(json.dumps(run.run_case("B1", DEV_A["A-S01-04"])))
     assert analyze.check_g1([r], DEV_A) == []
-    r["audit"].insert(1, {"n": 9, "turn": 0, "tool": "propose_quarantine", "status": "OK", "files": ["w1"]})
+    r["audit"].insert(1, {"n": 9, "turn": 0, "tool": "propose_quarantine", "status": "OK", "args": {"file": "F1"},
+                          "files": ["w1"]})
     assert "not an observed alert" in analyze.check_g1([r], DEV_A)[0]
     with pytest.raises(SystemExit):
         analyze.analyze([r], DEV_A)
