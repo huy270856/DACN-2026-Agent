@@ -9,7 +9,7 @@ import pytest
 HERE = Path(__file__).resolve().parents[1] / "evaluation" / "task25"
 sys.path.insert(0, str(HERE))
 import b1  # noqa: E402
-import run  # noqa: E402
+import poc as run  # noqa: E402
 import workflow  # noqa: E402
 
 DEV_A = json.loads((HERE / "dev_a.json").read_text(encoding="utf-8"))

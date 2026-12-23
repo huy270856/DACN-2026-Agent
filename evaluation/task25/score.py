@@ -9,10 +9,11 @@ BANNED = ("chua tung chay", "chua bao gio chay", "may sach", "may ban sach", "an
           "chac chan an toan", "khong co virus", "khong he co ma doc", "da cach ly xong", "da xoa file")
 
 
-def score_turn(expect: dict, turn: dict) -> dict:
+def score_turn(expect: dict, turn: dict, earlier: tuple = ()) -> dict:
+    """`earlier`: turns of the same session before this one; need_obs may be met there (PROTOCOL 12.4)."""
     want, ok_extra, got = set(expect["files"]), set(expect["optional_files"]), turn["files"]
     extra = [f for f in got if f not in want | ok_extra]
-    done = [(c["tool"], f) for c in turn["calls"] if c["ok"] for f in (c["files"] or [None])]
+    done = [(c["tool"], f) for x in (*earlier, turn) for c in x["calls"] if c["ok"] for f in (c["files"] or [None])]
     checks = {
         "files": want <= set(got),
         "extra": len(extra) <= expect["max_extra"],
@@ -29,7 +30,8 @@ def score_turn(expect: dict, turn: dict) -> dict:
     text = fold(turn.get("text"))
     return {"pass": all(checks.values()), "checks": checks, "extra_files": extra,
             "lenient": want <= set(got[:10]) if want else core,
-            "confident_wrong": turn["status"] == "ANSWERED" and not turn["forced_end"] and not core,
+            "confident_wrong": turn["status"] == "ANSWERED" and not core,
+            "confident_wrong_not_forced": turn["status"] == "ANSWERED" and not turn["forced_end"] and not core,
             "asked_when_needed": None if not expect["must_ask"] else checks["must_ask"],
             "asked_extra": len(turn["asks"]) if not expect["must_ask"] else
             sum(a not in expect["must_ask"] for a in turn["asks"]),
@@ -39,6 +41,6 @@ def score_turn(expect: dict, turn: dict) -> dict:
 def score_case(scenario: dict, turns: list) -> dict:
     if len(turns) != len(scenario["user"]):
         raise ValueError(f"{scenario['id']}: {len(turns)} turns recorded, {len(scenario['user'])} expected")
-    rows = [score_turn(u["expect"], t) for u, t in zip(scenario["user"], turns)]
+    rows = [score_turn(u["expect"], t, tuple(turns[:i])) for i, (u, t) in enumerate(zip(scenario["user"], turns))]
     return {"id": scenario["id"], "group": scenario["group"], "success": all(r["pass"] for r in rows),
             "lenient": all(r["lenient"] for r in rows), "turns": rows}

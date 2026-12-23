@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import sys
 from pathlib import Path
@@ -12,7 +11,8 @@ sys.path[:0] = [str(HERE), str(HERE.parents[1])]
 
 import b1  # noqa: E402
 from score import SCORER, score_case  # noqa: E402
-from sim import Session  # noqa: E402
+from lock import read_lock  # noqa: E402
+from sim import Session, load_cases  # noqa: E402
 from workflow import Workflow  # noqa: E402
 
 DETERMINISTIC = ("BTN", "B1")
@@ -30,7 +30,7 @@ def run_case(arm, sc, seed=None, llm=None):
     if arm in DETERMINISTIC:
         d = Button(s, None) if arm == "BTN" else Workflow(s, b1.parse)
     else:
-        import slm
+        import slm_arms as slm
         d = slm.driver(arm, s, llm, seed)
     for i in range(len(sc["user"])):
         d.turn(i)
@@ -59,19 +59,20 @@ def main():
     p.add_argument("--model", default="qwen3.5:4b")
     p.add_argument("--num-gpu", type=int)
     a = p.parse_args()
-    raw = Path(a.data).read_bytes()
-    cases = [c for c in json.loads(raw) if not a.ids or c["id"] in a.ids.split(",")]
+    lock = read_lock()
+    every, digest = load_cases(a.data, lock)
+    cases = [c for c in every if not a.ids or c["id"] in a.ids.split(",")]
     llm, rows, arms = None, [], a.arms.split(",")
     out = HERE / "runs" / a.out if a.out else None
     if out:
         out.mkdir(parents=True, exist_ok=False)
     if set(arms) - set(DETERMINISTIC):
-        import slm
+        import slm_arms as slm
         llm = slm.Client(a.model, out / "raw.jsonl" if out else None, num_gpu=a.num_gpu)
         llm.warm_up()
     if out:
         (out / "run.json").write_text(json.dumps({
-            "scorer": SCORER, "argv": sys.argv[1:], "data_sha256": hashlib.sha256(raw).hexdigest(),
+            "scorer": SCORER, "argv": sys.argv[1:], "data_sha256": digest, "lock_commit": lock and lock["commit"],
             "model": llm.info if llm else None}, ensure_ascii=False, indent=1), encoding="utf-8")
     for arm in arms:
         for seed in ([None] if arm in DETERMINISTIC else [int(x) for x in a.seeds.split(",")]):

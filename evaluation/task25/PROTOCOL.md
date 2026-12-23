@@ -202,3 +202,14 @@ Trace thô (prompt, phản hồi, audit) lưu ở `evaluation/task25/runs/<run_i
 - 2026-12-23, trước khi đóng băng: sửa theo 4 lỗi High của review (chấm đậu câu trả lời rỗng, thứ tự và cách chọn file, tính độc lập của DEV-B, phạm vi lỗi `HARNESS`), 2 lỗi Medium, và 16 điểm mơ hồ do dev nêu. Chưa có số liệu nào tại thời điểm này.
 - 2026-12-23, trước commit đầu của B1: review soát nhãn DEV-B một lần. Sửa nhãn hoặc giờ tạo file ở 3 ca (chi tiết công bố sau LOCK). SHA-256 cuối cùng của DEV-B: `4b3156aab3805a6e6bfa71f14ba0f2c14389e32b2cfc934b314fc7f34f7e4964`. Từ đây không sửa nữa.
 - Giới hạn đã biết: ca công cụ luôn lỗi có thể đạt bằng `INSUFFICIENT` mà chưa thử quét, vì lược đồ không có điều kiện "phải thử".
+- 2026-12-23, sau hai vòng chỉnh trên DEV-A, **trước LOCK** và trước khi bất kỳ nhánh nào chạy DEV-B. Lúc này đã có số DEV-A. Các điểm dưới đây làm rõ cách đo, không đổi ngưỡng cổng nào:
+  1. `confident_wrong` đếm **cả** câu trả lời `forced_end` có `status` là `ANSWERED`, đúng như chữ ở mục 7. Con số không tính `forced_end` được báo kèm, không dùng cho cổng.
+  2. "Đúng từng trường khi hiểu câu" là `NOT_MEASURED` trên DEV-B, vì lược đồ không có đáp án từng trường.
+  3. BTN không bị giới hạn 8 bước, vì quét 20 file cần 7 lần gọi. Cửa sổ 24 giờ của nút là đúng 24 giờ, không nới.
+  4. `need_obs` đạt khi quan sát đã thực hiện thành công trong lượt này **hoặc lượt trước** của cùng phiên.
+  5. Code xếp file trong mọi câu trả lời theo thứ tự mới nhất trước, kể cả khi SLM viết `finish`.
+  6. B3 cũng mở đầu bằng một lần gọi hiểu câu, cùng prompt với B2; tốn thời gian, không tốn bước. Câu đáp của người dùng ở B3 được đưa vào ghi chú bước, không gọi hiểu câu lại.
+  7. Khóa bước riêng của B3: chỉ mở `propose_quarantine` khi đã hiểu là người dùng yêu cầu; chỉ mở `ask_user` khi còn điều chưa rõ.
+  8. Quy trình chung (B1, B2, H) tự so tên gần đúng sau khi tìm chính xác không ra. B3 không có bước này, nên B3 − B2 gồm cả khác biệt đó. Hàm `name_contains` vẫn so chính xác.
+  9. Mọi nhánh SLM: code bỏ trường mà SLM không trích dẫn được chữ có thật trong câu.
+  10. Vòng chỉnh thứ hai của B1 làm sau khi đã có prompt B2/B3, bằng câu dev tự nghĩ, không dựa vào output của SLM. Bản B1 đầu tiên có trước mọi prompt.

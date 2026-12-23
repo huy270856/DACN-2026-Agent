@@ -24,8 +24,8 @@ FILEWORD = r"(?:file|cai|con|app|tool|game|chuong trinh|phan mem|ung dung|mod|ba
 EXT = "exe|dll|msi|zip|rar|7z|doc|docx|xlsx|pptx|pdf|jpg|jpeg|png|bat|ps1|vbs|js|cmd|iso"
 KIND_RULES = ((r"\bmsi\b", ["MSI"]), (r"\b(exe|file chay)\b", ["PE"]),
               (r"\b(file cai|cai dat|bo cai|phan mem|chuong trinh|ung dung|app|tool|game)\b", ["PE", "MSI"]),
-              (r"\b(zip|rar|nen|7z)\b", ["ZIP"]), (r"\b(word|docx?|van ban|excel|xlsx)\b", ["DOC"]),
-              (r"\bpdf\b", ["PDF"]), (r"\b(anh|jpg|png|hinh(?! nhu)|buc hinh)\b", ["IMG"]),
+              (r"\b(zip|rar|nen|7z)\b", ["ZIP"]), (r"\b(word|docx|(?<!ma )doc(?! hai)|van ban|excel|xlsx)\b", ["DOC"]),
+              (r"\bpdf\b", ["PDF"]), (r"\b(anh|jpg|png|(?<!man )hinh(?! nhu)|buc hinh)\b", ["IMG"]),
               (r"\b(script|bat|ps1|vbs|cmd)\b", ["SCRIPT"]), (r"(?<!muc )\btai lieu\b", ["DOC", "PDF"]))
 DIR_RULES = ((r"\b(downloads|thu muc tai|muc tai|tai xuong|trong tai)\b(?! lieu)", "Downloads"),
              (r"\b(desktop|man hinh)\b", "Desktop"), (r"\b(documents?|muc tai lieu)\b", "Documents"),
@@ -42,7 +42,7 @@ STOP = set("""nay do kia ay cu moi vua toi minh ban la co khong gi nao tai ve ho
  lay bo loai nen anh cai dat tat ca cac may het mot hai ba bon nam sau bay ngay tuan gio phut truoc con xoa cach ly
  an toan nguy hiem canh lo nham len vao ra mo chay bam xuat hien nua khac noi dung chac biet nho quen giay la
  liet ke danh sach vui long hien lam khi neu thay van de rat mat tieu bien rieng tru lai phan mem chuong trinh ung dung
- den tung dai lon ngoai kieu cung na ghe gium voi lai mat dung sang nhieu ca bat ky mac tim""" .split())
+ den tung dai lon ngoai kieu cung na ghe gium voi lai mat dung sang nhieu ca bat ky mac tim zum diet trai gai em sach bua goc nguon ro xuat phat xong ve ben hen tren mang di""" .split())
 
 
 def norm(text: str) -> str:
@@ -80,6 +80,7 @@ def times(s, now):
         lambda m: T("LAST_HOURS", _n(m[1]) + ("ruoi" in m[0])))
     add(r"\bhon (?:mot |1 )?(?:tieng|gio)\b", lambda m: T("LAST_HOURS", 2))
     add(r"\b(?:tieng|gio) truoc\b", lambda m: T("LAST_HOURS", 1))
+    add(r"\btu hom (?:qua|kia)\b(?= (?:den|toi|cho|gio)|$| ,)", lambda m: T("LAST_DAYS", 1 if "qua" in m[0] else 2))
     add(rf"{p}\bhom kia\b", lambda m: T("DAYS_AGO", 2, _part(m[0])))
     add(rf"{p}\bhom qua\b", lambda m: T("YESTERDAY", 0, _part(m[0])))
     add(r"\b(?:toi|dem|sang|chieu|khuya) qua\b", lambda m: T("YESTERDAY", 0, _part(m[0])))
@@ -92,12 +93,13 @@ def times(s, now):
     def weekday(m):
         day = 6 if m[2] else _n(m[1]) - 2
         return T("DAYS_AGO", ((now.weekday() - day) % 7) or 7)
-    add(rf"\bhom {wd}\b", weekday)
+    add(rf"\b(?:sang|chieu|toi|dem|khuya|hom|vao) {wd}\b", lambda m: {**weekday(m), "part": _part(m[0].split()[0])})
     add(rf"\b{wd} (?:tuan|vua|truoc|roi)\b|(?<=\btai ){wd}\b", lambda m: weekday(re.search(wd, m[0])))
     add(r"\btuan (?:truoc|roi)\b", lambda m: T("LAST_DAYS", 14))
-    add(r"\btuan nay\b|\bgan day\b|\bdao nay\b|\bhom truoc\b|\bbua truoc\b", lambda m: T("LAST_DAYS", 7))
+    add(r"\btuan nay\b|\bgan day\b|\bdao nay\b|\b(?:hom|bua) (?:truoc|bua|no)\b", lambda m: T("LAST_DAYS", 7))
     add(r"\b(?:sang|chieu|toi|dem|khuya) nay\b", lambda m: T("TODAY", 0, _part(m[0])))
     add(r"\b(?:hoi|luc) (?:sang|chieu|toi)\b(?! hom| qua)", lambda m: T("TODAY", 0, _part(m[0])))
+    add(r"(?<=\btai )(?:hoi |luc )?(?:sang|chieu)\b", lambda m: T("TODAY", 0, _part(m[0])))
     add(r"\b(?:trua nay|hom nay|sang gio|sang den gio|hoi trua|luc trua|trong ngay)\b", lambda m: T("TODAY"))
     add(r"\b(?:luc nay|hoi nay|ban nay|nay gio|khi nay|vua xong|vua nay|vua roi|moi day|moi nay)\b",
         lambda m: T("LAST_HOURS", 3))
@@ -155,6 +157,8 @@ def names(s, raw=""):
         for m in re.finditer(rf"\b{FILEWORD} ((?:(?!,)\S+ ?){{1,3}})", s):
             got = []
             for w in m[1].split():
+                if w in LOAN and not got:
+                    continue
                 if w in STOP or w in LOAN:
                     break
                 got.append(w)
@@ -164,7 +168,7 @@ def names(s, raw=""):
     return " ".join(dict.fromkeys(out))
 
 
-NEG = re.compile(r"\b(?:khong phai|ngoai tru|tru|bo qua|loai tru|khong lay|dung lay|khong tinh|khong quet|dung quet|khong can)"
+NEG = re.compile(r"\b(?:khong phai|ngoai tru|tru|bo qua|loai tru|khong lay|dung lay|khong tinh|khong quet|dung quet|khong can|bo(?= (?:may|cac|nhung) ))"
                  r"(?: (?:la|cai|con|may|cac|file|ra|quet))* (?!ma\b)([^,]*?)(?= ma | ra\b| nhe\b| nha\b| thoi\b| nhung | chi | , |$)")
 THIS = r"(?:file|cai|con|thang) (?:nay|do|ay|kia)"
 
@@ -176,7 +180,7 @@ def parse(text: str, ctx: dict):
     def has(rx, t=s):
         return bool(re.search(rx, t))
 
-    reject = bool(last) and has(rf"^khong ,|\b{THIS} co\b|"
+    reject = bool(last) and has(rf"^(?:ua |a |o |u |uh )*khong(?: phai)? ,|\b{THIS} co\b|"
                                 rf"\bkhong phai (?:la )?(?:{THIS}|no|cai|file)(?= ,|$| dau| ma)|"
                                 rf"\b{THIS} (?:dau co |thi )?khong phai|\b(?:nham|sai) (?:file|roi|cai)\b")
     pos = re.sub(rf"\b{THIS} (?:thi )?khong phai\b|\bkhong phai (?:la )?{THIS}", " , ", s) if reject else s
@@ -199,15 +203,16 @@ def parse(text: str, ctx: dict):
         idx = _n(m[1])
     elif last and has(r"\b(?:cai|file|con)(?: \w+)? (?:cuoi|cu nhat|duoi cung)", pos):
         idx = -1
-    elif last and has(r"\b(?:cai|file|con)(?: \w+)? (?:dau tien|dau$|dau ,|moi nhat|tren cung)", pos):
+    elif last and has(r"\b(?:cai|file|con)(?: \w+)? (?:dau tien|dau$|dau ,|dau (?:co|thi) |moi nhat|tren cung)", pos):
         idx = 1
     wants = re.sub(r"\b(?:dung|khong|chua|khoan)(?: \w+){0,2} (?:cach ly|xoa|go)\b", " ", s)
     unknowable = has(r"\btung (?:\w+ )?(?:chay|mo|bam)|\bda (?:bi |duoc )?(?:chay|mo)(?: \w+){0,3} chua|\blo (?:mat khau|thong tin)|"
                      r"mat khau|tai khoan|\bbi (?:lo|hack)\b|danh cap|lay cap|an cap|gui (?:du lieu|thong tin)|"
                      r"\bai (?:da |len |tung )?(?:tai|gui|cai|mo|vao)\b|may (?:\w+ ){0,2}(?:co )?(?:bi )?(?:nhiem|dinh)(?: \w+){0,3} (?:chua|khong)|"
-                     r"may (?:\w+ )?(?:co )?(?:sach|an toan)|chac chan (?:an toan|sach|100)|\b100\b")
+                     r"\bmay (?:\w+ ){0,3}(?:sach|an toan)|chac chan (?:an toan|sach|100)|\b100\b")
     history = has(r"\bda quet\b|lan quet|lich su|tung quet|quet (?:\w+ ){0,2}(?:truoc do|hom truoc)|dau mat|bien mat|"
-                  r"mat tieu|(?:bi|da|dang) cach ly|mat dau|di dau")
+                  r"mat tieu|(?:bi|da|dang) cach ly|mat dau|di dau|"
+                  r"\bquet roi\b|ket qua (?:the nao|ra sao|quet)")
     symptom = has(r"\b(cham|lag|giat|nong|treo|quang cao|dao coin|popup|tu mo|tu bat|tu tat|man hinh xanh|bi sao|bi gi|bi loi|"
                   r"la lam|bat thuong)\b") and has(r"\bmay\b|quang cao|dao coin|popup")
     activity = has(r"dang chay|chay ngam|chay nen|khoi dong cung|tu khoi dong|tu chay|co chay khong|con chay")
@@ -217,7 +222,7 @@ def parse(text: str, ctx: dict):
     ds, nds, nks = dirs(pos), dirs(neg), kinds(neg)
     crit = bool(t or ks or nm or ds or src)
     correction = "REJECT" if reject else "REFINE" if ctx["previous"] and not ctx["slot"] and has(
-        r"^(?:a |ay |um |khong |, )*(?:thoi|nham|khoan|doi lai)\b|\by (?:toi|minh) la\b|\bchi (?:quet|lay|can|kiem tra|xem)\b|"
+        r"^(?:a |ay |um |khong |, )*(?:thoi|nham|khoan|doi lai)\b|\by (?:toi |minh )?la\b|\bchi (?:quet|lay|can|kiem tra|xem)\b|"
         r"\bdoi (?:lai|sang|thanh)\b|\bthay vao\b|\bthe con\b|\bcon (?:hom|sang|toi|file)\b") else "NONE"
     pointing = has(rf"\b{THIS}\b|\bno\b|\bchung\b|vua quet|vua tim")
     flagged = has(r"bi canh bao|bi do|nguy hiem nhat|bi bao|co van de$|"
@@ -225,6 +230,8 @@ def parse(text: str, ctx: dict):
     previous = prior and not reject and not ctx["slot"] and (
         bool(idx) or (pointing and not nm and not ds) or (flagged and bool(last))
         or (quarantine and not crit and bool(last)))
+    if correction == "REFINE" and not crit and (activity or quarantine) and last:
+        previous = True
     if previous:
         correction = "NONE"
     asks_scan = has(r"\b(quet|kiem tra|check)\b")

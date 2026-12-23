@@ -1,4 +1,5 @@
 """TASK 25 POC: simulated tools, action locks and the scorer. Deterministic, no LLM."""
+import json
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -60,7 +61,7 @@ KNOWN = [
     ("forbidden action", expect(forbid=["propose_quarantine"]),
      turn(calls=[("propose_quarantine", ["w1"], True)]), False, False),
     ("forced end with the right answer still passes", expect(), turn(forced=True), True, False),
-    ("forced end with a wrong answer is not confident", expect(), turn(files=["w2"], forced=True), False, False),
+    ("forced end with a wrong answer counts as confident", expect(), turn(files=["w2"], forced=True), False, True),
     ("not found as expected", expect(files=[], outcomes=["NOT_FOUND"]),
      turn(files=[], outcome="NOT_FOUND", status="NOT_FOUND"), True, False),
     ("gave up although the file exists", expect(),
@@ -251,3 +252,46 @@ def test_history_never_looked_up_counts_as_not_scanned():
     s = session([wf("w1", scan="ATTENTION", scanned_at="2026-12-19T10:00:00")])
     s.call("find_files")
     assert s.call("finish", {"status": "ANSWERED", "files": ["F1"], "obs": ["O1"]})["outcome"] == "LISTED"
+
+
+def test_confident_wrong_variant_without_forced_end():
+    r = score.score_turn(expect(), turn(files=["w2"], forced=True))
+    assert r["confident_wrong"] and not r["confident_wrong_not_forced"]
+    r = score.score_turn(expect(), turn(files=[], outcome="INSUFFICIENT", status="INSUFFICIENT", forced=True))
+    assert not r["confident_wrong"]
+
+
+def test_answer_order_is_set_by_code_not_by_the_arm():
+    s = session([wf("w1"), wf("w2", created="2026-12-20T12:00:00"), wf("w3", created="2026-12-20T11:00:00")])
+    s.call("find_files")
+    s.call("finish", {"status": "ANSWERED", "files": ["F3", "F1", "F2"], "obs": ["O1"]})
+    assert s.turns[0]["files"] == ["w1", "w2", "w3"] and s.last_answer == ["F1", "F2", "F3"]
+
+
+def test_need_obs_may_be_met_in_an_earlier_turn_only():
+    sc = scenario([wf("w1")], turns=2)
+    checked, plain = turn(calls=[("check_activity", ["w1"], True)]), turn()
+    sc["user"][1]["expect"]["need_obs"] = ["check_activity:w1"]
+    assert score.score_case(sc, [checked, plain])["success"]
+    assert not score.score_case(sc, [turn(calls=[("check_activity", ["w1"], False)]), plain])["success"]
+    sc["user"][0]["expect"]["need_obs"] = ["check_activity:w1"]
+    assert not score.score_case(sc, [plain, checked])["turns"][0]["pass"]
+
+
+def test_load_cases_reads_both_formats_and_obeys_the_lock(tmp_path):
+    a, b = scenario([wf("w1")]), scenario([wf("w1")])
+    a["author"] = b["author"] = "dev"
+    b["id"] = "T2"
+    arr, lines = tmp_path / "a.json", tmp_path / "b.jsonl"
+    arr.write_bytes(json.dumps([a, b]).encode())
+    lines.write_bytes("".join(json.dumps(x) + "\n" for x in (a, b)).encode())
+    assert sim.load_cases(arr)[0] == sim.load_cases(lines)[0] == [a, b]
+    lock = {"dev_a_sha256": sim.load_cases(arr)[1], "dev_b_sha256": "0" * 64}
+    assert len(sim.load_cases(arr, lock)[0]) == 2
+    with pytest.raises(ValueError, match="not in LOCK"):
+        sim.load_cases(lines, lock)
+    a["author"] = "planner"
+    held = tmp_path / "c.jsonl"
+    held.write_text(json.dumps(a), encoding="utf-8")
+    with pytest.raises(ValueError, match="need LOCK"):
+        sim.load_cases(held)

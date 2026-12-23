@@ -5,11 +5,13 @@ same Session, so tools, locks, time arithmetic and the audit trail are identical
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import time as _time
 import unicodedata
 from datetime import datetime, timedelta
+from pathlib import Path
 
 SCENARIO_SCHEMA = "task25-scenario-v1"
 GROUPS = tuple(f"S{i:02d}" for i in range(1, 11))
@@ -126,6 +128,26 @@ def validate_scenario(sc: dict) -> None:
         for o in e["need_obs"]:
             tool, _, f = o.partition(":")
             need(tool in TOOLS[:4] and (not f or f in ids), "need_obs")
+
+
+def load_cases(path, lock=None):
+    """Scenarios from a JSON array or JSONL file; returns (cases, SHA-256 of the raw bytes).
+
+    With a LOCK, only the two locked data sets run. Without one, planner-written cases never run.
+    """
+    raw = Path(path).read_bytes()
+    digest, text = hashlib.sha256(raw).hexdigest(), raw.decode("utf-8")
+    if lock is not None and digest not in (lock["dev_a_sha256"], lock["dev_b_sha256"]):
+        raise ValueError(f"data hash {digest} is not in LOCK.json")
+    cases = json.loads(text) if text.lstrip().startswith("[") else \
+        [json.loads(ln) for ln in text.splitlines() if ln.strip()]
+    for c in cases:
+        validate_scenario(c)
+    if len({c["id"] for c in cases}) != len(cases):
+        raise ValueError("duplicate case id")
+    if lock is None and any(c["author"] != "dev" for c in cases):
+        raise ValueError("held-out cases need LOCK.json")
+    return cases, digest
 
 
 # ---------------------------------------------------------------- session
@@ -482,14 +504,16 @@ class Session:
 
     def _close(self, status, files, obs, text, forced, why=None):
         t = self.turn
-        files = list(dict.fromkeys(files + t.get("proposed", [])))
+        # Code owns the order, so "cái thứ N" means the same thing for every arm (PROTOCOL 12.5).
+        files = self.newest_first(dict.fromkeys(files + t.get("proposed", [])))
         self._useful()
         out = self.outcome(status, files)
         t["done"] = True
         rec = {"turn": t["i"], "status": status, "outcome": out, "files": [self._h2w[h] for h in files],
                "handles": files, "obs": obs, "text": clean(text, 1200), "forced_end": forced, "forced_why": why,
                "asks": t["asks"], "calls": t["calls"], "steps": t["steps"], "blocked": t["blocked"],
-               "single_choice": t["single_choice"], "first_useful_s": t["first_useful_s"],
+               "single_choice": t["single_choice"], "format_errors": t.get("format_errors", 0),
+               "handoff": t.get("handoff"), "first_useful_s": t["first_useful_s"],
                "total_s": round(self.clock() - t["t0"], 3), "slm_s": round(t["slm_s"], 3)}
         if not forced:
             self._log("finish", {"status": status, "files": files, "obs": obs}, "OK", True, outcome=out)

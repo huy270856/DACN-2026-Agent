@@ -249,7 +249,7 @@ class Workflow:
             u = merge(self.prev, u)
         listed = s.last_answer or ([s.context] if s.context else [])
         self.prev = u
-        if u["previous"] and listed and u["correction"] != "REJECT":
+        if u["previous"] and listed and u["correction"] == "NONE":
             return self._act(u, self._narrow(u, listed))
         if s.context and not s.last_answer and not has_criteria(u) and u["intent"] != "SYMPTOM":
             return self._act(u, [s.context])
