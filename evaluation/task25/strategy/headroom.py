@@ -16,6 +16,8 @@ C = json.loads(raw)
 for c in C:                                      # JSON lists back to the tuples env.py compares
     c["u"] = {k: tuple(v) if isinstance(v, list) else v for k, v in c["u"].items()}
     c["reply"]["u"] = {k: tuple(v) if isinstance(v, list) else v for k, v in c["reply"]["u"].items()}
+    for x in c["files"].values():
+        x["facts"] = tuple(x["facts"])
     for w in c["want"]:
         w["need"] = [tuple(x) for x in w["need"]]
 GROUPS = list(dict.fromkeys(c["group"] for c in C))
@@ -118,3 +120,4 @@ if "--cases" in sys.argv:
         i = c["id"]
         if not R["RULE"][i] or not R["RULE*"][i]:
             print(i, "RULE", int(R["RULE"][i]), "RULE*", int(R["RULE*"][i]), rules[i]["path"], "| BEST", [x[:2] for x in short[i][2].log] + [short[i][1]])
+print("twin pairs with BOTH cases passed, of %d:" % (len(C) // 2), {n: sum(d[i] == 1 and d[i[:-1] + "B"] == 1 for i in d if i[-1] == "A") for n, d in R.items() if n != "RANDOM"})
