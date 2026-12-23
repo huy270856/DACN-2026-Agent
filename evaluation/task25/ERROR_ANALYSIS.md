@@ -9,7 +9,7 @@
 2. **Không có một lỗi đơn lẻ nào để vá.** Sửa hoàn hảo riêng một loại trường chỉ đưa B2 lên 45,6–54,4%.
 3. **Con số 83% so với 63% không chứng minh AI hơn luật.** Nó đến từ 5 ca, trong đó chỉ 2 ca đạt khi chấm chặt.
 4. **Benchmark có thể có lợi cho luật** (cùng một họ AI viết cả luật và câu thử), dù không tìm thấy dấu hiệu lộ đề. Bằng chứng về hướng lệch này còn yếu. Khoảng cách trên câu của người thật chưa biết.
-5. **AI tự chọn bước nên dừng.** Cho sẵn bản hiểu câu đúng, nó vẫn chỉ đạt 52,8%, so với 85,0% của quy trình cố định (`oracle/RESULT.md`). Fine-tune chỉ đáng cân nhắc cho phần hiểu câu, và chỉ sau khi có câu của người thật.
+5. **AI tự chọn bước nên dừng.** Cho sẵn bản hiểu câu đúng với quy trình cố định, nó đạt 52,8%; tính rộng tay nhất là 61,1%. Quy trình cố định đạt 85,0% (`oracle/RESULT.md`). Fine-tune chỉ đáng cân nhắc cho phần hiểu câu, và chỉ sau khi có câu của người thật.
 
 ## 2. Luật đúng, AI sai
 26/32 ca luật đúng có ít nhất một lần AI sai. Input, kết quả đúng, trả lời thực tế và lý do của từng ca: `planner_check/error_analysis/CASES.md`.

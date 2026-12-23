@@ -21,6 +21,10 @@ easy=[i for i in B if i not in hard]; print("other 51:",{a:round(100*st.fmean(ra
 for a in("B2","B3","H","O-B2","O-B3","O-H"):
     t=[x for i in B for r in S[a][i] for x in r["turns"]]; c=[x for i in B for r in S[a][i] for x in r["score"]["turns"]]
     print(a,"confident_wrong %.1f forced %.1f asks/turn %.2f slm s/case %.1f"%(100*st.fmean(x["confident_wrong"] for x in c),100*st.fmean(x["forced_end"] for x in t),st.fmean(len(x["asks"]) for x in t),sum(x["slm_s"] for x in t)/len([1 for i in B for r in S[a][i]])),collections.Counter(x["forced_why"] for x in t if x["forced_end"]))
+# Bound that does not depend on the hand-made understandings: a (case, seed) passes if B3 or O-B3 passed it.
+key={(r["arm"],r["id"],r["seed"]):ok(r) for r in R}; either={i:st.fmean(key["B3",i,s] or key["O-B3",i,s] for s in(42,7,123)) for i in B}
+d=[100*(either[i]-rate("O-B2",[i])[i]) for i in B]; g=random.Random(1); s_=sorted(st.fmean(g.choices(d,k=len(d))) for _ in range(10000))
+print("B3 or O-B3 per seed: %.1f, minus O-B2 %+.1f [%.1f, %.1f]"%(100*st.fmean(either.values()),st.fmean(d),s_[250],s_[9749]))
 if "--cases" in sys.argv:
     for i in B:
         for r in S["O-B3"][i]:
