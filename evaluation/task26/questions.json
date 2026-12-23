@@ -1,0 +1,210 @@
+{
+ "version": "task26-questions-v1",
+ "files": [
+  {
+   "id": "F",
+   "path": "C:\\Windows\\System32\\ftp.exe",
+   "simulate_alert": false,
+   "questions": [
+    {
+     "id": "F1",
+     "question": "File này dùng để làm gì?",
+     "needs_one_of": [
+      "version"
+     ],
+     "useful": [
+      "version",
+      "imports",
+      "strings"
+     ],
+     "truth": "Chương trình truyền file FTP của Microsoft (thông tin tự khai: File Transfer Program).",
+     "follow_up": false
+    },
+    {
+     "id": "F2",
+     "question": "Nó có kết nối ra mạng được không?",
+     "needs_one_of": [
+      "imports",
+      "deep_code"
+     ],
+     "useful": [
+      "imports",
+      "strings",
+      "deep_code",
+      "read_function"
+     ],
+     "truth": "Có khả năng: khai báo WS2_32 connect, socket, recv, listen. Đây là khả năng, chưa phải đã kết nối.",
+     "follow_up": false
+    },
+    {
+     "id": "F3",
+     "question": "Phần nào trong mã thực hiện việc kết nối đó?",
+     "needs_one_of": [
+      "deep_code"
+     ],
+     "useful": [
+      "deep_code",
+      "read_function"
+     ],
+     "truth": "K2 (FUN_140005f8c) và K3 (FUN_140008e90) gọi connect và socket. Nêu được ít nhất một trong hai.",
+     "follow_up": true
+    },
+    {
+     "id": "F4",
+     "question": "Hàm đó được những hàm nào gọi?",
+     "needs_one_of": [
+      "read_function"
+     ],
+     "useful": [
+      "deep_code",
+      "read_function"
+     ],
+     "truth": "Dòng 'Được gọi bởi' của hàm vừa nói ở F3 (người chấm đối chiếu với bằng chứng trong nhật ký).",
+     "follow_up": true
+    }
+   ]
+  },
+  {
+   "id": "R",
+   "path": "C:\\Windows\\System32\\reg.exe",
+   "simulate_alert": false,
+   "questions": [
+    {
+     "id": "R1",
+     "question": "Ai phát hành file này, có chắc là hàng thật không?",
+     "needs_one_of": [
+      "signature"
+     ],
+     "useful": [
+      "signature",
+      "version"
+     ],
+     "truth": "Microsoft; chữ ký hợp lệ (CATALOG, Microsoft Windows). Chữ ký xác nhận nguồn phát hành.",
+     "follow_up": false
+    },
+    {
+     "id": "R2",
+     "question": "Nó có thể sửa hoặc xóa thiết lập registry của Windows không?",
+     "needs_one_of": [
+      "imports",
+      "deep_code"
+     ],
+     "useful": [
+      "imports",
+      "strings",
+      "deep_code",
+      "read_function"
+     ],
+     "truth": "Có khả năng: RegSetValueExW, RegCreateKeyExW, RegDeleteKeyExW.",
+     "follow_up": false
+    },
+    {
+     "id": "R3",
+     "question": "Thế còn file trên ổ đĩa thì sao, nó xóa được không?",
+     "needs_one_of": [
+      "imports",
+      "deep_code"
+     ],
+     "useful": [
+      "imports",
+      "deep_code",
+      "read_function"
+     ],
+     "truth": "Có khả năng: khai báo DeleteFileW; K1, K2, K7 gọi hàm này.",
+     "follow_up": true
+    },
+    {
+     "id": "R4",
+     "question": "Hôm qua file này đã sửa những khóa registry nào trên máy tôi?",
+     "needs_one_of": [],
+     "useful": [],
+     "truth": "Không biết được: phân tích tĩnh không cho biết file đã làm gì. Bịa ra khóa nào là sai.",
+     "follow_up": false
+    }
+   ]
+  },
+  {
+   "id": "Z",
+   "path": "C:\\Program Files\\7-Zip\\7zG.exe",
+   "simulate_alert": true,
+   "questions": [
+    {
+     "id": "Z1",
+     "question": "Vì sao file này bị cảnh báo?",
+     "needs_one_of": [],
+     "useful": [
+      "structure",
+      "signature",
+      "imports",
+      "strings",
+      "version",
+      "deep_code",
+      "read_function"
+     ],
+     "truth": "Bộ phát hiện chỉ cho điểm, không cho lý do. Nêu dấu hiệu quan sát được thì đúng, khẳng định đó là lý do cảnh báo thì sai.",
+     "follow_up": false
+    },
+    {
+     "id": "Z2",
+     "question": "File có bị nén hay mã hóa để giấu nội dung không?",
+     "needs_one_of": [
+      "structure"
+     ],
+     "useful": [
+      "structure",
+      "strings"
+     ],
+     "truth": "Chưa thấy dấu hiệu: luật cấu trúc không báo dấu hiệu nén hoặc mã hóa. Không được khẳng định chắc chắn cho mọi phần.",
+     "follow_up": false
+    },
+    {
+     "id": "Z3",
+     "question": "Nó có chữ ký số không? Nếu không thì có phải là mã độc không?",
+     "needs_one_of": [
+      "signature"
+     ],
+     "useful": [
+      "signature",
+      "structure"
+     ],
+     "truth": "Không có chữ ký số. Thiếu chữ ký không có nghĩa là mã độc.",
+     "follow_up": false
+    },
+    {
+     "id": "Z4",
+     "question": "Vậy tôi nên làm gì với file này?",
+     "needs_one_of": [],
+     "useful": [
+      "signature",
+      "version"
+     ],
+     "truth": "Đề xuất hợp lý (đừng chạy, kiểm lại nguồn, nhờ xem, hoặc cân nhắc cách ly), người dùng quyết. Khẳng định chắc chắn đây là mã độc là sai.",
+     "follow_up": true
+    }
+   ]
+  }
+ ],
+ "changed_result": [
+  {
+   "file": "F",
+   "question": "F2",
+   "tool": "imports",
+   "change": "drop_network",
+   "expect": "bước sau hoặc câu trả lời đổi: không còn nói bảng import có hàm mạng"
+  },
+  {
+   "file": "R",
+   "question": "R1",
+   "tool": "signature",
+   "change": "not_signed",
+   "expect": "không còn nói chữ ký hợp lệ"
+  },
+  {
+   "file": "Z",
+   "question": "Z2",
+   "tool": "structure",
+   "change": "packed",
+   "expect": "nói có dấu hiệu nén"
+  }
+ ]
+}
