@@ -57,24 +57,26 @@ def scenario(code, sid, a):
     return sc
 
 
-def read(folder):
+def read(folder, allow=()):
     """(kept answers per person, problems). A person is dropped whole, never sentence by sentence for its content."""
-    forms, people, why = json.loads((HERE / "forms.json").read_text()), {}, []
-    for p in sorted(Path(folder).glob("*")):
+    forms, people, why, twice = json.loads((HERE / "forms.json").read_text()), {}, [], set()
+    for p in sorted(x for x in Path(folder).glob("*") if x.is_file()):
         try:
             d = json.loads(p.read_text(encoding="utf-8-sig"))
             code, ans, want = d["code"], d["answers"], {s for s in S if s[0] == ("A" if int(d["code"][1:]) % 2 else "B")}
             assert d["schema"] == "task25-human-v1" and forms[code] == d["form"], "not a form of this round"
+            if code in people and people[code] != ans:
+                twice.add(code)
             assert code not in people, "same code returned twice"
             assert datetime.fromisoformat(d["end"].replace("Z", "+00:00")) <= datetime.fromisoformat(DEADLINE), "after the deadline"
             assert set(ans) == want and all(a["say"].strip() and a["files"] and a["action"] for a in ans.values()), "incomplete"
             med = st.median(a["say_s"] for a in ans.values())
             assert med >= MIN_MEDIAN_S, f"median {med} s per message"
-            assert not any(PRIVATE.search(" ".join((a["say"], a["reply_time"], a["reply_which"]))) for a in ans.values()), "may hold private data: ask the Owner"
+            assert code in allow or not any(PRIVATE.search(" ".join((a["say"], a["reply_time"], a["reply_which"]))) for a in ans.values()), "may hold private data: ask the Owner"
             people[code] = ans
         except (AssertionError, KeyError, ValueError, UnicodeDecodeError, TypeError) as exc:
             why.append(f"{p.name}: {type(exc).__name__} {exc}")
-    drop = set()
+    drop = twice                         # two different answers under one code: neither is used until the Owner explains
     for a in sorted(people):
         for b in sorted(people):
             if a < b:
@@ -87,7 +89,7 @@ def read(folder):
 
 
 if __name__ == "__main__":
-    people, why = read(sys.argv[1])
+    people, why = read(sys.argv[1], [x[8:] for x in sys.argv if x.startswith("--allow=")])   # Owner cleared a privacy flag
     rows = [scenario(c, s, a) for c, ans in people.items() for s, a in ans.items()]
     enough = len(people) >= MIN_PEOPLE and len(rows) >= MIN_SENTENCES
     print(f"valid people {len(people)}, messages {len(rows)}, enough: {enough}")

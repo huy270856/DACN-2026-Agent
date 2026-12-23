@@ -23,15 +23,17 @@ def report(rows):
     for r in rows:
         if r["arm"] == "B2":
             b2[r["id"]].append(r["score"]["success"])
+    other = {r["id"] for r in rows if r["outcomes"] == ["INSUFFICIENT"]}
     diff = {i: 100 * (st.fmean(b2[i]) - b1[i]) for i in b1}
     per = collections.defaultdict(list)
     for i, d in diff.items():
         per[i.split("-")[1]].append(d)
     lo, hi = ci(per)
     d = st.fmean(diff.values())
+    known = [d for i, d in diff.items() if i not in other]      # without the coarse "OTHER" label
     cw = {a: 100 * st.fmean(t["confident_wrong"] for r in rows if r["arm"] == a for t in r["score"]["turns"][-1:]) for a in ("B1", "B2")}
     return {"messages": len(b1), "people": len(per), "B1": round(100 * st.fmean(b1.values()), 1), "B2": round(100 * st.fmean(st.fmean(v) for v in b2.values()), 1),
-            "diff": round(d, 1), "ci95_by_person": [round(lo, 1), round(hi, 1)], "confident_wrong": {k: round(v, 1) for k, v in cw.items()},
+            "diff": round(d, 1), "without_OTHER": {"messages": len(known), "diff": round(st.fmean(known), 1) if known else None}, "ci95_by_person": [round(lo, 1), round(hi, 1)], "confident_wrong_last_turn": {k: round(v, 1) for k, v in cw.items()},
             "per_person_diff": {k: round(st.fmean(v), 1) for k, v in sorted(per.items())},
             "branch": "AI_AT_LEAST_RULES" if d >= -1e-9 else "AI_BELOW_RULES"}
 
@@ -43,7 +45,11 @@ if __name__ == "__main__":
     if not test and hashlib.sha256(raw).hexdigest() != json.loads((HERE / "FROZEN.json").read_text())["sha256"]:
         sys.exit("the human set differs from FROZEN.json")
     cases = [json.loads(x) for x in raw.decode("utf-8").splitlines()]
-    out = PRIVATE / ("selftest_run" if test else "run_001")
+    name = "selftest" if test else "run"
+    old = sorted(PRIVATE.glob(name + "_0*"))
+    if not test and any((o / "result.json").exists() for o in old):
+        sys.exit("the human set already has its one run")
+    out = PRIVATE / f"{name}_{len(old) + 1:03d}"          # a crashed attempt keeps its own folder
     out.mkdir(exist_ok=False)
     llm = slm.Client("qwen3.5:4b", out / "raw.jsonl")
     bad = runtime_problems(lock, llm.info, lock["seeds"])
@@ -55,7 +61,7 @@ if __name__ == "__main__":
         for arm, seeds in (("B1", [None]), ("B2", lock["seeds"])):
             for seed in seeds:
                 for c in cases:
-                    rows.append(run_case(arm, c, seed, llm))
+                    rows.append({**run_case(arm, c, seed, llm), "outcomes": c["user"][-1]["expect"]["outcomes"]})
                     fh.write(json.dumps(rows[-1], ensure_ascii=False) + "\n")
     bad = runtime_problems(lock, slm.Client("qwen3.5:4b").info, lock["seeds"])
     res = {"valid": not bad, "problems": bad, **report(rows)}

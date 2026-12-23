@@ -14,8 +14,8 @@ Với câu do người thật viết, B2 (AI 4B hiểu câu, bước cố địn
 
 ## 3. Biểu mẫu
 - 24 tình huống: bộ A (P1, P3, P5, P7) và bộ B (P2, P4, P6, P8), mỗi người 12 tình huống, thứ tự khác nhau. Mỗi máy giả lập có 8 đến 9 file.
-- Người tham gia thấy bảng file, dấu ★ và một câu nêu sự việc. **Không có câu mẫu.** Các lựa chọn về việc cần làm chỉ hiện **sau khi** đã gửi tin nhắn, và tin nhắn không sửa được nữa.
-- Tình huống nói tiếp (A07, A08, B07, B08): lượt đầu là câu cố định do Planner viết, người tham gia chỉ thấy câu trả lời của trợ lý. Các câu cố định này được thử trước với cả hai nhánh.
+- Người tham gia thấy bảng file, dấu ★ và một câu nêu sự việc. **Không có câu mẫu.** Phần 1 gõ đủ 12 tin nhắn. Phần 2 mới hỏi câu trả lời khi trợ lý hỏi lại (bảng vẫn che điều đã quên), rồi mới hiện đủ bảng và các lựa chọn. Tin nhắn không sửa được sau khi gửi.
+- Tình huống nói tiếp (A07, A08, B07, B08): lượt đầu là câu cố định do Planner viết, người tham gia chỉ thấy câu trả lời của trợ lý. Các câu cố định này được thử với cả hai nhánh trước khi khóa tập câu.
 - Tình huống do AI (Planner) viết. Câu chữ của người tham gia vì vậy độc lập, nhưng **tình huống thì không**.
 
 ## 4. Đáp án
@@ -34,7 +34,7 @@ Người viết tự chọn file mình nói tới và việc mình muốn, trư�
 Các quy tắc còn lại giữ nguyên `task25-score-v1`. Không ai sửa đáp án sau khi khóa. Đáp án "Điều khác" thô, nên báo kèm kết quả khi bỏ nhóm này.
 
 ## 5. Biểu mẫu hợp lệ
-`collect.py` quyết định trước khi chạy nhánh nào và không in nội dung câu. Bỏ cả biểu mẫu, không bỏ lẻ từng câu, khi: thiếu câu; sai phiên bản; nộp sau hạn; trung vị thời gian gõ dưới 8 giây mỗi câu; hai người trùng nhau trên 3 câu dài từ 4 từ trở lên (cả hai để riêng, hỏi Owner); có vẻ chứa thông tin riêng tư (hỏi Owner). Báo cáo ghi số biểu mẫu bị bỏ và lý do.
+`collect.py` quyết định trước khi chạy nhánh nào và không in nội dung câu. Bỏ cả biểu mẫu, không bỏ lẻ từng câu, khi: thiếu câu; sai phiên bản; nộp sau hạn; trung vị thời gian gõ dưới 8 giây mỗi câu; một mã có hai bản khác nhau (bỏ cả hai, hỏi Owner); hai người trùng nhau trên 3 câu dài từ 4 từ trở lên (cả hai để riêng, hỏi Owner); có vẻ chứa thông tin riêng tư (hỏi Owner). Báo cáo ghi số biểu mẫu bị bỏ và lý do.
 
 ## 6. Chạy và quyết định
 1. Đủ người và câu, hoặc tới hạn: `collect.py --freeze` khóa tập câu bằng SHA-256. Có nhiều hơn 60 câu hợp lệ thì dùng hết.
@@ -47,7 +47,7 @@ Các quy tắc còn lại giữ nguyên `task25-score-v1`. Không ai sửa đáp
 | B2 − B1 < 0 | Đánh giá fine-tune có khắc phục được không, theo loại lỗi, chi phí và thời gian còn lại, rồi Owner quyết định |
 | Dưới 5 người hoặc dưới 60 câu hợp lệ khi hết hạn | Tạm dừng thử nghiệm. Không chạy nhánh nào trên phần đã thu |
 
-Báo kèm khoảng tin cậy 95% bootstrap theo người, `confident_wrong`, kết quả từng người. Với 60 câu, sai số khoảng ±18 điểm: đây là quy tắc chọn hướng, **không** phải bằng chứng nhánh nào tốt hơn.
+Báo kèm khoảng tin cậy 95% bootstrap theo người, `confident_wrong` ở lượt cuối (lượt của người thật), kết quả từng người. Với 60 câu, sai số khoảng ±18 điểm: đây là quy tắc chọn hướng, **không** phải bằng chứng nhánh nào tốt hơn.
 
 ## 7. Giữ độc lập với dữ liệu huấn luyện
 - Câu của người thật **không bao giờ** vào dữ liệu huấn luyện, câu mẫu trong prompt, từ điển của luật hay khuôn sinh dữ liệu tổng hợp.
@@ -56,4 +56,4 @@ Báo kèm khoảng tin cậy 95% bootstrap theo người, `confident_wrong`, k�
 - File trả về, tập câu và trace nằm ở `.tmp/task25_human/`, không commit, không gửi đi đâu. Git chỉ giữ mã, SHA-256 và số tổng hợp.
 
 ## 8. Sửa đổi
-(chưa có)
+- 2026-12-23, **trước khi phát biểu mẫu nào**, theo review: (1) câu hỏi lại được trả lời khi bảng còn che điều đã quên; (2) tách hai phần để các lựa chọn không gợi từ cho tin nhắn sau; (3) `run.py` báo thêm số khi bỏ nhóm "Điều khác"; (4) một mã có hai bản khác nhau thì không tự chọn bản nào.

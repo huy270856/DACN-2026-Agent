@@ -46,6 +46,21 @@ def test_bad_forms_are_dropped_whole(tmp_path):
     assert list(people) == ["P1"] and len(why) == 7
 
 
+def test_privacy_flag_can_be_cleared_and_two_versions_are_not_picked_from(tmp_path):
+    (tmp_path / "sub").mkdir()
+    put(tmp_path, "7.json", answer("P7", say="so cua toi 0912345678"))
+    put(tmp_path, "a.json", answer("P1")); put(tmp_path, "b.json", answer("P1", say_s=30)); put(tmp_path, "c.json", answer("P2")); put(tmp_path, "d.json", answer("P2"))
+    assert sorted(collect.read(tmp_path)[0]) == ["P2"]
+    assert sorted(collect.read(tmp_path, ["P7"])[0]) == ["P2", "P7"]
+
+
+def test_only_other_gives_insufficient_alone():
+    for action in ("CHECK", "LIST", "QUARANTINE", "ACTIVITY", "HISTORY", "OTHER"):
+        for code in ("P1", "P2"):
+            for s, a in answer(code, action)["answers"].items():
+                assert (collect.scenario(code, s, a)["user"][-1]["expect"]["outcomes"] == ["INSUFFICIENT"]) == (action == "OTHER")
+
+
 def test_copied_forms_are_both_set_aside(tmp_path):
     a, b = answer("P1"), answer("P3")
     for s in list(a["answers"])[:4]:
