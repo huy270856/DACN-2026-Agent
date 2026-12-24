@@ -195,6 +195,9 @@ def texty(s):
             and len(re.findall(r"[a-z][A-Z][a-z]?[^a-zA-Z]", s)) <= 2)
 
 
+CATEGORY_NAMES = tuple(c for c, _ in CATEGORIES)
+
+
 def search(data, terms, page):
     pe = Pe(data)
     pe.finish()
@@ -216,7 +219,8 @@ def search(data, terms, page):
             nice = bool(cat or texty(text))
             program = region in PROGRAM
             if low:
-                ok = any(t in text.lower() or (cat and t == cat.lower()) for t in low)
+                # A category name in capitals asks for that category only: DOMAIN does not match the word "DomainAdmins".
+                ok = any(cat == raw if raw in CATEGORY_NAMES else t in text.lower() for raw, t in zip(terms, low))
             else:
                 ok = program and nice and (region != "CODE_SECTION" or bool(cat) or (len(text) >= 12 and " " in text))
             if ok:
