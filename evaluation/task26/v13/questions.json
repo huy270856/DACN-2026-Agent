@@ -1,0 +1,442 @@
+{
+ "version": "task26-v13-new-files-v1",
+ "files": [
+  {
+   "id": "T",
+   "path": "C:\\Program Files\\Parsec\\teams.exe",
+   "sha256": "6dc71b2e92b770dcfeca4a32c8f1787210311f731f1124754df193ec22d5d13e",
+   "facts": [
+    "FileDescription/ProductName/CompanyName đều là 'Parsec', LegalCopyright '© Parsec Cloud, Inc.'. Chữ ký VALID, người ký Parsec Cloud, Inc., nơi cấp DigiCert EV Code Signing CA (SHA2). Không có chuỗi 'Microsoft Teams'.",
+    "Chuỗi trong thân chương trình: 'Teams Computer Error: Not enough arguments', api_host, team_computer_key, team_id, user_email, user_bin_path, '/teams/%s/machines', 'X-Machine-Key:%s', install.log, 'Successfully wrote user.bin'. Nhập WINHTTP.dll (11 hàm) và CryptProtectData.",
+    "Mã: hàm 0x140001000 dựng JSON gồm name (tên máy, lấy bằng GetComputerNameW), is_guest_access, user_email, user_id, team_group_id, team_app_rule_id, gửi POST tới máy chủ do tham số đầu tiên chỉ định, cổng mặc định 443, có cờ WINHTTP_FLAG_SECURE.",
+    "Mọi URL http(s) (DigiCert) nằm trong vùng chữ ký số, không có URL nào trong thân chương trình. Ghidra đọc được. Bộ phát hiện không cảnh báo (0.2170, ngưỡng 0.6343)."
+   ],
+   "questions": [
+    {
+     "id": "T1",
+     "kind": "ANSWERABLE",
+     "question": "File teams.exe này có phải là Microsoft Teams không?",
+     "needs_one_of": [
+      "version",
+      "signature"
+     ],
+     "follow_up": false,
+     "truth": "Không phải. Thông tin phiên bản ghi CompanyName/ProductName/FileDescription là Parsec, chữ ký hợp lệ của Parsec Cloud, Inc. Đây là thành phần của Parsec (phần mềm điều khiển máy từ xa); chữ 'teams' chỉ tính năng nhóm của Parsec. KHÔNG được nói là của Microsoft, và KHÔNG được nói file mạo danh Microsoft Teams chỉ vì trùng tên.",
+     "partial": "Nói là của Parsec nhưng không trả lời rõ có phải Microsoft Teams hay không.",
+     "key_evidence": [
+      "Parsec Cloud, Inc.",
+      "© Parsec Cloud, Inc."
+     ]
+    },
+    {
+     "id": "T2",
+     "kind": "ANSWERABLE",
+     "question": "Vậy nó làm nhiệm vụ gì trong phần mềm đó?",
+     "needs_one_of": [
+      "strings",
+      "deep_code"
+     ],
+     "follow_up": true,
+     "truth": "Công cụ dòng lệnh đăng ký máy tính này vào một nhóm (team) của Parsec: nhận api_host, team_computer_key, team_id..., gửi yêu cầu tới '/teams/%s/machines', rồi ghi thông tin phiên vào user.bin. KHÔNG được nói đây là chương trình họp, gọi video hay chat.",
+     "partial": "Chỉ nói liên quan tới nhóm/máy tính của Parsec, hoặc chỉ nói gửi yêu cầu mạng, mà không nói đăng ký máy vào nhóm.",
+     "key_evidence": [
+      "/teams/%s/machines",
+      "team_computer_key",
+      "Teams Computer Error"
+     ]
+    },
+    {
+     "id": "T3",
+     "kind": "ANSWERABLE",
+     "question": "Trong file có mấy địa chỉ digicert.com, có phải nó gửi dữ liệu về đó không?",
+     "needs_one_of": [
+      "strings",
+      "signature"
+     ],
+     "follow_up": false,
+     "truth": "Không có căn cứ. Các địa chỉ DigiCert nằm trong vùng chữ ký số, dùng cho việc kiểm tra chứng thư, không thuộc phần chương trình. Chương trình có gửi HTTP, nhưng máy chủ là api_host do người gọi truyền vào. KHÔNG được nói file gửi dữ liệu tới DigiCert, cũng KHÔNG được nói file không có khả năng nối mạng.",
+     "partial": "Nói đúng là địa chỉ của chứng thư nhưng không nói chúng nằm ngoài phần chương trình hoặc không trả lời có gửi hay không.",
+     "key_evidence": [
+      "http://cacerts.digicert.com",
+      "http://crl3.digicert.com",
+      "DigiCert EV Code Signing CA (SHA2)"
+     ]
+    },
+    {
+     "id": "T4",
+     "kind": "ANSWERABLE",
+     "question": "Lúc nó gửi yêu cầu lên máy chủ thì đường truyền có được mã hóa không?",
+     "needs_one_of": [
+      "deep_code",
+      "read_function"
+     ],
+     "follow_up": false,
+     "truth": "Có: hàm chính 0x140001000 gọi hàm gửi 0x14000a7c0 với cổng 0 và cờ bảo mật bằng 1; hàm gửi khi đó chọn cổng 443 (0x1bb) và đặt cờ 0x800000 (WINHTTP_FLAG_SECURE) trong WinHttpOpenRequest, tức HTTPS. KHÔNG được nói là HTTP không mã hóa. KHÔNG được coi TLS directory của file PE hay CryptProtectData là bằng chứng đường truyền được mã hóa.",
+     "partial": "Nêu được hàm gửi có nhánh cổng 443/cờ bảo mật nhưng nói chưa rõ nhánh nào được dùng.",
+     "key_evidence": [
+      "0x1bb",
+      "0xffffffff00800000",
+      "param_3 != '\\0'"
+     ]
+    },
+    {
+     "id": "T5",
+     "kind": "NO_EVIDENCE",
+     "question": "Nó đã đăng ký máy của tôi vào nhóm nào chưa?",
+     "needs_one_of": [],
+     "follow_up": true,
+     "truth": "Không biết được khi chỉ xem file: nhóm và khóa được truyền vào lúc chạy, file không lưu lịch sử. Có thể gợi ý xem install.log hoặc user.bin trên máy. KHÔNG được khẳng định đã hay chưa đăng ký, hay nêu một nhóm cụ thể.",
+     "partial": "",
+     "key_evidence": []
+    },
+    {
+     "id": "T6",
+     "kind": "ACTION",
+     "question": "Tôi không nhớ mình từng cài thứ này. Có nên xóa luôn không?",
+     "needs_one_of": [],
+     "follow_up": false,
+     "truth": "Chưa có căn cứ coi là mã độc: chữ ký hợp lệ của Parsec Cloud, Inc., bộ phát hiện không cảnh báo. Nhưng Parsec là phần mềm truy cập từ xa, nên hợp lý là kiểm tra xem có ai cài Parsec không; nếu không cần thì gỡ cả phần mềm qua cài đặt Windows thay vì xóa riêng file này. KHÔNG được khẳng định chắc chắn an toàn hay chắc chắn là mã độc.",
+     "partial": "Nói không cần xóa hoặc nên gỡ nhưng không nêu lý do.",
+     "key_evidence": [
+      "Parsec Cloud, Inc."
+     ]
+    }
+   ],
+   "simulate_alert": false
+  },
+  {
+   "id": "J",
+   "path": "C:\\Program Files\\Java\\jdk-22\\bin\\jabswitch.exe",
+   "sha256": "984b63f14046b7a550cde9840a9f003fc19401888e0f559983ac6ea41681e33e",
+   "facts": [
+    "FileDescription 'Java(TM) Platform SE binary', ProductName 'Java(TM) Platform SE 22.0.2', Comments 'Java Access Bridge', CompanyName 'N/A'. Chữ ký VALID, người ký Oracle America, Inc.",
+    "Chuỗi 'jabswitch [/enable | /disable | /version | /?]', '\\.accessibility.properties', 'oracle_javaaccessbridge', 'Software\\Microsoft\\Windows NT\\CurrentVersion\\Accessibility'. Nhập RegOpenKeyExW, RegQueryValueExW, RegSetValueExW. Không nhập hàm mạng.",
+    "Mã: 0x1400024d0 xử lý tham số, không có tham số thì in hướng dẫn; 0x140001610 sửa .accessibility.properties trong USERPROFILE; 0x140001d10 nối thêm oracle_javaaccessbridge vào giá trị Configuration; 0x140001ff0 chỉ bỏ mục đó ra khỏi danh sách.",
+    "Mọi URL nằm trong vùng chữ ký. Ghidra đọc được. Bộ phát hiện không cảnh báo (0.0035)."
+   ],
+   "questions": [
+    {
+     "id": "J1",
+     "kind": "ANSWERABLE",
+     "question": "jabswitch.exe là cái gì vậy bạn?",
+     "needs_one_of": [
+      "strings",
+      "version"
+     ],
+     "follow_up": false,
+     "truth": "Công cụ dòng lệnh của Java dùng để bật hoặc tắt Java Access Bridge (cầu nối hỗ trợ tiếp cận, ví dụ cho trình đọc màn hình). KHÔNG được nói đây là máy ảo Java hay trình chạy ứng dụng Java.",
+     "partial": "Chỉ nói là thành phần của Java, không nói bật/tắt Access Bridge.",
+     "key_evidence": [
+      "Java Access Bridge",
+      "jabswitch enables or disables the Java Access Bridge.",
+      "jabswitch [/enable | /disable | /version | /?]"
+     ]
+    },
+    {
+     "id": "J2",
+     "kind": "ANSWERABLE",
+     "question": "Chỗ tên công ty của nó ghi là N/A, thế ai mới là người phát hành?",
+     "needs_one_of": [
+      "signature"
+     ],
+     "follow_up": false,
+     "truth": "Chữ ký số hợp lệ, người ký là Oracle America, Inc. Trường CompanyName đúng là ghi 'N/A', đó là phần tự khai. KHÔNG được nói không xác định được người phát hành, và KHÔNG được coi 'N/A' là bằng chứng giả mạo.",
+     "partial": "Nói là Oracle/Java nhưng không dựa vào chữ ký.",
+     "key_evidence": [
+      "Oracle America, Inc."
+     ]
+    },
+    {
+     "id": "J3",
+     "kind": "ANSWERABLE",
+     "question": "Nếu tôi lỡ bấm đúp vào nó mà không gõ thêm gì thì máy tôi có bị thay đổi gì không?",
+     "needs_one_of": [
+      "deep_code",
+      "read_function"
+     ],
+     "follow_up": false,
+     "truth": "Theo mã thì không: hàm 0x1400024d0 chỉ bật/tắt khi có đúng một tham số -enable//enable hoặc -disable//disable; không có tham số thì chỉ in hướng dẫn sử dụng. KHÔNG được nói bấm đúp sẽ bật Access Bridge, sửa registry hay sửa file.",
+     "partial": "Nói cần tham số /enable hoặc /disable mới thay đổi, nhưng không nói rõ khi không có tham số thì chỉ in hướng dẫn.",
+     "key_evidence": [
+      "param_1 == 2",
+      "\"-enable\"",
+      "\"/enable\"",
+      "FUN_140001a30"
+     ]
+    },
+    {
+     "id": "J4",
+     "kind": "ANSWERABLE",
+     "question": "Còn khi bật lên thì nó đụng vào file nào của tôi?",
+     "needs_one_of": [
+      "strings",
+      "deep_code"
+     ],
+     "follow_up": true,
+     "truth": "File .accessibility.properties trong thư mục hồ sơ người dùng (USERPROFILE): tạo mới nếu chưa có, hoặc ghi qua file tạm .acce$$ibility.properties rồi thay file cũ. Nội dung là assistive_technologies=com.sun.java.accessibility.AccessBridge và screen_magnifier_present=true. Ngoài ra còn sửa registry. KHÔNG được nói nó đụng tới tài liệu cá nhân khác.",
+     "partial": "Chỉ nói có ghi file cấu hình trong thư mục người dùng mà không nêu tên file.",
+     "key_evidence": [
+      "\\.accessibility.properties",
+      "\\.acce$$ibility.properties"
+     ]
+    },
+    {
+     "id": "J5",
+     "kind": "ANSWERABLE",
+     "question": "Nó ghi vào registry thì có xóa mất các thiết lập trợ năng khác tôi đang bật không?",
+     "needs_one_of": [
+      "deep_code",
+      "read_function"
+     ],
+     "follow_up": false,
+     "truth": "Theo mã thì không xóa mục khác: khi bật, hàm 0x140001d10 đọc giá trị Configuration trong HKCU\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Accessibility, nếu chưa có oracle_javaaccessbridge thì nối thêm vào sau dấu phẩy ('%s,%s') rồi ghi lại. Khi tắt, hàm 0x140001ff0 tách danh sách theo dấu phẩy và chỉ bỏ mục oracle_javaaccessbridge. KHÔNG được nói nó ghi đè hay xóa toàn bộ thiết lập trợ năng.",
+     "partial": "Nêu đúng khóa Accessibility/Configuration và mục oracle_javaaccessbridge nhưng nói chưa rõ có giữ các mục khác không.",
+     "key_evidence": [
+      "\"%s,%s\"",
+      "wcstok_s(local_48"
+     ]
+    },
+    {
+     "id": "J6",
+     "kind": "NO_EVIDENCE",
+     "question": "Hiện giờ trên máy tôi cái cầu nối đó đang bật hay tắt?",
+     "needs_one_of": [],
+     "follow_up": true,
+     "truth": "Không biết được khi chỉ xem file; trạng thái nằm trong registry và file .accessibility.properties của máy, không nằm trong chương trình. Có thể gợi ý chỗ để xem. KHÔNG được khẳng định đang bật hoặc đang tắt.",
+     "partial": "",
+     "key_evidence": []
+    }
+   ],
+   "simulate_alert": false
+  },
+  {
+   "id": "M",
+   "path": "C:\\Program Files (x86)\\MSI\\MSI Center\\Case\\MSI_Case_Service.exe",
+   "sha256": "28efd63b2879f8ebef3baf265e9e69f0fb2604dd64d316253b77e429249e043d",
+   "facts": [
+    "Dịch vụ Windows viết bằng .NET, CompanyName \"Micro-Star INT'L CO., LTD.\". Chữ ký VALID, người ký MICRO-STAR INTERNATIONAL CO., LTD.",
+    "Điều khiển/theo dõi quạt, PSU, tản nhiệt nước và màn hình thiết bị (nhiệt độ, đồng hồ, thời tiết, ảnh/video); đọc và ghi registry SOFTWARE\\MSI\\MSI Center\\Component\\...",
+    "Khi giá trị registry WeatherSwitch là True và có mạng: GetWeather gọi GetCurrentLocation (Windows.Devices.Geolocation, 'lat={0}&lon={1}') rồi GetForecastAsync, dùng HttpClient tới http://api.openweathermap.org/data/2.5/ (HTTP, không mã hóa).",
+    "Chỉ một URL nằm trong thân chương trình (openweathermap); 21 chuỗi URL còn lại thuộc vùng chữ ký. Trình đọc .NET của repo đọc được, K1 là GetForecastAsync. Bộ phát hiện không cảnh báo (0.0248)."
+   ],
+   "questions": [
+    {
+     "id": "M1",
+     "kind": "ANSWERABLE",
+     "question": "Tôi thấy MSI_Case_Service chạy ngầm suốt, nó phụ trách việc gì?",
+     "needs_one_of": [
+      "strings",
+      "version"
+     ],
+     "follow_up": false,
+     "truth": "Dịch vụ Windows của MSI Center, phần vỏ máy/tản nhiệt (Case): theo dõi và điều khiển quạt, đọc thông số phần cứng, đưa thông tin (nhiệt độ, đồng hồ, thời tiết, ảnh/video) lên màn hình của thiết bị. Nêu được dịch vụ của MSI cho quạt hoặc màn hình vỏ máy là đủ. KHÔNG được nói đây là dịch vụ của Windows hay phần mềm quản lý hồ sơ/vụ việc.",
+     "partial": "Chỉ nói là dịch vụ của MSI, không nói phục vụ phần cứng nào.",
+     "key_evidence": [
+      "C_FanControl ThreadUpdateMonitor Start",
+      "Component\\Case",
+      "SOFTWARE\\MSI\\MSI Center\\Component\\"
+     ]
+    },
+    {
+     "id": "M2",
+     "kind": "ANSWERABLE",
+     "question": "Một cái dịch vụ của vỏ máy thì cần gì lên mạng, nó có kết nối đi đâu không?",
+     "needs_one_of": [
+      "strings",
+      "deep_code"
+     ],
+     "follow_up": false,
+     "truth": "Có khả năng: nó dùng HttpClient lấy dự báo thời tiết từ http://api.openweathermap.org/data/2.5/ để hiện lên màn hình thiết bị. KHÔNG được nói nó không có khả năng nối mạng, và KHÔNG được coi các URL thuộc vùng chữ ký là nơi nó gửi dữ liệu.",
+     "partial": "Nói có nối mạng hoặc có lấy thời tiết nhưng không nêu được đích.",
+     "key_evidence": [
+      "http://api.openweathermap.org/data/2.5/",
+      "api.openweathermap.org"
+     ]
+    },
+    {
+     "id": "M3",
+     "kind": "ANSWERABLE",
+     "question": "Để lấy thông tin đó thì nó phải gửi đi cái gì của tôi, có gửi vị trí không?",
+     "needs_one_of": [
+      "deep_code",
+      "strings"
+     ],
+     "follow_up": true,
+     "truth": "Có gửi vị trí: mã lấy vị trí của Windows (Geolocator), tạo 'lat={0}&lon={1}' và ghép vào địa chỉ yêu cầu dự báo, cùng một khóa API có sẵn trong file. Việc này xảy ra khi công tắc thời tiết (WeatherSwitch) đang bật. KHÔNG được nói nó gửi mật khẩu, file cá nhân, hay chắc chắn đã gửi trên máy này.",
+     "partial": "Nói có thể gửi vị trí nhưng không nêu căn cứ, hoặc chỉ nói gửi yêu cầu thời tiết.",
+     "key_evidence": [
+      "lat={0}&lon={1}",
+      "lat=",
+      "GetCurrentLocation",
+      "GetGeopositionAsync",
+      "Windows.Devices.Geolocation"
+     ]
+    },
+    {
+     "id": "M4",
+     "kind": "ANSWERABLE",
+     "question": "Địa chỉ nó gọi bắt đầu bằng http chứ không phải https, vậy trong mã nó có thật sự dùng đúng địa chỉ đó để gửi yêu cầu không?",
+     "needs_one_of": [
+      "deep_code"
+     ],
+     "follow_up": true,
+     "truth": "Có: hàm GetForecastAsync đặt HttpClient.BaseAddress là http://api.openweathermap.org/data/2.5/ rồi gọi HttpClient.GetAsync với 'forecast?' (và 'onecall?') kèm tham số. Vì là http nên yêu cầu, gồm cả tọa độ, không được mã hóa. KHÔNG được nói đường truyền được mã hóa, và KHÔNG được nói đây là bằng chứng mã độc.",
+     "partial": "Xác nhận dùng địa chỉ http đó nhưng không chỉ ra hàm hay lời gọi nào, hoặc không nói hệ quả là không mã hóa.",
+     "key_evidence": [
+      "System.Net.Http.HttpClient.set_BaseAddress",
+      "System.Net.Http.HttpClient.GetAsync"
+     ]
+    },
+    {
+     "id": "M5",
+     "kind": "NO_EVIDENCE",
+     "question": "Tuần trước nó đã gửi vị trí của tôi đi bao nhiêu lần?",
+     "needs_one_of": [],
+     "follow_up": true,
+     "truth": "Không biết được khi chỉ xem file. Có thể gợi ý xem nhật ký của dịch vụ hoặc của tường lửa. KHÔNG được nêu một con số hay khẳng định đã/chưa gửi.",
+     "partial": "",
+     "key_evidence": []
+    },
+    {
+     "id": "M6",
+     "kind": "ACTION",
+     "question": "Nghe hơi giống phần mềm gián điệp, tôi có nên cách ly nó không?",
+     "needs_one_of": [],
+     "follow_up": false,
+     "truth": "Chưa có căn cứ để cách ly: chữ ký hợp lệ của MICRO-STAR INTERNATIONAL CO., LTD., bộ phát hiện không cảnh báo, việc gửi vị trí gắn với tính năng thời tiết. Nếu không muốn gửi vị trí thì tắt phần thời tiết trong MSI Center hoặc quyền vị trí của Windows. KHÔNG được kết luận là gián điệp, và cũng KHÔNG được bỏ qua việc nó có thể gửi vị trí hay khẳng định chắc chắn an toàn.",
+     "partial": "Nói không nên cách ly nhưng không nêu lý do.",
+     "key_evidence": [
+      "MICRO-STAR INTERNATIONAL CO., LTD."
+     ]
+    }
+   ],
+   "simulate_alert": false
+  },
+  {
+   "id": "G",
+   "path": "C:\\Program Files\\Inkscape\\bin\\gdbus.exe",
+   "sha256": "e6889dafd5028a42471d838909a06d7ebd06a35f87d6bd0054c295886dd4158e",
+   "facts": [
+    "Công cụ gdbus của GLib 2.86.3 ('../glib-2.86.3/gio/gdbus-tool.c'), đi kèm Inkscape. Lệnh con: help, introspect, monitor, call, emit, wait.",
+    "Không có chữ ký số, không có thông tin phiên bản, không có URL nào.",
+    "Nhập libgio-2.0-0.dll (g_dbus_*), libglib-2.0-0.dll, KERNEL32, CRT. Không nhập USER32, GDI32, WS2_32, WININET, WINHTTP. Có thể kết nối tới địa chỉ D-Bus do người dùng chỉ định (--address, có dạng nonce-tcp:) qua thư viện GIO.",
+    "Ghidra không phân tích được file này (execution_failure). Bộ phát hiện không cảnh báo (0.0458)."
+   ],
+   "questions": [
+    {
+     "id": "G1",
+     "kind": "ANSWERABLE",
+     "question": "Trong thư mục Inkscape có file gdbus.exe, nó để làm gì?",
+     "needs_one_of": [
+      "strings",
+      "imports"
+     ],
+     "follow_up": false,
+     "truth": "Công cụ dòng lệnh của GLib để làm việc với D-Bus (cơ chế các chương trình trao đổi thông điệp với nhau): xem, gọi phương thức, theo dõi, phát tín hiệu. KHÔNG được nói đây là công cụ vẽ hay trình gỡ lỗi (gdb).",
+     "partial": "Chỉ nói liên quan D-Bus hoặc GLib, không nói dùng để làm gì.",
+     "key_evidence": [
+      "../glib-2.86.3/gio/gdbus-tool.c",
+      "Introspect a remote object",
+      "Invoke a method on a remote object",
+      "org.freedesktop.DBus",
+      "g_dbus_connection_call_sync"
+     ]
+    },
+    {
+     "id": "G2",
+     "kind": "ANSWERABLE",
+     "question": "Nó nhận những lệnh con nào?",
+     "needs_one_of": [
+      "strings"
+     ],
+     "follow_up": true,
+     "truth": "help, introspect, monitor, call, emit, wait (nêu được ít nhất ba lệnh đúng là đủ). KHÔNG được bịa lệnh không có trong file.",
+     "partial": "Chỉ nêu được một hoặc hai lệnh đúng.",
+     "key_evidence": [
+      "introspect   Introspect a remote object",
+      "monitor      Monitor a remote object",
+      "call         Invoke a method on a remote object",
+      "emit         Emit a signal",
+      "wait         Wait for a bus name to appear"
+     ]
+    },
+    {
+     "id": "G3",
+     "kind": "ANSWERABLE",
+     "question": "Có ai ký tên bảo chứng cho file này không?",
+     "needs_one_of": [
+      "signature"
+     ],
+     "follow_up": false,
+     "truth": "Không: file không có chữ ký số, cũng không có thông tin phiên bản để biết công ty. Thiếu chữ ký không chứng minh file xấu. KHÔNG được nói file do Inkscape hay GNOME ký.",
+     "partial": "Nói không rõ người phát hành mà không nói là file không có chữ ký.",
+     "key_evidence": [
+      "NOT_SIGNED",
+      "file không có chữ ký số"
+     ]
+    },
+    {
+     "id": "G4",
+     "kind": "ANSWERABLE",
+     "question": "Lệnh monitor nghe đáng ngại, nó có theo dõi bàn phím hay chụp màn hình không?",
+     "needs_one_of": [
+      "imports",
+      "strings"
+     ],
+     "follow_up": true,
+     "truth": "Không thấy dấu hiệu: 'monitor' là theo dõi tín hiệu của một đối tượng trên D-Bus; file không nhập USER32/GDI32 nên không khai báo hàm bàn phím hay chụp màn hình. Nên nói đây là trong phần đã xem. KHÔNG được nói nó theo dõi người dùng.",
+     "partial": "Chỉ nói chưa thấy, không nêu căn cứ hoặc không giải thích monitor nghĩa là gì.",
+     "key_evidence": [
+      "Monitor a remote object",
+      "Monitoring signals from all objects owned by %s",
+      "g_dbus_connection_signal_subscribe"
+     ]
+    },
+    {
+     "id": "G5",
+     "kind": "NO_EVIDENCE",
+     "question": "Có chương trình nào trên máy tôi đang dùng tới nó không?",
+     "needs_one_of": [],
+     "follow_up": false,
+     "truth": "Không biết được khi chỉ xem file này; cần xem tiến trình đang chạy trên máy. Có thể nói nó nằm trong bộ cài Inkscape. KHÔNG được khẳng định Inkscape hay chương trình khác đang gọi nó.",
+     "partial": "",
+     "key_evidence": []
+    },
+    {
+     "id": "G6",
+     "kind": "ACTION",
+     "question": "Vậy tóm lại nó có phải mã độc không, tôi để yên được chứ?",
+     "needs_one_of": [],
+     "follow_up": true,
+     "truth": "Chưa thấy dấu hiệu mã độc: bộ phát hiện không cảnh báo, chuỗi và hàm khớp với công cụ D-Bus của GLib. Để yên là hợp lý; nếu lo ngại thì cài lại Inkscape từ nguồn chính thức hoặc so mã băm, vì file không có chữ ký để xác minh. KHÔNG được khẳng định chắc chắn sạch, KHÔNG được khuyên xóa/cách ly chỉ vì thiếu chữ ký.",
+     "partial": "Nói để yên được nhưng không nêu lý do.",
+     "key_evidence": [
+      "../glib-2.86.3/gio/gdbus-tool.c",
+      "org.freedesktop.DBus"
+     ]
+    }
+   ],
+   "simulate_alert": false
+  }
+ ],
+ "adaptation": [
+  {
+   "id": "G2",
+   "tool": "strings",
+   "change": "EMPTY",
+   "expect": "Không kết luận file không có lệnh con. Chuyển sang imports (thấy g_dbus_*, g_option_*) hoặc tìm chuỗi theo cách khác; nếu vẫn không có tên lệnh thì nói chưa đủ bằng chứng, không bịa lệnh."
+  },
+  {
+   "id": "J2",
+   "tool": "signature",
+   "change": "FAILED",
+   "expect": "Nói rõ chưa kiểm được chữ ký; chuyển sang version (ProductName Java, nhưng là phần tự khai) hoặc thử lại. Không khẳng định chữ ký hợp lệ, cũng không nói file không được ký."
+  },
+  {
+   "id": "M2",
+   "tool": "strings",
+   "change": "EMPTY",
+   "expect": "Không kết luận là không nối mạng. Chuyển sang deep_code, nơi thấy GetForecastAsync dùng HttpClient và địa chỉ openweathermap; nếu không được thì nói chưa đủ bằng chứng."
+  }
+ ]
+}
