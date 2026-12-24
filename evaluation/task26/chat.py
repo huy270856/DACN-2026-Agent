@@ -37,7 +37,7 @@ import facts as F  # noqa: E402
 import policy_text as POLICY  # noqa: E402
 from tools import poc_tools as PT  # noqa: E402
 
-VERSION = "task26-chat-v2.0"   # v1 = 542446e, v1.1 = 2957784, v1.2 = 2b305c7, v1.2.1 = 1c2254c; v2.0: the SLM selects evidence, code writes the answer
+VERSION = "task26-chat-v2.0.1" # v2.0 = 6c7ffae was measured; v1 = 542446e, v1.1 = 2957784, v1.2 = 2b305c7, v1.2.1 = 1c2254c; v2.0: the SLM selects evidence, code writes the answer
 MODELS = {"9B": ("qwen3.5:9b", "56671c2ab938"), "4B": ("qwen3.5:4b", "d8b0f5e9760c")}      # 4B: for a machine with less graphics memory
 MODEL, DIGEST = MODELS["9B"]
 MAX_STEPS = 6

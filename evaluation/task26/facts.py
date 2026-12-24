@@ -12,7 +12,7 @@ import re
 import api_table as T
 import policy_text as POLICY
 
-VERSION = "facts-v1"
+VERSION = "facts-v1.1"       # v1 was measured; v1.1 corrects two false "not in the file" wordings and softens the headline
 ASKS = {"CONTENT": "file là gì, chứa gì, của ai, lưu ở đâu", "CAPABILITY": "nó CÓ làm được việc gì đó không, làm thế nào, gửi đi đâu", "HAPPENED": "chuyện đã xảy ra trên máy này trong quá khứ",
         "DANGER": "file có độc hại, đáng tin, an toàn không", "ACTION": "người dùng nên làm gì với file"}
 # The kind of question only decides which fixed sentences stand around the evidence. Code may add caution, never remove it.
@@ -43,7 +43,7 @@ MISSING = {
     "NOT_FOUND": "Chưa thấy trong những phần đã xem.",
     "TOOL_FAILED": "Một công cụ cần thiết không chạy được với file này.",
 }
-HEAD = {"YES": "Bằng chứng tìm được cho câu hỏi này:", "PARTLY": "Mới có bằng chứng cho một phần câu hỏi:",
+HEAD = {"YES": "Những gì AI tìm được, có thể chưa trả lời hết câu hỏi:", "PARTLY": "AI mới tìm được một phần:",
         "NOT_SEEN": "Chưa thấy bằng chứng cho điều này trong những phần đã tìm.", "NO": "CHƯA ĐỦ BẰNG CHỨNG để trả lời câu này."}
 GROUP = (("DETECTOR", "Kết luận của bộ phát hiện"), ("OBSERVED", "Thấy trong file"),
          ("CAPABILITY", "Khả năng của mã (chưa chứng minh là đã làm)"), ("NOT_SEEN", "Đã tìm nhưng không thấy"))
@@ -224,8 +224,11 @@ def not_seen(obs):
     what = quoted(", ".join(CATEGORY.get(w, w) for w in obs.get("terms") or []))
     if obs.get("terms") and obs.get("matched") == 0 and obs["tool"] == "imports":
         return item("NOT_SEEN", f"Không có hàm nào khớp với {what} trong bảng hàm mà file khai báo", "hàm nạp lúc chạy không nằm trong bảng này")
+    kinds = [w for w in obs.get("terms") or [] if w in CATEGORY]
+    if kinds and obs.get("matched") == 0 and obs["tool"] == "strings":        # the categories are patterns, not a full search
+        return item("OBSERVED", f"Bộ nhận dạng không xếp chuỗi nào vào loại {what}", "nó chỉ nhận ra dạng viết đầy đủ, nên file vẫn có thể chứa thứ này dưới dạng khác", supports=False)
     if obs.get("terms") and obs.get("matched") == 0 and obs["tool"] == "strings":
-        return item("NOT_SEEN", f"Không có chuỗi nào khớp với {what} trong toàn bộ file", "chuỗi bị mã hóa hoặc ghép lúc chạy thì không tìm được")
+        return item("NOT_SEEN", f"Không có chuỗi nào khớp với {what} trong các chuỗi từ 4 ký tự của file", "chuỗi ngắn hơn, bị mã hóa hoặc ghép lúc chạy thì không tìm được")
     return item("OBSERVED", f"Lần xem {obs['id']} bằng công cụ {obs['tool']} không có dòng nào để hiện", "không có nghĩa là file không có", supports=False)
 
 

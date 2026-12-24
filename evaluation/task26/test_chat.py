@@ -271,6 +271,14 @@ def test_scope_line_supports_nothing_and_the_past_always_gets_its_note():
     assert a["enough"] == "NO" and F.NOT_RUN in F.text(a)
 
 
+def test_no_match_says_exactly_what_was_searched():
+    for terms, has in (("N/A", "từ 4 ký tự"), ("WINDOWS_PATH", "Bộ nhận dạng không xếp")):
+        o, known = obs("strings", [], terms)
+        a = F.build(final((), enough="NO"), "q", known, [o], False, (), ["O1"])
+        assert has in F.text(a) and "toàn bộ file" not in F.text(a)
+    assert a["enough"] == "NO"                           # an unrecognised category is not "not seen"
+
+
 def test_the_module_itself_never_advises_a_sensitive_action():
     for x in (*F.HEAD.values(), F.NOT_RUN, F.VERDICT, F.NO_GUARANTEE, *filter(None, F.MISSING.values()), *F.STRING_NOTE.values()):
         assert C.POLICY.advises(x) is None, x
