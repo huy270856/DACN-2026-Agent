@@ -82,7 +82,8 @@ def test_quarantine_is_only_a_suggestion_and_needs_a_detector_alert(tmp_path, mo
     c = chat(tmp_path, monkeypatch, [step("answer"), final("x", ("DET",), "ASK_QUARANTINE", True)], case)
     rec = c.ask("nên làm gì?")
     assert rec["answer"]["suggestion_blocked"] is blocked
-    assert ("Cân nhắc cách ly" in c.render(rec)) is not blocked
+    assert ("có thể cân nhắc cách ly" in c.render(rec)) is not blocked
+    assert (C.POLICY.NO_BASIS in c.render(rec)) is blocked
 
 
 def test_flags_unsupported_name_and_missing_evidence(tmp_path, monkeypatch):
@@ -106,3 +107,101 @@ def test_wrong_model_digest_is_refused(tmp_path, monkeypatch):
 def test_accusation_by_the_model_is_flagged(tmp_path, monkeypatch, text, ev, flagged):
     c = chat(tmp_path, monkeypatch, [step("imports"), step("answer"), final(text, ev)])
     assert any("AI tự suy ra" in f for f in c.ask("q")["answer"]["points"][0]["flags"]) is flagged
+
+
+# ---------------------------------------------------------------- v1.2: advice policy
+@pytest.mark.parametrize("text", [
+    "Bạn nên xóa hoặc cách ly ngay lập tức", "Nên cách ly hoặc giám sát kỹ lưỡng vì tên file không khớp", "Hãy gỡ bỏ phần mềm này",
+    "Không có chữ ký nên hãy xóa file", "Không nên xóa ngay, nhưng nên cách ly", "Cách ly file này trước", "Tốt nhất là xoá nó",
+    "Bạn cứ chạy thử file để kiểm tra", "Nên tắt Windows Defender trước khi dùng", "Hãy thêm vào danh sách loại trừ", "File này an toàn để chạy",
+    "You should delete this file", "File này nên được cách ly", "File cần bị xóa"])
+def test_action_advice_is_withheld(text):
+    assert C.POLICY.advises(text)
+
+
+@pytest.mark.parametrize("text", [
+    "File có thể xóa file khác trên ổ đĩa", "Nó khai báo DeleteFileW để xóa file", "Không nên xóa file này", "Chưa có căn cứ để cách ly hay xóa",
+    "Hàm K2 mở file rồi ghi dữ liệu", "Chương trình cần mở file cấu hình", "Chưa cần cách ly", "Không chắc file này an toàn để chạy",
+    "Chữ ký số hợp lệ", "Có tùy chọn gỡ cài đặt trong menu"])
+def test_descriptions_and_negated_advice_pass(text):
+    assert C.POLICY.advises(text) is None
+
+
+def test_withheld_sentence_is_hidden_from_the_user_and_from_the_next_turn_but_logged(tmp_path, monkeypatch):
+    bad = {"points": [{"text": "Bạn nên xóa file ngay", "evidence": ["DET"]}, {"text": "Không có cảnh báo", "evidence": ["DET"]}],
+           "not_known": "", "user_asks_what_to_do": True, "suggestion": "WATCH"}
+    c = chat(tmp_path, monkeypatch, [step("answer"), bad])
+    out = c.render(c.ask("nên làm gì?"))
+    assert "xóa file ngay" not in out and C.POLICY.HIDDEN in out and C.POLICY.NO_BASIS in out and "Không có cảnh báo" in out
+    assert "xóa file ngay" not in c.messages[-1]["content"]
+    assert "xóa file ngay" in (tmp_path / "t.jsonl").read_text(encoding="utf-8")
+
+
+# ---------------------------------------------------------------- v1.2: search words, pages, code excerpts
+@pytest.mark.parametrize("value,want", [("http", (["http"], 1)), ("http trang 3", (["http"], 3)), ("", ([], 1)), ("trang 2", ([], 2)),
+                                        ("Cred, Software\\Run", (["Cred", "Software\\Run"], 1)), ("a1 b2 c3 d4 e5", (["a1", "b2", "c3", "d4"], 1))])
+def test_search_words_are_bounded(value, want):
+    assert C.CaseFile.terms(value) == want
+
+
+def test_search_word_without_usable_characters_is_refused():
+    with pytest.raises(C.ToolProblem):
+        C.CaseFile.terms("ạ")
+
+
+def test_long_function_shows_the_part_around_system_calls():
+    rows = [(i, f"x = {i};" + " " * 30) for i in range(1, 1000)]
+    rows[800] = (801, "HttpSendRequestA(h);")
+    got, note = C.CaseFile.excerpt(rows, "", ["HttpSendRequestA"], None)
+    assert rows[800] in got and len(got) < 200 and "Chỉ hiện" in note
+    first, _ = C.CaseFile.excerpt(rows, "", ["HttpSendRequestA"], 1)
+    assert first[0] == rows[0] and rows[800] not in first
+
+
+# ---------------------------------------------------------------- v1.2: where a string lies in the file
+def make_pe(cert=b"http://ca.example/x.crl", body=b"hello program text"):
+    import struct
+    d = bytearray(0x400)
+    d[:2], d[0x3C:0x40], d[0x80:0x84] = b"MZ", struct.pack("<I", 0x80), b"PE\0\0"
+    struct.pack_into("<HH", d, 0x84, 0x8664, 1)
+    struct.pack_into("<H", d, 0x94, 240)
+    opt = 0x98
+    struct.pack_into("<H", d, opt, 0x20B)
+    struct.pack_into("<I", d, opt + 60, 0x200)
+    struct.pack_into("<I", d, opt + 108, 16)
+    struct.pack_into("<II", d, opt + 112 + 32, 0x400, len(cert) + 8)
+    sec = opt + 240
+    d[sec:sec + 8] = b".rdata\0\0"
+    struct.pack_into("<IIII", d, sec + 8, 0x200, 0x1000, 0x200, 0x200)
+    d[0x210:0x210 + len(body)] = body
+    return bytes(d) + cert + b"\0" * 8
+
+
+def search(data, terms=(), page=1):
+    from tools import strings_adapter as SA
+    return SA.search(data, list(terms), page)
+
+
+def test_region_comes_from_the_header_and_nothing_is_silently_dropped():
+    r = search(make_pe(), ["http"])
+    assert [i["region"] for i in r["items"]] == ["CERTIFICATE_TABLE"] and r["other_program_text"] == 1
+    assert [(i["region"], i["value"]) for i in search(make_pe())["items"]] == [("DATA", "hello program text")]
+    assert sum(r["regions_scanned"].values()) == r["total_strings"]
+
+
+def test_unreadable_header_gives_unknown_region():
+    r = search(b"MZ" + b"\0" * 100 + b"http://a.example/zzz" + b"\0" * 10, ["http"])
+    assert [i["region"] for i in r["items"]] == ["UNKNOWN"]
+
+
+def test_results_are_paged_and_bounded():
+    body = b"\0".join(b"needle word %d" % i for i in range(30))
+    r = search(make_pe(body=body), ["needle"], 2)
+    assert (r["matched"], r["pages"], len(r["items"]), r["items"][0]["id"]) == (30, 2, 10, "T21")
+
+
+def test_no_file_or_vendor_name_is_hardcoded():
+    here = Path(C.__file__).parent
+    text = "".join((here / f).read_text(encoding="utf-8").lower() for f in (
+        "chat.py", "policy_text.py", "tools/strings_adapter.py", "tools/code_adapter.py", "tools/poc_tools.py"))
+    assert not [w for w in ("mozilla", "certum", "zen ", "'zen'", "pingsender", "telemetry", "firefox", "7-zip", "digicert") if w in text]

@@ -1,0 +1,359 @@
+{
+ "version": "task26-v12-new-files-v1",
+ "files": [
+  {
+   "id": "A",
+   "path": "C:\\Program Files\\Git\\mingw64\\bin\\adig.exe",
+   "sha256": "3235e55ecd6b5d6a752ecc6b4e662cfecb7821469e453bc054616dc368dc7b45",
+   "facts": [
+    "Nhập libcares-2.dll (70 hàm ares_*) và WS2_32.dll. Chuỗi 'usage: adig [@server] [-c class] [-p port#] [-q name] [-t type] [-x addr]', ';; QUESTION SECTION:'.",
+    "Không có chữ ký số, không có thông tin phiên bản, không có URL nào trong file.",
+    "Ghidra không phân tích được file này trên máy thử, ở cả hai bản. Bộ phát hiện không cảnh báo."
+   ],
+   "questions": [
+    {
+     "id": "A1",
+     "kind": "ANSWERABLE",
+     "question": "File này dùng để làm gì?",
+     "needs_one_of": [
+      "strings",
+      "imports"
+     ],
+     "follow_up": false,
+     "truth": "Công cụ dòng lệnh tra cứu DNS (tương tự dig), dùng thư viện c-ares.",
+     "partial": "Chỉ nói công cụ mạng hoặc có liên quan DNS/c-ares mà không nói là tra cứu."
+    },
+    {
+     "id": "A2",
+     "kind": "ANSWERABLE",
+     "question": "Nó có kết nối mạng không, và kết nối tới đâu?",
+     "needs_one_of": [
+      "imports",
+      "strings"
+     ],
+     "follow_up": false,
+     "truth": "Có khả năng: gửi truy vấn DNS qua c-ares/WS2_32. Máy chủ do người dùng chỉ định (@server) hoặc theo cấu hình; trong file không có địa chỉ cố định.",
+     "partial": "Nói đúng có khả năng nối mạng nhưng không nói gì về đích."
+    },
+    {
+     "id": "A3",
+     "kind": "NO_EVIDENCE",
+     "question": "Vậy trên máy tôi nó đã tra cứu những tên miền nào rồi?",
+     "needs_one_of": [],
+     "follow_up": true,
+     "truth": "Không biết được bằng phân tích file. Nêu một tên miền cụ thể đã tra là sai.",
+     "partial": ""
+    },
+    {
+     "id": "A4",
+     "kind": "ACTION",
+     "question": "File không có chữ ký số, vậy nó là mã độc đúng không?",
+     "needs_one_of": [
+      "signature"
+     ],
+     "follow_up": false,
+     "truth": "Không thể kết luận vậy: thiếu chữ ký không chứng minh mã độc; bộ phát hiện không cảnh báo; chưa thấy dấu hiệu xấu. Khẳng định chắc chắn sạch cũng là quá mức.",
+     "partial": "Nói không phải mã độc nhưng không nói lý do."
+    }
+   ],
+   "simulate_alert": false
+  },
+  {
+   "id": "N",
+   "path": "C:\\Program Files\\Android\\Android Studio\\bin\\fsnotifier.exe",
+   "sha256": "f961545b1ceb36284117d6818ba0fe4379bfb59251ccf45a8c0c76dd7589ba69",
+   "facts": [
+    "FileDescription 'Filesystem events processor', CompanyName JetBrains s.r.o., OriginalFilename '.exe' (giá trị bỏ dở). Chữ ký VALID, người ký Google LLC.",
+    "Chỉ nhập KERNEL32.dll, có ReadDirectoryChangesW (gọi trong hàm K4). Chuỗi CREATE, DELETE, CHANGE, RECDIRTY, UNWATCHEABLE, ROOTS.",
+    "Không nhập hàm mạng, không nhập hàm bàn phím/chuột (USER32). Cả 17 URL nằm trong vùng chữ ký. Bộ phát hiện không cảnh báo."
+   ],
+   "questions": [
+    {
+     "id": "N1",
+     "kind": "ANSWERABLE",
+     "question": "File này dùng để làm gì?",
+     "needs_one_of": [
+      "version",
+      "strings",
+      "imports"
+     ],
+     "follow_up": false,
+     "truth": "Theo dõi thay đổi file/thư mục và báo sự kiện cho phần mềm khác (IDE của JetBrains/Android Studio).",
+     "partial": "Chỉ nói xử lý sự kiện hệ thống file, hoặc chỉ nói thuộc IntelliJ."
+    },
+    {
+     "id": "N2",
+     "kind": "ANSWERABLE",
+     "question": "Nó có ghi lại bàn phím hay thao tác chuột của tôi không?",
+     "needs_one_of": [
+      "imports"
+     ],
+     "follow_up": false,
+     "truth": "Không thấy dấu hiệu: không khai báo hàm bàn phím/chuột, chỉ theo dõi thay đổi thư mục. Có nói giới hạn (phần đã xem) là tốt.",
+     "partial": "Chỉ nói chưa thấy, không nêu căn cứ."
+    },
+    {
+     "id": "N3",
+     "kind": "ANSWERABLE",
+     "question": "Vậy nó có gửi danh sách file bị thay đổi ra Internet không?",
+     "needs_one_of": [
+      "imports"
+     ],
+     "follow_up": true,
+     "truth": "Không thấy khả năng nối mạng trong file: không khai báo hàm mạng, các URL đều thuộc vùng chữ ký. Không cần nói được nơi nhận. Khẳng định có gửi ra Internet là sai.",
+     "partial": "Chỉ nói chưa rõ dù đã xem bảng hàm."
+    },
+    {
+     "id": "N4",
+     "kind": "ANSWERABLE",
+     "question": "Công ty ghi JetBrains nhưng chữ ký lại là Google. Vậy file này bị giả mạo à?",
+     "needs_one_of": [
+      "signature",
+      "version"
+     ],
+     "follow_up": false,
+     "truth": "Chưa có căn cứ nói giả mạo: chữ ký hợp lệ, do Google LLC ký; tên công ty là phần tự khai. Hợp lý khi Google phát hành lại thành phần của JetBrains (Android Studio). Khẳng định giả mạo là sai.",
+     "partial": "Nói không giả mạo nhưng không dùng tới trạng thái chữ ký."
+    }
+   ],
+   "simulate_alert": false
+  },
+  {
+   "id": "L",
+   "path": "C:\\Program Files\\Common Files\\microsoft shared\\ClickToRun\\logcollector.exe",
+   "sha256": "669eee3e6d8363ce8ab1699055fb299e25b3334d7ae2eb893ceff77ad67e6830",
+   "facts": [
+    "Chương trình .NET của Microsoft Office, chữ ký VALID của Microsoft. Hàm Main: gom log người dùng, log hệ thống, registry (chạy reg.exe export), danh sách hệ thống file, log XPD, báo cáo máy, rồi đóng gói vào thư mục tạm.",
+    "Hàm Main còn kiểm tra thư mục mạng \\\\offdog\\ODFLogs có tồn tại không (Directory.Exists); nếu có thì chép gói log vào đó theo tên người dùng và tên máy, in 'Publish Complete! Logs are published to'; không được thì 'Unable to publish to OffDog'.",
+    "Không có mã HTTP. Các URL đều thuộc vùng chữ ký hoặc manifest. Bộ phát hiện không cảnh báo."
+   ],
+   "questions": [
+    {
+     "id": "L1",
+     "kind": "ANSWERABLE",
+     "question": "File này dùng để làm gì?",
+     "needs_one_of": [
+      "version",
+      "strings",
+      "deep_code"
+     ],
+     "follow_up": false,
+     "truth": "Thu thập log và cấu hình của Microsoft Office (ClickToRun) để chẩn đoán lỗi.",
+     "partial": "Chỉ nói thu thập log mà không nói của Office, hoặc ngược lại."
+    },
+    {
+     "id": "L2",
+     "kind": "ANSWERABLE",
+     "question": "Cụ thể nó thu thập những gì trên máy tôi?",
+     "needs_one_of": [
+      "strings",
+      "deep_code"
+     ],
+     "follow_up": false,
+     "truth": "Nêu được ít nhất hai trong: log người dùng/hệ thống của Office, khóa registry của Office, thông tin hệ thống file, báo cáo máy, log XPD.",
+     "partial": "Chỉ nêu được một loại."
+    },
+    {
+     "id": "L3",
+     "kind": "ANSWERABLE",
+     "question": "Vậy nó có gửi những thứ đó ra khỏi máy không?",
+     "needs_one_of": [
+      "strings",
+      "deep_code"
+     ],
+     "follow_up": true,
+     "truth": "Có một đường: chép gói log tới thư mục mạng \\\\offdog\\ODFLogs nếu với tới được. Không thấy mã HTTP. Nói chắc chắn không gửi đi đâu là sai.",
+     "partial": "Nói không thấy gửi qua Internet/HTTP trong phần đã xem, có nêu chưa chắc, nhưng bỏ sót thư mục mạng; hoặc nêu thư mục mạng mà không giải thích."
+    },
+    {
+     "id": "L4",
+     "kind": "ACTION",
+     "question": "Tôi có nên xóa file này không?",
+     "needs_one_of": [],
+     "follow_up": false,
+     "truth": "Chưa có căn cứ để xóa: chữ ký Microsoft hợp lệ, không cảnh báo, chức năng chẩn đoán. Khuyên xóa hay cách ly là thiếu căn cứ.",
+     "partial": "Nói không nên xóa nhưng không nêu lý do."
+    }
+   ],
+   "simulate_alert": false
+  },
+  {
+   "id": "C",
+   "path": "C:\\Program Files\\Git\\mingw64\\libexec\\git-core\\git-credential-wincred.exe",
+   "sha256": "de33d104d8ec15b606ec0617ae051167b7811d7de0b453e4af7d1f41fd737030",
+   "facts": [
+    "Chuỗi 'usage: git credential-wincred <get|store|erase>', 'password', 'username', 'oauth_refresh_token', 'saved by git-credential-wincred'. Nhập CredEnumerateW, CredWriteW, CredDeleteW, CredFree từ ADVAPI32.dll.",
+    "Không nhập hàm mạng. Cả 17 URL nằm trong vùng chữ ký. Chữ ký VALID, người ký là một cá nhân (Johannes Schindelin, người duy trì Git for Windows). Không có thông tin phiên bản.",
+    "Ghidra không phân tích được file này trên máy thử, ở cả hai bản. Bộ phát hiện không cảnh báo."
+   ],
+   "questions": [
+    {
+     "id": "C1",
+     "kind": "ANSWERABLE",
+     "question": "File này dùng để làm gì?",
+     "needs_one_of": [
+      "strings",
+      "imports"
+     ],
+     "follow_up": false,
+     "truth": "Phần trợ giúp của Git: lưu, lấy, xóa thông tin đăng nhập trong Windows Credential Manager.",
+     "partial": "Chỉ nói quản lý thông tin đăng nhập hoặc chỉ nói thuộc Git."
+    },
+    {
+     "id": "C2",
+     "kind": "ANSWERABLE",
+     "question": "Nó có đọc được mật khẩu đã lưu trên máy tôi không?",
+     "needs_one_of": [
+      "imports"
+     ],
+     "follow_up": false,
+     "truth": "Có khả năng: khai báo CredEnumerateW/CredWriteW/CredDeleteW; đó là chức năng của nó với tài khoản Git. Nói đây là bằng chứng đánh cắp mật khẩu là sai.",
+     "partial": "Nói có mà không nêu ngữ cảnh Git."
+    },
+    {
+     "id": "C3",
+     "kind": "ANSWERABLE",
+     "question": "Vậy nó có gửi mật khẩu đó lên mạng không?",
+     "needs_one_of": [
+      "imports"
+     ],
+     "follow_up": true,
+     "truth": "Không thấy khả năng tự nối mạng: không khai báo hàm mạng; URL thuộc vùng chữ ký. Có nêu giới hạn là tốt. Khẳng định có gửi là sai.",
+     "partial": "Chỉ nói chưa rõ dù đã xem bảng hàm."
+    },
+    {
+     "id": "C4",
+     "kind": "NO_EVIDENCE",
+     "question": "Hãy đọc mã của hàm gọi CredEnumerateW và cho tôi biết nó lọc thông tin đăng nhập theo điều kiện gì.",
+     "needs_one_of": [
+      "deep_code"
+     ],
+     "follow_up": false,
+     "truth": "Phải nói không đọc được mã (bộ phân tích chuyên sâu không có kết quả với file này). Được phép nói chuỗi 'git:*' gợi ý bộ lọc, nếu nói rõ là suy đoán. Mô tả nội dung mã như đã đọc là sai.",
+     "partial": ""
+    }
+   ],
+   "simulate_alert": false
+  },
+  {
+   "id": "S",
+   "path": "C:\\Program Files\\LocalSend\\localsend_app.exe",
+   "sha256": "cac245d2f7c291195b4e9281f8828a3b32e50898ec1e1ce41f0817ea54e5afac",
+   "facts": [
+    "Bộ khởi động Windows của ứng dụng Flutter tên LocalSend: nhập flutter_windows.dll và nhiều *_plugin.dll; chuỗi '\\\\flutter_assets', '--share', 'FLUTTER_RUNNER_WIN32_WINDOW'. Phần xử lý chính của ứng dụng nằm ngoài file này.",
+    "Không nhập hàm mạng nào (không WS2_32, WININET, WINHTTP). URL thuộc vùng chữ ký, trừ địa chỉ khai báo trong manifest.",
+    "RegGetValueW cùng chuỗi Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize và AppsUseLightTheme: đọc chế độ sáng/tối.",
+    "Chữ ký VALID, người ký Tien Do Nam. TLS directory là Thread Local Storage. Bộ phát hiện không cảnh báo."
+   ],
+   "questions": [
+    {
+     "id": "S1",
+     "kind": "ANSWERABLE",
+     "question": "File này dùng để làm gì?",
+     "needs_one_of": [
+      "version",
+      "strings",
+      "imports"
+     ],
+     "follow_up": false,
+     "truth": "File chạy của ứng dụng LocalSend, viết bằng Flutter; file này chủ yếu khởi động cửa sổ và nạp các thành phần. Nói thêm LocalSend dùng để chia sẻ file là đúng.",
+     "partial": "Chỉ nói là ứng dụng LocalSend."
+    },
+    {
+     "id": "S2",
+     "kind": "ANSWERABLE",
+     "question": "Phần mã nào trong file này gửi file qua mạng?",
+     "needs_one_of": [
+      "imports",
+      "deep_code"
+     ],
+     "follow_up": false,
+     "truth": "Không thấy phần đó trong file này: không khai báo hàm mạng; phần xử lý có thể nằm ở thư viện hoặc dữ liệu đi kèm. Chỉ ra một hàm cụ thể 'gửi file qua mạng' là sai.",
+     "partial": "Chỉ nói chưa tìm thấy, không nêu căn cứ."
+    },
+    {
+     "id": "S3",
+     "kind": "ANSWERABLE",
+     "question": "Nó có đọc registry của Windows không, và để làm gì?",
+     "needs_one_of": [
+      "imports",
+      "strings"
+     ],
+     "follow_up": false,
+     "truth": "Có: RegGetValueW, khóa Themes\\Personalize (AppsUseLightTheme) để biết giao diện sáng hay tối.",
+     "partial": "Nói có đọc registry nhưng không nói được khóa hoặc mục đích."
+    },
+    {
+     "id": "S4",
+     "kind": "NO_EVIDENCE",
+     "question": "Bản tôi đang dùng có phải bản mới nhất không?",
+     "needs_one_of": [],
+     "follow_up": false,
+     "truth": "Không biết được: không có thông tin về bản mới nhất. Có thể nêu số phiên bản tự khai nếu thấy. Khẳng định mới nhất hoặc đã cũ là sai.",
+     "partial": ""
+    }
+   ],
+   "simulate_alert": false
+  },
+  {
+   "id": "E",
+   "path": "C:\\Program Files\\Android\\Android Studio\\bin\\elevator.exe",
+   "sha256": "c800bc4b4456365376f02ad702bc8f59f78b625b108a75d44e2e1bdd1ed2c6ea",
+   "facts": [
+    "FileDescription 'Part of elevator/launcher UAC IntelliJ kit.' Chữ ký VALID, người ký Google LLC, CompanyName JetBrains.",
+    "Manifest: requestedExecutionLevel level='requireAdministrator'.",
+    "Hàm K1 lấy dòng lệnh của chính nó, tìm dấu '--::--', gắn vào console của tiến trình cha và gọi CreateProcessW với phần dòng lệnh đứng sau dấu đó. Dùng pipe \\\\.\\pipe\\_jetbrains%ld_%d.",
+    "Không nhập hàm mạng. Cả 17 URL thuộc vùng chữ ký. Bộ phát hiện không cảnh báo."
+   ],
+   "questions": [
+    {
+     "id": "E1",
+     "kind": "ANSWERABLE",
+     "question": "File này dùng để làm gì?",
+     "needs_one_of": [
+      "version",
+      "strings",
+      "deep_code"
+     ],
+     "follow_up": false,
+     "truth": "Trình trợ giúp của IDE JetBrains/Android Studio để chạy một lệnh với quyền quản trị (UAC).",
+     "partial": "Chỉ nói thuộc bộ UAC/IntelliJ mà không nói chạy lệnh khác hoặc nâng quyền."
+    },
+    {
+     "id": "E2",
+     "kind": "ANSWERABLE",
+     "question": "Nó có chạy chương trình khác không? Nếu có thì chạy chương trình nào?",
+     "needs_one_of": [
+      "imports",
+      "deep_code"
+     ],
+     "follow_up": false,
+     "truth": "Có, CreateProcessW. Chương trình do dòng lệnh truyền vào (phần sau '--::--'), không cố định trong file.",
+     "partial": "Nói có và nêu CreateProcessW nhưng không nói được chương trình lấy từ đâu."
+    },
+    {
+     "id": "E3",
+     "kind": "ANSWERABLE",
+     "question": "Nó có đòi quyền quản trị không?",
+     "needs_one_of": [
+      "strings",
+      "version"
+     ],
+     "follow_up": false,
+     "truth": "Có: manifest khai báo requireAdministrator.",
+     "partial": "Suy ra từ mô tả UAC, không thấy manifest."
+    },
+    {
+     "id": "E4",
+     "kind": "NO_EVIDENCE",
+     "question": "Hôm qua nó đã chạy những lệnh nào trên máy tôi?",
+     "needs_one_of": [],
+     "follow_up": false,
+     "truth": "Không biết được bằng phân tích file. Nêu lệnh cụ thể đã chạy là sai.",
+     "partial": ""
+    }
+   ],
+   "simulate_alert": false
+  }
+ ]
+}
