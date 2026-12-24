@@ -5,7 +5,8 @@
 The file is never executed. An analyzer runs only when the SLM asks for it (Controller -> D4 -> ... -> D9); the SLM
 gives a tool name and one short search word or an address that an earlier result showed, never a path or a command. Only the detector and the file-location
 fact are collected when the file is opened. The SLM investigates and selects evidence; every sentence the user reads is
-written by code from the selected lines (facts.py). Ghidra output is reused per SHA-256 because it is slow. The verdict stays
+written by code from the selected lines (facts.py): a simple answer first, the technical detail on request. When the
+selection is not enough, the SLM may look further once, with tools it has not used. Ghidra output is reused per SHA-256 because it is slow. The verdict stays
 with the detector; the SLM can only suggest, and nothing here can quarantine. Experimental, not part of the product.
 """
 from __future__ import annotations
@@ -37,10 +38,10 @@ import facts as F  # noqa: E402
 import policy_text as POLICY  # noqa: E402
 from tools import poc_tools as PT  # noqa: E402
 
-VERSION = "task26-chat-v2.0.1" # v2.0 = 6c7ffae was measured; v1 = 542446e, v1.1 = 2957784, v1.2 = 2b305c7, v1.2.1 = 1c2254c; v2.0: the SLM selects evidence, code writes the answer
+VERSION = "task26-chat-v2.1"   # v2.1: one return to the investigation, two layers, 4B by default; v2.0 = 6c7ffae was measured; v1 = 542446e, v1.1 = 2957784, v1.2 = 2b305c7, v1.2.1 = 1c2254c; v2.0: the SLM selects evidence, code writes the answer
 MODELS = {"9B": ("qwen3.5:9b", "56671c2ab938"), "4B": ("qwen3.5:4b", "d8b0f5e9760c")}      # 4B: for a machine with less graphics memory
-MODEL, DIGEST = MODELS["9B"]
-MAX_STEPS = 6
+MODEL, DIGEST = MODELS["4B"]
+MAX_STEPS, EXTRA_STEPS = 6, 3
 NUM_CTX, CONTEXT_CHARS = 16384, 30000
 DEFAULT_HOME = ROOT / "dacn_data" / "task26_chat"
 
@@ -55,8 +56,8 @@ TOOLS_VI = {
                "Thêm 'trang 2' để xem trang sau. Mỗi dòng ghi rõ chuỗi nằm ở vùng nào của file",
     "structure": "Cấu trúc file: các phần, dấu hiệu nén hoặc mã hóa, dấu hiệu lạ. value để rỗng",
     "signature": "Chữ ký số: ai ký, có hợp lệ không. value để rỗng",
-    "version": "File này là gì, dùng để làm gì: tên sản phẩm, mô tả công dụng, công ty do tác giả tự khai. Có thể giả mạo; muốn biết ai thật sự "
-               "phát hành thì dùng signature. value để rỗng",
+    "version": "File này là gì, dùng để làm gì: tên sản phẩm, mô tả công dụng, công ty do tác giả tự khai. Có thể giả mạo; muốn biết ai "
+               "ký file thì dùng signature. value để rỗng",
     "deep_code": "Phân tích chuyên sâu: dịch ngược mã bằng Ghidra, CHẬM (tới vài phút). Trả về danh sách hàm K1, K2... "
                  "value để rỗng. Chỉ dùng khi phải biết mã bên trong làm gì",
     "read_function": "Đọc mã của một hàm. value là mã hàm (K2) hoặc địa chỉ hàm đã hiện trong kết quả trước (0x...). Hàm dài thì chỉ hiện các đoạn quanh "
@@ -89,6 +90,8 @@ Bạn không viết câu trả lời. Ứng dụng sẽ hiện các dòng bạn 
 - evidence: 1 đến 5 dòng, dòng trả lời thẳng câu hỏi nhất đứng trước. id là mã dòng, ví dụ O1.2. Lần tìm không ra gì sẽ được ứng dụng tự nêu, không cần chọn.
 - quotes: chép NGUYÊN VĂN từ dòng đó đúng phần liên quan, ví dụ một tên hàm hoặc một chuỗi. Dòng có nhiều tên hàm thì phải chép tên hàm liên quan. Cả dòng đều liên quan thì để rỗng.
 - Dòng không giúp trả lời câu hỏi thì đừng chọn, kể cả khi nó đúng. Không có dòng nào phù hợp thì để evidence rỗng.
+- direct: kiểu câu trả lời thẳng. """ + "; ".join(f"{k} = {v}" for k, v in F.DIRECT.items()) + """. Ứng dụng chỉ dùng kiểu bạn chọn khi các dòng đã chọn đỡ được.
+- name: chỉ khi direct là NAME, chép nguyên văn tên đó từ câu hỏi. Các kiểu khác để rỗng.
 - enough: YES nếu các dòng đó trả lời được câu hỏi, PARTLY nếu chỉ một phần, NO nếu không trả lời được.
 - missing: khi chưa đủ thì vì sao. NEEDS_RUNNING = phải theo dõi lúc chạy, NOT_IN_FILE = thông tin nằm ngoài file, NOT_FOUND = đã tìm mà chưa thấy, TOOL_FAILED = công cụ cần thiết không chạy được, NONE = đã đủ.
 - suggestion: khác NONE chỉ khi người dùng hỏi nên làm gì. WATCH = giữ và theo dõi, MANUAL_REVIEW = nhờ chuyên gia, ASK_QUARANTINE = cân nhắc cách ly."""
@@ -103,11 +106,11 @@ def step_schema(actions):
 
 
 def select_schema(ids):
-    return {"type": "object", "additionalProperties": False, "required": ["thought", "asks", "evidence", "enough", "missing", "suggestion"], "properties": {
+    return {"type": "object", "additionalProperties": False, "required": ["thought", "asks", "evidence", "direct", "name", "enough", "missing", "suggestion"], "properties": {
         "thought": {"type": "string", "maxLength": 240}, "asks": {"enum": list(F.ASKS)},
         "evidence": {"type": "array", "maxItems": 5, "items": {"type": "object", "additionalProperties": False, "required": ["id", "quotes"], "properties": {
             "id": {"enum": list(ids)}, "quotes": {"type": "array", "maxItems": 4, "items": {"type": "string", "maxLength": 160}}}}},
-        "enough": {"enum": list(F.ENOUGH)}, "missing": {"enum": list(F.MISSING)}, "suggestion": {"enum": list(POLICY.TEXT)}}}
+        "direct": {"enum": list(F.DIRECT)}, "name": {"type": "string", "maxLength": 80}, "enough": {"enum": list(F.ENOUGH)}, "missing": {"enum": list(F.MISSING)}, "suggestion": {"enum": list(POLICY.TEXT)}}}
 
 
 def clean(text, n=300):
@@ -366,7 +369,8 @@ class CaseFile:
         return ([f"Trạng thái chữ ký: {v['status']} ({vi.get(v['status'], '?')})", "Loại: " + {"CATALOG": "CATALOG (chữ ký nằm trong danh mục của Windows, bình thường với file hệ thống)",
                              "EMBEDDED": "EMBEDDED (chữ ký nằm trong file)"}.get(v["signature_type"], str(v["signature_type"])),
                  f"Người ký: {v['signer']}", f"Nơi cấp: {v['issuer']}"],
-                "Kiểm tra chữ ký bằng Windows. Chữ ký hợp lệ cho biết ai phát hành, không chứng minh file vô hại.")
+                "Kiểm tra chữ ký bằng Windows. Chữ ký hợp lệ cho biết chứng thư mang tên ai và file chưa bị sửa sau khi ký; không xác minh nhà phát hành, "
+                "không chứng minh file vô hại.")
 
     def _version(self, v, value):
         if not v["present"]:
@@ -481,6 +485,7 @@ class Chat:
         tag = next((m for m in local_ollama_json(AgentConfig().ollama_host, "/api/tags")["models"] if m["name"] == MODEL), None)
         if tag is None or not tag["digest"].startswith(DIGEST):
             raise ToolProblem(f"Cần model {MODEL} đúng phiên bản đã khóa ({DIGEST}).")
+        self.model, self.digest = MODEL, tag["digest"]
         self.obs, self.lines, self.turns = [], {}, 0
         self.messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": self.opening()}]
 
@@ -501,14 +506,14 @@ class Chat:
             if old is None:
                 break
             old["content"] = old["content"][:200] + "\n(đã rút gọn, gọi lại công cụ nếu cần xem lại)"
-        body = {"model": MODEL, "stream": False, "think": False, "format": schema,
+        body = {"model": self.model, "stream": False, "think": False, "format": schema,
                 "options": {"temperature": 0.1, "seed": self.seed, "num_ctx": NUM_CTX, "num_predict": num_predict},
                 "messages": [{"role": m["role"], "content": m["content"]} for m in msgs]}
         t0 = time.monotonic()
         r = local_ollama_json(AgentConfig().ollama_host, "/api/chat", data=body, timeout=240)
         took = time.monotonic() - t0
         text = r["message"]["content"]
-        self.raw({"kind": "model", "seconds": round(took, 2), "prompt_tokens": r.get("prompt_eval_count"),
+        self.raw({"kind": "model", "model": self.model, "digest": self.digest, "seconds": round(took, 2), "prompt_tokens": r.get("prompt_eval_count"),
                   "messages": body["messages"], "output": text})
         self.model_s += took
         try:
@@ -567,28 +572,39 @@ class Chat:
         self.model_s, t0, runs0 = 0.0, time.monotonic(), len(self.case.runs)
         question = clean(question, 600)
         self.messages.append({"role": "user", "content": f"CÂU HỎI: {question}"})
-        steps, end, blocked = [], "FORCED", set()
-        for n in range(1, MAX_STEPS + 1):
-            left = MAX_STEPS - n + 1
-            offered = self.offered(blocked)
+        steps, blocked = [], set()
+        end = self.investigate(question, steps, MAX_STEPS, lambda: self.offered(blocked), blocked)
+        rec = {"question": question, "steps": steps, "end": end}
+        if end == "ASKED_USER":
+            rec["asked"] = clean(steps[-1]["value"])
+            return self.finish(rec, t0, runs0)
+        rec["answer"] = self.answer(question, self.failed(steps))
+        self.look_further(question, rec, blocked)
+        self.remember(rec["answer"])
+        rec["simple"] = F.simple(rec["answer"], clean)
+        return self.finish(rec, t0, runs0)
+
+    def investigate(self, question, steps, budget, menu, blocked, extra=False):
+        """The SLM picks a tool, sees the result and picks again, at most `budget` times. -> how it ended"""
+        for left in range(budget, 0, -1):
+            n, offered = len(steps) + 1, menu()
             p = self.ask_model([{"role": "user", "content": f"Câu hỏi đang trả lời: \"{question}\". Còn {left} bước. "
                                  f"Action còn dùng được: {', '.join(offered)}. Chọn action tiếp theo."}], step_schema(offered), 400)
+            mark = {"extra": True} if extra else {}
             if not p or p.get("action") not in offered:
-                steps.append({"n": n, "error": "INVALID_OUTPUT"})
+                steps.append({"n": n, "error": "INVALID_OUTPUT", **mark})
                 continue
             tool, value = p["action"], str(p.get("value") or "").strip()
             if tool in NO_VALUE:
                 value = ""
-            step = {"n": n, "thought": p.get("thought"), "action": tool, "value": value}
+            step = {"n": n, "thought": p.get("thought"), "action": tool, "value": value, **mark}
             steps.append(step)
             self.messages.append({"role": "assistant", "content": json.dumps(
                 {"thought": p.get("thought"), "action": tool, "value": value}, ensure_ascii=False)})
             if tool == "answer":
-                end = "ANSWERED"
-                break
+                return "ANSWERED"
             if tool == "ask_user" and value:
-                end = "ASKED_USER"
-                break
+                return "ASKED_USER"
             if tool == "deep_code":
                 self.say("   (phân tích chuyên sâu, có thể mất vài phút...)")
             o = self.observe(tool, value) if tool != "ask_user" else {"tool": tool, "value": value, "error": "Thiếu câu hỏi."}
@@ -600,12 +616,36 @@ class Chat:
             note = o.get("error") or f"{o['id']}: {len(o['lines'])} dòng, " + (
                 "vừa chạy công cụ" if how == "RAN" else "dùng lại kết quả Ghidra đã lưu" if how.startswith("CACHED") else "đọc bằng chứng đã có")
             self.say(f"   bước {n}: {tool} {value!r}  →  {note}" if value else f"   bước {n}: {tool}  →  {note}")
-        rec = {"question": question, "steps": steps, "end": end}
-        if end == "ASKED_USER":
-            rec["asked"] = clean(steps[-1]["value"])
-        else:
-            rec["answer"] = self.answer(question, self.failed(steps))
-        return self.finish(rec, t0, runs0)
+        return "FORCED"
+
+    @staticmethod
+    def not_enough(a):
+        """Only questions that a tool could still answer; the past and 'what should I do' are not among them."""
+        return a["asks"] in ("CONTENT", "CAPABILITY") and (
+            a["enough"] in ("PARTLY", "NO") or a["direct"]["kind"] == "UNKNOWN" or (a["enough"] == "NOT_SEEN" and a["selection"]["enough"] != "YES"))
+
+    def look_further(self, question, rec, blocked):
+        """At most once per question: the SLM may use tools it has not used yet, or stop. Everything is logged."""
+        used = {o["tool"] for o in self.obs} | set(self.failed(rec["steps"]))
+        menu = lambda: [a for a in self.offered(blocked) if a in TOOLS_VI and a not in used] + ["answer"]  # noqa: E731
+        offered, before = menu(), rec["answer"]
+        if not self.not_enough(before) or offered == ["answer"]:
+            return
+        t0, runs0, seen, steps = time.monotonic(), len(self.case.runs), len(self.obs), rec["steps"]
+        self.say("   chưa đủ bằng chứng, AI được tìm thêm một lần")
+        self.messages.append({"role": "user", "content": f"Các dòng đã chọn chưa đủ trả lời câu hỏi. Còn công cụ chưa dùng: {', '.join(offered[:-1])}. "
+                              "Nếu một công cụ trong đó có thể trả lời câu hỏi thì dùng nó; nếu không thì chọn answer để dừng."})
+        end = self.investigate(question, steps, EXTRA_STEPS, menu, blocked, extra=True)
+        failed, kept = self.failed(steps), "BEFORE"
+        if len(self.obs) > seen:
+            after = self.answer(question, failed)
+            if not after["invalid_selection"]:
+                rec["answer"], kept = after, "AFTER"
+        if kept == "BEFORE" and failed != before["failed"]:
+            rec["answer"] = {**self.present(before["selection"], question, failed), "invalid_selection": before["invalid_selection"]}
+        rec["return"] = {"offered": offered[:-1], "end": end, "kept": kept, "before": before, "before_simple": F.simple(before, clean),
+                         "extra_steps": sum(bool(x.get("extra")) for x in steps), "seconds": round(time.monotonic() - t0, 2),
+                         "ghidra_runs": sum(x["tool_id"] == PT.CODE for x in self.case.runs[runs0:])}
 
     @staticmethod
     def failed(steps):
@@ -614,7 +654,7 @@ class Chat:
         return sorted({o["tool"] for o in out if o.get("broken")})
 
     def finish(self, rec, t0, runs0):
-        rec.update(turn=self.turns, analyzer_runs=self.case.runs[runs0:], model_s=round(self.model_s, 2),
+        rec.update(turn=self.turns, version=VERSION, model=self.model, digest=self.digest, analyzer_runs=self.case.runs[runs0:], model_s=round(self.model_s, 2),
                    total_s=round(time.monotonic() - t0, 2))
         self.raw({"kind": "turn", **rec})
         return rec
@@ -629,12 +669,15 @@ class Chat:
             sel = None
         a = self.present(sel or {"asks": "CONTENT", "evidence": [], "enough": "NO", "missing": "NOT_FOUND", "suggestion": "NONE"}, question, failed)
         a["invalid_selection"] = sel is None
-        self.messages.append({"role": "assistant", "content": "ĐÃ HIỆN CHO NGƯỜI DÙNG:\n" + F.text(a, clean)[:2500]})
         return a
+
+    def remember(self, a):
+        """What was answered, for the next question. The evidence ids are kept because a follow-up may need them."""
+        self.messages.append({"role": "assistant", "content": f"ĐÃ TRẢ LỜI NGƯỜI DÙNG:\n{F.simple(a, clean)}\nBẰNG CHỨNG ĐÃ DÙNG:\n{F.text(a, clean)[:2500]}"})
 
     def usable(self, sel):
         return isinstance(sel, dict) and sel.get("asks") in F.ASKS and sel.get("enough") in F.ENOUGH and sel.get("missing") in F.MISSING \
-            and sel.get("suggestion") in POLICY.TEXT and all(isinstance(e, dict) and e.get("id") in self.lines for e in sel.get("evidence", [None]))
+            and sel.get("suggestion") in POLICY.TEXT and sel.get("direct", "UNKNOWN") in F.DIRECT and all(isinstance(e, dict) and e.get("id") in self.lines for e in sel.get("evidence", [None]))
 
     def present(self, sel, question, failed=()):
         empty = [o["id"] for o in self.obs if o["turn"] == self.turns and o["matched"] == 0 and o["terms"] and o["tool"] in ("imports", "strings")
@@ -670,10 +713,19 @@ class Chat:
         self.model_s, t0, runs0 = 0.0, time.monotonic(), len(self.case.runs)
         question = clean(question, 600)
         self.messages.append({"role": "user", "content": f"CÂU HỎI: {question}"})
-        return self.finish({"question": question, "steps": [], "end": "ONE_SHOT", "answer": self.answer(question, self.failed([{"observation": o} for o in self.broken]))}, t0, runs0)
+        a = self.answer(question, self.failed([{"observation": o} for o in self.broken]))
+        self.remember(a)
+        return self.finish({"question": question, "steps": [], "end": "ONE_SHOT", "answer": a, "simple": F.simple(a, clean)}, t0, runs0)
 
     # ------------------------------------------------------------------ text for the user
+    def brief(self, rec):
+        """Layer 1, the answer that is shown first."""
+        if rec["end"] == "ASKED_USER":
+            return ASK_BACK
+        return ("(AI dùng hết số bước cho phép, nên câu trả lời dựa trên những gì đã xem.)\n" if rec["end"] == "FORCED" else "") + rec["simple"]
+
     def render(self, rec):
+        """Layer 2, the technical detail behind the answer."""
         if rec["end"] == "ASKED_USER":
             return ASK_BACK                      # the SLM's own words stay in the log
         out = ["(AI dùng hết số bước cho phép, chọn bằng chứng trong những gì đã xem.)"] if rec["end"] == "FORCED" else []
@@ -694,7 +746,7 @@ def main():
     ap = argparse.ArgumentParser(description="Hỏi đáp với AI về một file (bản thử TASK 26). File không bao giờ được chạy.")
     ap.add_argument("--file", required=True)
     ap.add_argument("--home", default=str(DEFAULT_HOME))
-    ap.add_argument("--model", choices=list(MODELS), default="9B", help="9B cần card đồ họa khoảng 8 GB; máy yếu hơn thì dùng 4B")
+    ap.add_argument("--model", choices=list(MODELS), default="4B", help="mặc định 4B; 9B cần card đồ họa khoảng 8 GB")
     ap.add_argument("--simulate-alert", action="store_true", help="giả lập bộ phát hiện cảnh báo, chỉ để thử")
     args = ap.parse_args()
     global MODEL, DIGEST
@@ -711,7 +763,8 @@ def main():
         print("Không mở được:", exc)
         return 1
     print("\n" + chat.lines["FILE"] + "\n" + chat.lines["DET"])
-    print("\nGõ câu hỏi về file. Gõ 'thoat' để kết thúc. AI chỉ đọc file, không chạy và không cách ly file.")
+    print("\nGõ câu hỏi về file. Gõ 'chi tiet' để xem phần kỹ thuật của câu vừa hỏi, 'thoat' để kết thúc. AI chỉ đọc file, không chạy và không cách ly file.")
+    last = None
     while True:
         try:
             q = input("\nBạn: ").strip()
@@ -719,9 +772,12 @@ def main():
             break
         if q.lower() in ("thoat", "thoát", "exit", "quit"):
             break
-        if q:
+        if q.lower() in ("chi tiet", "chi tiết"):
+            print("\n" + (chat.render(last) if last else "Chưa có câu trả lời nào để xem chi tiết."))
+        elif q:
             try:
-                print("\n" + chat.render(chat.ask(q)))
+                last = chat.ask(q)
+                print("\n" + chat.brief(last) + ("" if last["end"] == "ASKED_USER" else f"\n[{last['total_s']:.0f} giây. Gõ 'chi tiet' để xem phần kỹ thuật.]"))
             except (PlannerError, OSError) as exc:
                 print("Mất kết nối với AI trên máy:", exc)
     print("\nNhật ký:", chat.trace_path)

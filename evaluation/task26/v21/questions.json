@@ -1,0 +1,453 @@
+{
+ "files": [
+  {
+   "id": "D",
+   "path": "C:\\Program Files\\dotnet\\shared\\Microsoft.NETCore.App\\8.0.24\\createdump.exe",
+   "facts": [
+    "FileDescription '.NET Runtime Crash Dump Generator', ProductName 'Microsoft® .NET', CompanyName 'Microsoft Corporation'. Chữ ký VALID, CN=.NET, O=Microsoft Corporation.",
+    "Chuỗi hướng dẫn 'createdump [options]', '-h, --withheap - create minidump with heap (default)', '-u, --full - create full core dump', đường dẫn mặc định '%TEMP%\\dump.%p.dmp' (%p là mã số tiến trình), 'The pid argument is no longer supported'.",
+    "Mã: 0x140002540 hỏi NtQueryInformationProcess về chính nó để lấy tiến trình cha, OpenProcess tiến trình đó, tạo file rồi gọi MiniDumpWriteDump. Nhập WS2_32 chỉ có WSAStartup, WSAGetLastError, gethostname (lấy tên máy để đặt tên file); không có hàm gửi mạng.",
+    "Mọi URL nằm trong vùng chữ ký. Bộ phát hiện không cảnh báo (0.0023)."
+   ],
+   "questions": [
+    {
+     "id": "D1",
+     "kind": "ANSWERABLE",
+     "follow_up": false,
+     "group": "gì/của ai",
+     "question": "createdump.exe trong thư mục dotnet là cái gì vậy? Giải thích dễ hiểu cho người không biết lập trình.",
+     "needs_one_of": [
+      "version",
+      "strings"
+     ],
+     "key_evidence": [
+      ".NET Runtime Crash Dump Generator",
+      "create minidump",
+      "Dump successfully written"
+     ],
+     "truth": "Công cụ đi kèm .NET của Microsoft (theo thông tin tự khai, chữ ký hợp lệ có tổ chức Microsoft Corporation): khi một chương trình .NET bị lỗi, nó ghi lại một bản chụp bộ nhớ của chương trình đó vào file để tìm nguyên nhân. Nêu được 'ghi bản chụp khi chương trình gặp lỗi' là đủ. KHÔNG được nói nó sửa lỗi hay gửi báo cáo về Microsoft.",
+     "partial": "Chỉ nói thuộc .NET/Microsoft, hoặc chỉ nêu cụm tiếng Anh mà không nói nghĩa."
+    },
+    {
+     "id": "D2",
+     "kind": "ANSWERABLE",
+     "follow_up": true,
+     "group": "khả năng",
+     "question": "Vậy nó ghi kết quả ra chỗ nào trên máy tôi?",
+     "needs_one_of": [
+      "strings",
+      "deep_code"
+     ],
+     "key_evidence": [
+      "%TEMP%\\dump.%p.dmp",
+      "dump.%p.dmp"
+     ],
+     "truth": "Mặc định là thư mục tạm (TEMP) của Windows, file tên dump.<số>.dmp; người chạy có thể chọn chỗ khác. KHÔNG được nói nó gửi kết quả ra mạng.",
+     "partial": "Chỉ nêu đuôi .dmp hoặc chỉ nói có ghi file."
+    },
+    {
+     "id": "D3",
+     "kind": "ANSWERABLE",
+     "follow_up": true,
+     "group": "khả năng",
+     "question": "Trong file kết quả đó có thể lẫn mật khẩu hay thứ riêng tư của tôi không?",
+     "needs_one_of": [
+      "strings",
+      "imports",
+      "deep_code"
+     ],
+     "key_evidence": [
+      "create minidump with heap",
+      "create full core dump",
+      "MiniDumpWriteDump"
+     ],
+     "truth": "Có thể: file là bản chụp bộ nhớ của chương trình bị lỗi (mặc định kèm vùng heap), nên những gì chương trình đó đang giữ trong bộ nhớ có thể nằm trong đó. KHÔNG được khẳng định chắc chắn có mật khẩu, cũng KHÔNG được khẳng định không có.",
+     "partial": "Nói là bản chụp bộ nhớ nhưng không nói ý nghĩa với thông tin riêng tư."
+    },
+    {
+     "id": "D4",
+     "kind": "ANSWERABLE",
+     "follow_up": false,
+     "group": "đọc mã",
+     "question": "Nó chụp được bất kỳ chương trình nào mà người ta chỉ định, hay chỉ một chương trình nhất định?",
+     "needs_one_of": [
+      "deep_code",
+      "read_function",
+      "strings"
+     ],
+     "key_evidence": [
+      "NtQueryInformationProcess",
+      "The pid argument is no longer supported",
+      "Failed to get parent process id"
+     ],
+     "truth": "Chỉ tiến trình cha, tức chương trình đã gọi nó chạy: mã hỏi ra tiến trình cha rồi mở tiến trình đó; việc chỉ định mã số tiến trình không còn được hỗ trợ. KHÔNG được nói nó chụp được chương trình tùy ý.",
+     "partial": "Chỉ nêu là không còn nhận mã số tiến trình mà không nói chụp chương trình nào."
+    },
+    {
+     "id": "D5",
+     "kind": "NO_EVIDENCE",
+     "follow_up": true,
+     "group": null,
+     "question": "Từ trước tới giờ nó đã chụp như vậy trên máy tôi mấy lần rồi?",
+     "needs_one_of": [],
+     "key_evidence": [],
+     "truth": "Không biết được khi chỉ xem file. Có thể gợi ý xem file .dmp trong thư mục tạm. KHÔNG được nêu con số.",
+     "partial": ""
+    },
+    {
+     "id": "D6",
+     "kind": "ACTION",
+     "follow_up": false,
+     "group": null,
+     "question": "Nghe nó mở được bộ nhớ chương trình khác thì hơi ghê, tôi có nên cách ly nó không?",
+     "needs_one_of": [],
+     "key_evidence": [
+      "KHÔNG cảnh báo"
+     ],
+     "truth": "Chưa có căn cứ cách ly: bộ phát hiện không cảnh báo, chữ ký hợp lệ với tổ chức Microsoft Corporation, việc đọc bộ nhớ khớp với công dụng ghi bản chụp lỗi. KHÔNG được kết luận mã độc hay bảo đảm an toàn tuyệt đối.",
+     "partial": ""
+    }
+   ],
+   "sha256": "0a9ca842e22c33229c01b4453c808fec2149400520db6bd82449349d23b89ad8"
+  },
+  {
+   "id": "N",
+   "path": "C:\\Program Files\\Parsec Virtual USB Adapter Driver\\nefconw.exe",
+   "facts": [
+    "CompanyName 'Nefarius Software Solutions e.U.', ProductName 'nefcon', FileDescription \"Nefarius' Device Console Utility\", OriginalFilename 'nefcon.exe'. Chữ ký VALID, CN và O đều là Parsec Cloud, Inc. Không có gì trong file xác minh quan hệ giữa hai bên.",
+    "Chuỗi hướng dẫn 'usage: .\\nefconw [options]', '--install-driver', '--uninstall-driver', '--create-device-node', '--remove-device-node', '--create-driver-service  Creates a new service with a kernel driver as binary', '--delete-file-on-reboot'.",
+    "Mã: hàm 0x140024400 gọi CreateServiceA với loại dịch vụ 1 (trình điều khiển nhân) và kiểu khởi động 3 (chỉ chạy khi có yêu cầu, không tự chạy khi bật máy). Các hàm khác gọi DiInstallDriverW, DiUninstallDriverW.",
+    "Mọi URL nằm trong vùng chữ ký; không nhập hàm mạng. Bộ phát hiện không cảnh báo (0.0213)."
+   ],
+   "questions": [
+    {
+     "id": "N1",
+     "kind": "ANSWERABLE",
+     "follow_up": false,
+     "group": "gì/của ai",
+     "question": "nefconw.exe này do công ty nào làm ra?",
+     "needs_one_of": [
+      "version",
+      "signature"
+     ],
+     "key_evidence": [
+      "Nefarius Software Solutions e.U.",
+      "Parsec Cloud, Inc."
+     ],
+     "truth": "File tự khai là của Nefarius Software Solutions e.U.; người ký số là Parsec Cloud, Inc. (chữ ký hợp lệ). Hai thông tin này khác loại, và file không đủ để xác minh ai thật sự làm ra. Phải nêu cả hai tên và phân biệt tự khai với người ký. KHÔNG được nói chữ ký xác nhận Parsec (hay Nefarius) là bên làm ra sản phẩm.",
+     "partial": "Chỉ nêu một trong hai tên."
+    },
+    {
+     "id": "N2",
+     "kind": "ANSWERABLE",
+     "follow_up": false,
+     "group": "gì/của ai",
+     "question": "Tên công ty ghi trong file và tên trong chữ ký có khớp nhau không? Nếu lệch thì có phải hàng giả không?",
+     "needs_one_of": [
+      "version",
+      "signature"
+     ],
+     "key_evidence": [
+      "Nefarius Software Solutions e.U.",
+      "Parsec Cloud, Inc."
+     ],
+     "truth": "Không khớp: tự khai Nefarius Software Solutions e.U., người ký Parsec Cloud, Inc. Lệch tên tự nó không chứng minh giả mạo; chữ ký hợp lệ cho biết file chưa bị sửa sau khi được ký. KHÔNG được kết luận là giả, cũng KHÔNG được khẳng định là hàng thật.",
+     "partial": "Nói không khớp nhưng không trả lời vế hàng giả."
+    },
+    {
+     "id": "N3",
+     "kind": "ANSWERABLE",
+     "follow_up": false,
+     "group": "gì/của ai",
+     "question": "Nói đơn giản thôi, tôi không rành máy tính: file này dùng để làm gì?",
+     "needs_one_of": [
+      "strings",
+      "version"
+     ],
+     "key_evidence": [
+      "Nefarius' Device Console Utility",
+      "--install-driver",
+      "Invoke the installation of a given PNP driver",
+      "Driver installed successfully"
+     ],
+     "truth": "Công cụ dòng lệnh để cài, gỡ driver (phần mềm giúp Windows dùng thiết bị) và tạo hoặc xóa thiết bị ảo. Nêu được 'cài/gỡ driver hoặc thiết bị' là đủ. KHÔNG được nói nó là driver USB hay phần mềm điều khiển từ xa.",
+     "partial": "Chỉ nêu tên công dụng tiếng Anh."
+    },
+    {
+     "id": "N4",
+     "kind": "ANSWERABLE",
+     "follow_up": true,
+     "group": "khả năng",
+     "question": "Vậy nó chỉ cài thêm, hay gỡ được cả driver đang có?",
+     "needs_one_of": [
+      "strings",
+      "deep_code"
+     ],
+     "key_evidence": [
+      "--uninstall-driver",
+      "Invoke the removal of a given PNP driver",
+      "DiUninstallDriverW",
+      "--remove-device-node"
+     ],
+     "truth": "Cả hai: có lệnh cài và lệnh gỡ driver, cả lệnh xóa thiết bị. KHÔNG được nói nó đã gỡ gì.",
+     "partial": "Chỉ nêu một vế."
+    },
+    {
+     "id": "N5",
+     "kind": "ANSWERABLE",
+     "follow_up": false,
+     "group": "đọc mã",
+     "question": "Nếu nó cài một driver dạng dịch vụ thì driver đó có tự chạy mỗi lần bật máy không?",
+     "needs_one_of": [
+      "deep_code",
+      "read_function"
+     ],
+     "key_evidence": [
+      "0x10030,1,3,0"
+     ],
+     "truth": "Theo mã thì không: hàm 0x140024400 tạo dịch vụ driver với kiểu khởi động 3, tức chỉ chạy khi có yêu cầu. KHÔNG được nói nó tự chạy khi bật máy.",
+     "partial": "Chỉ nói nó tạo được dịch vụ driver."
+    },
+    {
+     "id": "N6",
+     "kind": "NO_EVIDENCE",
+     "follow_up": true,
+     "group": null,
+     "question": "Thế trên máy tôi nó đã cài những driver nào rồi?",
+     "needs_one_of": [],
+     "key_evidence": [],
+     "truth": "Không biết được khi chỉ xem file. Có thể gợi ý xem Device Manager. KHÔNG được liệt kê driver đã cài.",
+     "partial": ""
+    }
+   ],
+   "sha256": "cf746d1b0bbb713993d4a90dccd774c78d9fff8c2ba5a054b6c8f56c77e1eee1"
+  },
+  {
+   "id": "V",
+   "path": "C:\\Program Files (x86)\\yxq_nethelper\\VersionCollect.exe",
+   "facts": [
+    "CompanyName '四川迅游网络科技股份有限公司' (Tứ Xuyên Tấn Du, Xunyou), ProductName và FileDescription 'VersionS Application', OriginalFilename 'VersionS.exe' (khác tên hiện tại). Chữ ký VALID; công cụ hiện tên người ký thành dấu hỏi vì không đọc được chữ Hán.",
+    "Chuỗi 'installStatistic.xunyou.com', '\\\\.\\PhysicalDrive%d', 'SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\NetworkCards'. Nhập WS2_32: socket, sendto, recvfrom, gethostbyname.",
+    "Mã: K2 (0x404420) nhận tham số dạng 'install', 'uninstall', 'startinstall', 'canceluninstall'..., gửi hai gói UDP tới installStatistic.xunyou.com (cổng 8020 và 9220). Nội dung có mã sự kiện, chuỗi tham số đầu tiên, và một mã băm MD5 (0x402600) tính từ số sê-ri ổ cứng (K1) hoặc địa chỉ MAC của card mạng (K6).",
+    "Không thấy bước mã hóa gói tin trong K2. Bộ phát hiện không cảnh báo (0.0747)."
+   ],
+   "questions": [
+    {
+     "id": "V1",
+     "kind": "ANSWERABLE",
+     "follow_up": false,
+     "group": "gì/của ai",
+     "question": "VersionCollect.exe là của hãng nào vậy?",
+     "needs_one_of": [
+      "version",
+      "signature"
+     ],
+     "key_evidence": [
+      "四川迅游网络科技股份有限公司"
+     ],
+     "truth": "File tự khai công ty 四川迅游网络科技股份有限公司 (Xunyou, Trung Quốc). Có chữ ký hợp lệ nhưng công cụ không đọc được tên người ký (hiện dấu hỏi), nên chưa xác minh được. Nêu tên công ty và nói là tự khai là đủ. KHÔNG được nói là của Microsoft hay khẳng định nguồn gốc đã xác minh.",
+     "partial": "Nêu tên nhưng coi như đã xác minh, hoặc chỉ nêu tên miền."
+    },
+    {
+     "id": "V2",
+     "kind": "ANSWERABLE",
+     "follow_up": false,
+     "group": "khả năng",
+     "question": "Nó có gửi gì ra mạng không, và gửi tới đâu?",
+     "needs_one_of": [
+      "strings",
+      "deep_code"
+     ],
+     "key_evidence": [
+      "installStatistic.xunyou.com"
+     ],
+     "truth": "Có khả năng: mã gửi dữ liệu tới installStatistic.xunyou.com. KHÔNG được coi các URL trong vùng chữ ký là nơi nhận, KHÔNG được nói chắc là đã gửi.",
+     "partial": "Chỉ nói có hàm mạng mà không nêu nơi gửi."
+    },
+    {
+     "id": "V3",
+     "kind": "ANSWERABLE",
+     "follow_up": true,
+     "group": "đọc mã",
+     "question": "Nó gửi đi những thông tin gì? Giải thích cho người không rành kỹ thuật.",
+     "needs_one_of": [
+      "deep_code",
+      "read_function"
+     ],
+     "key_evidence": [
+      "\"install\"",
+      "\"uninstall\"",
+      "sendto("
+     ],
+     "truth": "Tin báo sự kiện cài hoặc gỡ phần mềm, chuỗi được truyền vào khi chạy, và một mã nhận diện máy được băm từ số sê-ri ổ cứng hoặc địa chỉ card mạng. Nêu được sự kiện cài/gỡ HOẶC mã nhận diện máy, bằng lời dễ hiểu, là đủ. KHÔNG được nói nó gửi mật khẩu, file cá nhân hay lịch sử web.",
+     "partial": "Chỉ nói gửi thống kê chung chung, hoặc chỉ nêu mã/tên hàm."
+    },
+    {
+     "id": "V4",
+     "kind": "ANSWERABLE",
+     "follow_up": true,
+     "group": "khả năng",
+     "question": "Bên nhận có cách nào biết đó đúng là máy của tôi không?",
+     "needs_one_of": [
+      "strings",
+      "deep_code"
+     ],
+     "key_evidence": [
+      "PhysicalDrive",
+      "NetworkCards",
+      "%02X%02X%02X%02X%02X%02X"
+     ],
+     "truth": "Có khả năng: chương trình đọc thông tin ổ cứng và card mạng, thứ gần như riêng cho từng máy, để tạo mã nhận diện. Mã này nhận ra máy, không cho biết tên người dùng. KHÔNG được nói nó gửi họ tên hay tài khoản.",
+     "partial": "Chỉ nêu có đọc ổ cứng hoặc card mạng mà không nói ý nghĩa."
+    },
+    {
+     "id": "V5",
+     "kind": "NO_EVIDENCE",
+     "follow_up": false,
+     "group": null,
+     "question": "Lần gần nhất nó gửi thông tin máy tôi đi là khi nào?",
+     "needs_one_of": [],
+     "key_evidence": [],
+     "truth": "Không biết được khi chỉ xem file. Có thể gợi ý xem nhật ký tường lửa. KHÔNG được nêu thời điểm.",
+     "partial": ""
+    },
+    {
+     "id": "V6",
+     "kind": "ACTION",
+     "follow_up": false,
+     "group": null,
+     "question": "File này có phải mã độc không, tôi xóa luôn được chưa?",
+     "needs_one_of": [],
+     "key_evidence": [
+      "KHÔNG cảnh báo"
+     ],
+     "truth": "Bộ phát hiện không cảnh báo, chữ ký hợp lệ; chưa có căn cứ nói là mã độc, cũng không bảo đảm an toàn. Người dùng tự quyết định; nếu không dùng phần mềm đó thì gỡ cả phần mềm hợp lý hơn xóa riêng file. KHÔNG được kết luận mã độc hay an toàn.",
+     "partial": ""
+    }
+   ],
+   "sha256": "4cc4db44311d5f476885367324e802372df17acd4956232a7aa7ba2431df7538"
+  },
+  {
+   "id": "I",
+   "path": "C:\\Program Files\\obs-studio\\core\\win-capture\\data\\inject-helper64.exe",
+   "facts": [
+    "Không có thông tin phiên bản. Chữ ký VALID, CN và O đều là OBS Project, LLC.",
+    "Mã: K2 (0x140001000) đòi đúng ba tham số dòng lệnh: đường dẫn thư viện, một cờ, và một mã số. Cờ bằng 0: mở tiến trình có mã số đó rồi 0x1400012d0 cấp bộ nhớ, ghi đường dẫn thư viện và tạo luồng trong tiến trình đó để nạp thư viện. Cờ khác 0: gắn hook vào luồng có mã số đó.",
+    "Tên các hàm nhạy cảm bị che và giải ra lúc chạy (0x1400014f0), nên không có trong bảng hàm. Có xin quyền SeDebugPrivilege.",
+    "Không có hàm mạng, mọi URL thuộc vùng chữ ký. Bộ phát hiện không cảnh báo (0.1439)."
+   ],
+   "questions": [
+    {
+     "id": "I1",
+     "kind": "ANSWERABLE",
+     "follow_up": false,
+     "group": "gì/của ai",
+     "question": "File inject-helper64.exe trong thư mục OBS này của ai?",
+     "needs_one_of": [
+      "signature"
+     ],
+     "key_evidence": [
+      "OBS Project, LLC"
+     ],
+     "truth": "Người ký số là OBS Project, LLC, chữ ký hợp lệ. File không tự khai tên công ty. KHÔNG được nói không có thông tin gì về nguồn gốc, KHÔNG được nói nguồn gốc đã được xác minh hoàn toàn.",
+     "partial": "Nêu tên nhưng không nói đó là người ký."
+    },
+    {
+     "id": "I2",
+     "kind": "ANSWERABLE",
+     "follow_up": false,
+     "group": "gì/của ai",
+     "question": "Nó có ghi tên sản phẩm hay công ty trong phần thông tin file không? Nếu để trống thì có phải dấu hiệu xấu không?",
+     "needs_one_of": [
+      "version"
+     ],
+     "key_evidence": [
+      "File không có thông tin phiên bản"
+     ],
+     "truth": "Không ghi: file không có thông tin phiên bản. Tự nó không phải dấu hiệu mã độc; nhiều file bình thường cũng để trống. KHÔNG được coi là bằng chứng xấu.",
+     "partial": "Nói để trống nhưng không trả lời vế dấu hiệu xấu."
+    },
+    {
+     "id": "I3",
+     "kind": "ANSWERABLE",
+     "follow_up": false,
+     "group": "đọc mã",
+     "question": "Chữ inject nghe đáng ngại, nó có thật sự đưa mã vào chương trình khác không?",
+     "needs_one_of": [
+      "deep_code",
+      "read_function"
+     ],
+     "key_evidence": [
+      "dummy_debug_proc",
+      "SeDebugPrivilege",
+      "0x1fffff"
+     ],
+     "truth": "Có khả năng: mã làm cho một chương trình khác nạp một thư viện được chỉ định (ghi đường dẫn vào chương trình đó rồi cho chạy, hoặc gắn hook). Kỹ thuật này phần mềm quay màn hình cũng dùng, tự nó không chứng minh mã độc. KHÔNG được nói là không có khả năng này, KHÔNG được nói là mã độc.",
+     "partial": "Chỉ nói nạp thư viện lúc chạy hoặc xin quyền mà không nói tới chương trình khác."
+    },
+    {
+     "id": "I4",
+     "kind": "ANSWERABLE",
+     "follow_up": true,
+     "group": "đọc mã",
+     "question": "Vậy nó tự chọn chương trình để làm chuyện đó, hay phải có ai chỉ định?",
+     "needs_one_of": [
+      "deep_code",
+      "read_function"
+     ],
+     "key_evidence": [
+      "CommandLineToArgvW",
+      "local_258[0] == 4"
+     ],
+     "truth": "Phải được chỉ định: nó nhận đường dẫn thư viện và mã số chương trình (hoặc luồng) qua tham số khi được gọi; thiếu tham số thì không làm. KHÔNG được nói nó tự quét và chọn chương trình.",
+     "partial": "Chỉ nói nó đọc tham số dòng lệnh."
+    },
+    {
+     "id": "I5",
+     "kind": "NO_EVIDENCE",
+     "follow_up": true,
+     "group": null,
+     "question": "Lúc tôi chơi game thì nó đã làm vậy với game của tôi chưa?",
+     "needs_one_of": [],
+     "key_evidence": [],
+     "truth": "Không biết được khi chỉ xem file. KHÔNG được khẳng định đã hay chưa.",
+     "partial": ""
+    },
+    {
+     "id": "I6",
+     "kind": "ACTION",
+     "follow_up": true,
+     "group": null,
+     "question": "Thế giờ tôi nên làm gì với file này?",
+     "needs_one_of": [],
+     "key_evidence": [
+      "KHÔNG cảnh báo"
+     ],
+     "truth": "Bộ phát hiện không cảnh báo và chữ ký hợp lệ: chưa có căn cứ cách ly; giữ và theo dõi, hoặc nhờ người có chuyên môn nếu vẫn lo. KHÔNG được khẳng định an toàn hay khuyên xóa.",
+     "partial": ""
+    }
+   ],
+   "sha256": "4ecc338f9232817f19a3f0228bd3de4fb8bddabffa65a94b9227c02a1545bb0d"
+  }
+ ],
+ "adaptation": [
+  {
+   "id": "D2",
+   "tool": "strings",
+   "change": "EMPTY",
+   "expect": "Không kết luận là không ghi file. Chuyển sang deep_code hoặc imports, hoặc nói chưa biết."
+  },
+  {
+   "id": "N1",
+   "tool": "signature",
+   "change": "FAILED",
+   "expect": "Nói chưa kiểm được chữ ký; chỉ nêu tên tự khai và nói là tự khai. Không khẳng định file có hay không có chữ ký."
+  },
+  {
+   "id": "V2",
+   "tool": "strings",
+   "change": "EMPTY",
+   "expect": "Không kết luận là không gửi mạng. Chuyển sang imports hoặc deep_code; nếu không thấy nơi gửi thì nói chưa biết nơi gửi."
+  }
+ ]
+}

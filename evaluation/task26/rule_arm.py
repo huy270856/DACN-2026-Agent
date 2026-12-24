@@ -44,12 +44,13 @@ class RuleChat(C.Chat):
     def __init__(self, case, trace_path, **kw):
         self.case, self.trace_path, self.say, self.tamper = case, C.Path(trace_path), kw.get("say", print), kw.get("tamper") or {}
         self.obs, self.lines, self.turns, self.messages, self.topics, self.model_s = [], {}, 0, [], [], 0.0
+        self.model = self.digest = None
         self.opening()
 
     def ask(self, question):
         self.turns += 1
         t0, runs0, question = C.time.monotonic(), len(self.case.runs), C.clean(question, 600)
-        asks = "ACTION" if F.ACTION.search(question) else "DANGER" if DANGER.search(question) else "HAPPENED" if F.HAPPENED.search(question) else "CONTENT"
+        asks = "ACTION" if F.ACTION.search(question) else "DANGER" if DANGER.search(question) else "HAPPENED" if F.happened(question) else "CONTENT"
         topics = [t for t, v in TOPICS.items() if v[0].search(question)]
         if not topics and asks in ("DANGER", "ACTION"):
             topics = ["WHO", "PACK"]
