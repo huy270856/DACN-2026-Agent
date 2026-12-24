@@ -35,6 +35,7 @@ class Pe:
 
     def __init__(self, data):
         self.d, self.ranges, self.sections, self.ok = data, [], [], False
+        self.doubt, self.tail_doubt = set(), False   # places where a damaged table leaves the region unsettled
         try:
             pe = self.u32(0x3C)
             if data[pe:pe + 4] != b"PE\0\0":
@@ -54,11 +55,12 @@ class Pe:
             self.ok = True
         except (struct.error, IndexError):
             return
-        for fn in (self.certs, self.imports, self.exports, self.resources, self.debug, self.dotnet):
+        for fn, where in ((self.certs, ()), (self.imports, (1, 13)), (self.exports, (0,)), (self.resources, (2,)), (self.debug, (6,)),
+                          (self.dotnet, (14,))):
             try:
                 fn()
             except (struct.error, IndexError, ValueError):
-                continue
+                self.unsettled(where)
 
     def u16(self, o):
         return struct.unpack_from("<H", self.d, o)[0]
@@ -76,10 +78,16 @@ class Pe:
         if size > 0 and 0 <= start < len(self.d):
             self.ranges.append((start, min(start + size, len(self.d)), region))
 
+    def unsettled(self, dirs):
+        """The table is damaged: text of the sections it points into is UNKNOWN, not that section's usual region."""
+        self.doubt |= {s[0] for s in self.sections for i in dirs if s[2] <= self.dirs[i][0] < s[2] + s[3]}
+
     def certs(self):
         rva, size = self.dirs[4]          # for this directory the first field is a file offset
-        if rva:
+        if rva or size:
             self.add(rva, size, "CERTIFICATE_TABLE")
+            # signature data normally ends the file; anything else leaves the bytes after the sections unsettled
+            self.tail_doubt = not (0 < rva < len(self.d) and size >= 8 and -8 <= len(self.d) - rva - size <= 8 and self.u32(rva) <= size)
 
     def cstr(self, o, extra=0):
         end = self.d.index(b"\0", o + extra, o + extra + 4096)
@@ -125,8 +133,11 @@ class Pe:
                     if depth < 3:
                         walk(base + (child & 0x7FFFFFFF), depth + 1, k)
                 else:
-                    data_rva, n = struct.unpack_from("<II", self.d, base + child)
-                    self.add(self.off(data_rva), n, {16: "VERSION_INFO", 24: "MANIFEST"}.get(k, "RESOURCE"))
+                    try:
+                        data_rva, n = struct.unpack_from("<II", self.d, base + child)
+                        self.add(self.off(data_rva), n, {16: "VERSION_INFO", 24: "MANIFEST"}.get(k, "RESOURCE"))
+                    except (struct.error, ValueError):       # one bad entry must not hide the others
+                        self.unsettled((2,))
         walk(base, 0, None)
 
     def debug(self):
@@ -144,7 +155,10 @@ class Pe:
 
     def finish(self):
         self.ranges.sort(key=lambda r: r[0])
-        self.starts = [r[0] for r in self.ranges]
+        self.starts, self.reach, top = [r[0] for r in self.ranges], [], 0
+        for r in self.ranges:
+            top = max(top, r[1])
+            self.reach.append(top)
 
     def region(self, o):
         """-> (region, section name or None)"""
@@ -154,16 +168,19 @@ class Pe:
         sec = next((s for s in self.sections if s[0] <= o < s[1]), None)
         name = sec[4] if sec else None
         i = bisect.bisect_right(self.starts, o) - 1
-        for r in self.ranges[max(0, i - 3):i + 1][::-1]:
-            if r[0] <= o < r[1]:
-                return r[2], name
+        while i >= 0 and self.reach[i] > o:         # the innermost table that holds this offset
+            if o < self.ranges[i][1]:
+                return self.ranges[i][2], name
+            i -= 1
+        if sec and sec[0] in self.doubt:
+            return "UNKNOWN", name
         if sec:
             if sec[5]:
                 return "CODE_SECTION", name
             return ("DATA" if name.lower() in (".rdata", ".data", ".rodata") else "OTHER_SECTION"), name
         if o < self.headers:
             return "HEADER", None
-        return ("OVERLAY" if self.sections and o >= max(s[1] for s in self.sections) else "UNKNOWN"), None
+        return ("OVERLAY" if not self.tail_doubt and self.sections and o >= max(s[1] for s in self.sections) else "UNKNOWN"), None
 
 
 def category(s):

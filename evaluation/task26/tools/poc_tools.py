@@ -18,7 +18,8 @@ from orchestrator.result_validator import ResultValidationError, validate_tool_r
 
 HERE = Path(__file__).resolve().parent
 STRINGS, CODE = "static.strings_search", "static.code_read_rea"
-VERSION = "0.1.0"
+# The version follows the analyzer code, so evidence saved by older code is never reused.
+VERSION = "0.1." + str(int(file_sha(HERE / "code_adapter.py")[:4] + file_sha(HERE / "strings_adapter.py")[:4], 16))
 STRINGS_RULES, CODE_RULES = "strings-search-v1", "code-read-v1"
 MAX_PAGE = 5000
 

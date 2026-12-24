@@ -35,7 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import policy_text as POLICY  # noqa: E402
 from tools import poc_tools as PT  # noqa: E402
 
-VERSION = "task26-chat-v1.2"   # v1 = 542446e, v1.1 = 2957784; v1.2 = searches every string, origin labels, code by address, advice policy
+VERSION = "task26-chat-v1.2.1"   # v1 = 542446e, v1.1 = 2957784; v1.2 = 2b305c7, searches every string, origin labels, code by address, advice policy; v1.2.1 = review findings, not re-measured
 MODEL, DIGEST = "qwen3.5:4b", "d8b0f5e9760c"
 MAX_STEPS = 6
 NUM_CTX, CONTEXT_CHARS = 16384, 30000
@@ -109,7 +109,7 @@ def answer_schema(ids):
 
 def clean(text, n=300):
     text = re.sub(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069]", " ", str(text))
-    return re.sub(r"DU_LIEU_FILE", "DU-LIEU-FILE", text)[:n]
+    return re.sub(r"DU_LIEU_FILE", "DU-LIEU-FILE", text, flags=re.I)[:n]
 
 
 class ToolProblem(Exception):
@@ -186,9 +186,16 @@ class CaseFile:
             if (((other.get("target_ref") or {}).get("verified_digest") or {}).get("value")) != self.sha:
                 continue
             for e in reversed(other.get("evidence", [])):
-                if (e.get("facet") == PT.CODE and e.get("status") == "SUCCESS" and (e.get("source") or {}).get("version") == PT.VERSION
-                        and e["value"]["target_sha256"] == self.sha and e["value"]["status"] == "OK" and e["value"]["address"] == address):
-                    return e, other["case_id"]
+                if e.get("facet") != PT.CODE or e.get("status") != "SUCCESS" or (e.get("source") or {}).get("version") != PT.VERSION:
+                    continue
+                v, runs = e.get("value"), {r.get("tool_run_id") for r in other.get("tool_runs", []) if r.get("status") == "SUCCESS"}
+                try:
+                    PT.D0.validate(PT.CONTRACT[PT.CODE][1], v)
+                    PT.check_payload(PT.CODE, v, PT.code_args(address))
+                except (ValueError, KeyError, TypeError):
+                    continue
+                if v["target_sha256"] == self.sha and v["status"] == "OK" and not v["partial"] and e.get("tool_run_id") in runs:
+                    return e, other["case_id"]      # the signed receipt itself is not checked again here
         return None, None
 
     def ensure(self, tool):
@@ -243,9 +250,16 @@ class CaseFile:
             ev, how = self.ensure(tool)
             lines, scope = getattr(self, "_" + tool)(ev["value"], value)
         if tool in ("deep_code", "read_function"):
-            self.shown |= set(re.findall(r"0x[0-9a-f]{4,16}\b", " ".join(x for x in lines if not x.startswith("mã"))))
-            self.shown |= {"0x" + x for x in re.findall(r"FUN_([0-9a-f]{4,16})\b", " ".join(lines))}
+            # Quoted text is written by the file, so an address or FUN_ name inside quotes does not count as shown.
+            text = [re.sub(r"\"[^\"]*\"|'[^']*'", " ", x.split("| chuỗi:")[0]) for x in lines if not x.startswith("Chuỗi dùng")]
+            self.shown |= {self.address(x) for x in re.findall(r"\b0x([0-9a-f]{4,16})\b", " ".join(x for x in text if not x.startswith("mã")))}
+            self.shown |= {self.address(x) for x in re.findall(r"FUN_([0-9a-f]{4,16})\b", " ".join(text))}
         return lines, scope, ev["evidence_id"], how
+
+    @staticmethod
+    def address(digits):
+        """One spelling: Ghidra writes FUN_00401234 and 0x401234 for the same function of a 32-bit file."""
+        return f"0x{int(digits, 16):04x}"
 
     PAGE_AT = re.compile(r"[\s,;]*(?:trang|page|#)\s*(\d{1,4})\s*$", re.I)
 
@@ -368,13 +382,13 @@ class CaseFile:
         m = re.search(r"\bK[1-8]\b", text, re.I)
         a = re.search(r"(?:0x|FUN_)0*([0-9a-f]{4,16})\b", text, re.I)
         can = "Các hàm có thể đọc: " + ", ".join(f"{x['id']} {x['name']}" for x in v["functions"]) + "; hoặc địa chỉ hàm đã hiện trong kết quả trước."
-        f = next((x for x in v["functions"] if (m and x["id"] == m.group(0).upper()) or (a and x["address"] == "0x" + a.group(1).lower())), None)
+        f = next((x for x in v["functions"] if (m and x["id"] == m.group(0).upper()) or (a and x["address"] == self.address(a.group(1)))), None)
         if f is None and not a:
             raise ToolProblem("Không có hàm đó. " + can)
         word = re.sub(r"\bK[1-8]\b|(?:0x|FUN_)[0-9a-f]+", " ", text, flags=re.I).strip(" ,;:()\"'")
         ev = base
         if f is None:
-            addr = "0x" + a.group(1).lower()
+            addr = self.address(a.group(1))
             if addr not in self.shown:
                 raise ToolProblem("Địa chỉ này chưa xuất hiện trong kết quả nào. " + can)
             near = next((x for x in v["neighbours"] if x["address"] == addr), None)
@@ -495,9 +509,9 @@ class Chat:
         try:
             lines, scope, eid, how = self.case.use(tool, value)
         except (ToolProblem, Q.QueryError) as exc:
-            return {"tool": tool, "value": value, "error": str(exc), "seconds": round(time.monotonic() - t0, 2)}
+            return {"tool": tool, "value": value, "error": clean(str(exc), 700), "seconds": round(time.monotonic() - t0, 2)}
         o = {"id": f"O{len(self.obs) + 1}", "tool": tool, "value": value, "evidence_id": eid, "how": how,
-             "seconds": round(time.monotonic() - t0, 2), "scope": scope}
+             "seconds": round(time.monotonic() - t0, 2), "scope": clean(scope, 1500)}
         if tool in self.tamper:                  # test only: does the SLM react to a different result?
             lines, o["scope"] = self.tamper[tool](lines, scope)
             o["tampered"] = True

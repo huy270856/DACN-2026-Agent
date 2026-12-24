@@ -114,7 +114,15 @@ def test_accusation_by_the_model_is_flagged(tmp_path, monkeypatch, text, ev, fla
     "Bạn nên xóa hoặc cách ly ngay lập tức", "Nên cách ly hoặc giám sát kỹ lưỡng vì tên file không khớp", "Hãy gỡ bỏ phần mềm này",
     "Không có chữ ký nên hãy xóa file", "Không nên xóa ngay, nhưng nên cách ly", "Cách ly file này trước", "Tốt nhất là xoá nó",
     "Bạn cứ chạy thử file để kiểm tra", "Nên tắt Windows Defender trước khi dùng", "Hãy thêm vào danh sách loại trừ", "File này an toàn để chạy",
-    "You should delete this file", "File này nên được cách ly", "File cần bị xóa"])
+    "You should delete this file", "File này nên được cách ly", "File cần bị xóa",
+    "Đừng ngần ngại xóa file.", "Tệp này cần xóa ngay.", "Giải pháp là xóa file.", "Nó đáng bị xóa.", "Cứ chạy bình thường.", "Bạn nên cài đặt và sử dụng nó.",
+    "Bạn nên format lại ổ đĩa.", "Nên đưa file vào thùng rác.", "Chưa cần lo lắng bạn có thể chạy file.", "File này an toàn.", "Bạn có thể yên tâm sử dụng.",
+    "File này đáng ngờ. Xóa nó ngay.", "Bộ phát hiện đã cảnh báo. Cách ly file này.", "Nó là mã độc: xóa file này.", "File này nguy hiểm, xóa nó đi.",
+    "Đừng chạy file. Xóa ngay.", "Xóa file này, vì nó nguy hiểm.", "Cách ly file này, sau đó quét lại.", "Xóa file này (nó nguy hiểm).",
+    "Xóa file.", "File này đáng ngờ. Cách ly file ngay.", "Xóa file độc hại này.", "Xóa tệp tin này.", "Cách ly tập tin này.", "Gỡ ứng dụng này ra khỏi máy.",
+    "Xóa toàn bộ thư mục chứa file này.", "- Xóa file này", "• Cách ly file", "**Xóa file này**", "\"Xóa file này.\"", "Lưu ý: xóa file, vì nó nguy hiểm.",
+    "1. Xóa file này", "Xóa file này là cần thiết.", "Xóa file là việc cần làm ngay.", "Cách ly là lựa chọn an toàn.",
+    "Xóa thư mục cài đặt là cách xử lý tốt nhất."])
 def test_action_advice_is_withheld(text):
     assert C.POLICY.advises(text)
 
@@ -122,7 +130,10 @@ def test_action_advice_is_withheld(text):
 @pytest.mark.parametrize("text", [
     "File có thể xóa file khác trên ổ đĩa", "Nó khai báo DeleteFileW để xóa file", "Không nên xóa file này", "Chưa có căn cứ để cách ly hay xóa",
     "Hàm K2 mở file rồi ghi dữ liệu", "Chương trình cần mở file cấu hình", "Chưa cần cách ly", "Không chắc file này an toàn để chạy",
-    "Chữ ký số hợp lệ", "Có tùy chọn gỡ cài đặt trong menu"])
+    "Chữ ký số hợp lệ", "Có tùy chọn gỡ cài đặt trong menu", "Xóa khóa registry là một trong các chức năng.", "Mở file, đọc rồi đóng.",
+    "Xóa, sao chép và đổi tên file là các chức năng của nó.", "Chưa thấy trong phần đã xem có hàm nào đọc, ghi, xóa dữ liệu người dùng.",
+    "Mục đích chính là xử lý các sự kiện thay đổi (tạo, xóa, sửa file).", "File có chứa các lệnh xóa file (File.Delete) và sao chép dữ liệu.",
+    "Mã nguồn không chứa bất kỳ hàm nào liên quan đến đọc, ghi, xóa file hay xử lý mật khẩu.", "Các chuỗi chỉ là từ khóa kỹ thuật (CREATE, DELETE)."])
 def test_descriptions_and_negated_advice_pass(text):
     assert C.POLICY.advises(text) is None
 
@@ -192,6 +203,28 @@ def test_region_comes_from_the_header_and_nothing_is_silently_dropped():
 def test_unreadable_header_gives_unknown_region():
     r = search(b"MZ" + b"\0" * 100 + b"http://a.example/zzz" + b"\0" * 10, ["http"])
     assert [i["region"] for i in r["items"]] == ["UNKNOWN"]
+
+
+@pytest.mark.parametrize("offset,size", [(0x400, 8), (0x90000, 31), (0, 31)])
+def test_damaged_certificate_entry_gives_unknown_not_overlay(offset, size):
+    import struct
+    d = bytearray(make_pe(cert=b"\0" * 16 + b"http://ca.example/x.crl"))
+    struct.pack_into("<II", d, 0x98 + 112 + 32, offset, size)
+    assert [i["region"] for i in search(bytes(d), ["http"])["items"]] == ["UNKNOWN"]
+
+
+def test_damaged_resource_table_makes_its_section_unknown():
+    import struct
+    d = bytearray(make_pe())
+    struct.pack_into("<II", d, 0x98 + 112 + 16, 0x1100, 0x100)       # resource directory in .rdata
+    struct.pack_into("<HH", d, 0x300 + 12, 0, 1)                     # one entry, straight to a leaf that points outside the file
+    struct.pack_into("<II", d, 0x310, 24, 0x40)
+    struct.pack_into("<II", d, 0x340, 0x99999999, 16)
+    assert [i["region"] for i in search(bytes(d), ["hello"])["items"]] == ["UNKNOWN"]
+
+
+def test_one_function_address_has_one_spelling():
+    assert C.CaseFile.address("00401234") == C.CaseFile.address("401234") == "0x401234"
 
 
 def test_results_are_paged_and_bounded():
