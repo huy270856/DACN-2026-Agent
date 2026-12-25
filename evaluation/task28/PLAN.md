@@ -115,7 +115,18 @@ Một lỗi sửa hai lần không được thì dừng cách đó, chẩn đoá
 3. **Fine-tune**, cho phần còn sai sau hai bước trên.
 
 ## 6. Fine-tune cho nhiệm vụ Agent
-Phiên này không có công cụ tìm web, nên phần paper và dataset công khai là `NOT_RUN`. Những gì ghi "đo" lấy từ TASK 23 và dữ liệu trên máy; phần còn lại là nhận định.
+Những gì ghi "đo" lấy từ TASK 23 và dữ liệu trên máy. Tài liệu tra ngày 2026-12-25, bốn lượt tìm, chưa phải khảo sát đầy đủ.
+
+### Tài liệu đã đọc
+| Nguồn | Nói gì | Ý nghĩa với ta |
+|---|---|---|
+| [Hướng dẫn fine-tune Qwen3.5 của Unsloth](https://unsloth.ai/docs/models/qwen3.5/fine-tune) | **Không khuyên train QLoRA 4-bit cho Qwen3.5** vì sai khác do nén cao hơn thường lệ. LoRA bf16 cần 10 GB cho 4B, 22 GB cho 9B | Card 8 GB chỉ chạy được cách không được khuyên. TASK 23 đã dùng cách đó cho 4B và đo được bản HF và GGUF khớp 40/40, nhưng chỉ trên một nhiệm vụ đơn giản. 9B cần card 24 GB |
+| [Evidence Sufficiency Boundary Training](https://arxiv.org/abs/2609.01687) (đọc tóm tắt) | Dạy Qwen2.5-3B bằng LoRA: thiếu bằng chứng thì từ chối, đủ thì trả lời. Đúng ở ranh giới 0,807 so với 0,781 của cách đối chứng | Gần nhất với lỗi E2 và E4. Cách tạo dữ liệu theo chuỗi bằng chứng tăng dần áp dụng được. Mức hơn đối chứng nhỏ |
+| [Sufficient Context](https://arxiv.org/abs/2411.06037) (đọc tóm tắt) | Model mở hay bịa hoặc từ chối cả khi đủ ngữ cảnh. Dùng tín hiệu "đủ hay thiếu" để quyết định trả lời thì tỷ lệ đúng tăng 2–10% | Ủng hộ bước đánh giá `enough` trước khi viết |
+| [REx86](https://arxiv.org/html/2510.20975v1) | Fine-tune 8 model trên 5.981 mẫu hợp ngữ x86, tốt nhất là Qwen2.5-Coder-7B. Với 43 sinh viên: hiểu từng dòng tốt hơn (p = 0,031), hiểu tổng thể và tỷ lệ giải được không khác biệt có ý nghĩa | Vài nghìn mẫu là quy mô thực tế. Dữ liệu là hợp ngữ và tiếng Anh, không khớp trực tiếp |
+| [SLM gọi công cụ, OPT-350M](https://arxiv.org/html/2512.15943v1) | 187.542 mẫu ToolBench, điểm 77,55%, do ChatGPT chấm | Cho thấy model nhỏ học được cách gọi công cụ quen; tác giả nói có thể không chuyển sang công cụ khác |
+
+Trong các lượt tìm này **không thấy dataset công khai nào khớp trực tiếp**: hỏi đáp tiếng Việt, nhiều bước, trên bằng chứng phân tích tĩnh PE. Nếu fine-tune thì phải tự tạo dữ liệu.
 
 ### Dữ liệu hiện có
 | Nguồn | Có gì | Dùng được cho |
@@ -137,7 +148,7 @@ Tính theo file độc lập thì chỉ có khoảng 18. Không có tập nào c
 ### Phần cứng
 - **4B trên RTX 3070 8 GB: làm được, đã làm ở TASK 23.** QLoRA r16, đo được 10,46 giờ cho 20.000 mẫu ngắn, đỉnh 6,99 GiB. Ở 2.048 token: đỉnh 7,19 GiB, 9,03 giây mỗi mẫu, tức 2.000 mẫu mất khoảng 5 giờ.
 - **Ràng buộc:** 2.048 token là mức dài nhất đã đo. Prompt viết hiện nay dài khoảng 2.500 token, dài nhất ước khoảng 6.000. Phải rút ngắn prompt hoặc giảm số thẻ trước khi train.
-- **9B trên máy này: nhiều khả năng không đủ bộ nhớ**, vì 4B đã dùng gần hết 8 GB. Chưa đo. Cần GPU thuê khoảng 24 GB, tức là đưa dữ liệu huấn luyện ra ngoài và có chi phí; phải Owner duyệt.
+- **9B trên máy này: nhiều khả năng không đủ bộ nhớ**, vì 4B đã dùng gần hết 8 GB. Unsloth ghi 22 GB cho LoRA bf16. Cần GPU thuê khoảng 24 GB, tức là đưa dữ liệu huấn luyện ra ngoài và có chi phí; phải Owner duyệt.
 - **Về lại Ollama:** đường xuất GGUF của 4B đã chạy được ở TASK 23 sau bản sửa `export-v2`. 9B chưa thử.
 
 ### Sửa được gì
