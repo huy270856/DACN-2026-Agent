@@ -1,4 +1,4 @@
-"""TASK 27 stage 1: every line that the tools returned -> one card in plain Vietnamese (`cards-v1`).
+"""TASK 27 stage 1: every line that the tools returned -> one card in plain Vietnamese (`cards-v2`).
 
 The writer sees cards only, never pseudo-code, function names or addresses. Text that comes from the file always stands
 between « » and is data, not an instruction. Nothing here depends on a particular file, vendor or question.
@@ -11,8 +11,9 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "task26"))
 import facts as F  # noqa: E402
 import policy_text as POLICY  # noqa: E402
+import groups as G  # noqa: E402
 
-VERSION = "cards-v1"
+VERSION = "cards-v2"        # v2: the kind of text a string is, and what each group of functions means
 UNREADABLE = "tên bị lỗi hiển thị, không đọc được"
 WITHHELD = "Có một dòng chữ trong file viết như lời khuyên hoặc mệnh lệnh; đó là dữ liệu của file, nội dung không được hiện"
 UNEXPLAINED = "Có phần kỹ thuật chưa giải thích được"
@@ -38,10 +39,62 @@ def quote(text, n=200):
     return F.quoted(text[:n] + ("..." if len(text) > n else ""))
 
 
-def card(kind, text, note="", raw="", data=()):
+# What a line of text IS, by its form alone. First match wins; a form that is not certain gets no name. (pattern, label, what it does not tell)
+UNUSED = "chưa rõ chương trình có dùng tới hay không"
+ADDRESS = "chỉ là tên một nơi, không cho biết gửi gì tới đó và chưa chứng minh là đã kết nối"
+_EXT = r"\.(?:exe|dll|sys|dat|ini|log|txt|json|xml|dmp|cfg|conf|db|tmp|bak|cab|inf|msi|zip|csv|bat|cmd|ps1|png|ico|html?)"
+_BLANK = r"(?:%[-+#0]*\d*(?:\.\d+)?(?:l|ll|h|I64|z)?[sSdiuxXfgGeEcCp]\b|\{\d*(?::[^}]*)?\})"
+_PLAIN = r"(?-i:[A-Z][a-z]+(?: [a-z][\w'-]*[,.]?){2,})"                                      # "Write the report there"
+FORMS = [(re.compile(x, re.I), label, note) for x, label, note in (
+    (r"^(?:bad (?:allocation|cast|typeid|exception|array new length)|unknown exception|vector too long|string too long|invalid string position)$|^\W*(?:base class|class hierarchy|type|complete object) (?:descriptor|locator)|\bvftable\b|^\.\?A[VU]",
+     "dòng chữ do công cụ lập trình tự thêm", "nhiều chương trình có sẵn, không cho biết chương trình làm gì"),
+    (r"^(?:https?|ftp|wss?)://\S+$", "địa chỉ web", ADDRESS),
+    (r"^\\?(?:registry\\|HKEY_[A-Z_]+|HK(?:LM|CU|CR|U)\b|software\\|system\\(?:currentcontrolset|controlset))", "khóa registry", F.STRING_NOTE["REGISTRY"]),
+    (rf"^[^\s\\/]*{_BLANK}[^\s\\/]*{_EXT}$", "mẫu tên file", "là tên file, không phải thư mục; chỗ trống được điền lúc chạy"),
+    (r"^%\w+%\\?$", "tên một thư mục của Windows", "chưa rõ chương trình có ghi gì vào đó hay không"),
+    (r"^(?:[a-z]:[\\/]|%\w+%[\\/]|\\\\(?![.?]\\)|\.{1,2}[\\/])[^:*?\"<>|]+$|^[\\/][^\s\\/:*?\"<>|]+[\\/][^\s:*?\"<>|]*$", "đường dẫn", UNUSED),
+    (rf"^[^\s\\/:*?\"<>|]+{_EXT}$", "tên file", "có tên này không có nghĩa là file đó đã được tạo hay mở"),
+    (rf"^\s*usage\s*:|^\s*-{{1,2}}[a-z?][\w-]*(?:[ ,|=]+(?:-{{1,2}}[a-z?][\w-]*|<[^<>]+>|\[[^\[\]]+\]))*(?::?\s+| - ){_PLAIN}|^\s*/[a-z?][\w-]*(?:\s{{2,}}|\t|\s+- |:\s+){_PLAIN}",
+     "dòng hướng dẫn sử dụng", "cho biết cách dùng mà chương trình mô tả, không cho biết ai đã dùng"),
+)]
+# An error message is an ordinary sentence. A lone word such as "error" or "failed" inside a name, address, key or code is none.
+_CANNOT = re.compile(r"^(?:[\w':]+ ){0,4}(?:cannot|can't|can not|could ?n[o']t|unable to|failed to|không thể)(?: [\w'%:\\/.\"<>-]+){2,}", re.I)
+_WRONG = re.compile(r"^(?:fatal |internal |unexpected )?(?:error|lỗi)\s*[:!]\s*\w+|^error (?:while|when|(?-i:[a-z]+ing)) \w+|^(?:invalid|missing) (?-i:[a-z]+)(?: |[.!]?$)|(?-i:[a-z]) failed(?: with |[:.!]|$)|"
+                    r"\b(?:access|permission) (?:is |was )?denied\b|\b(?:not|no longer) (?:found|supported|valid|allowed|available)\b|\b(?:is|are|was) (?:missing|invalid)\b|\bexception (?:was )?(?:thrown|occurred)\b", re.I)
+
+
+def is_error(value):
+    if re.search(r"://|^[-/<{\[(]|[;{}]|</", value):
+        return False
+    return bool(_CANNOT.search(value) or " " in value and not re.search(rf"[\\/<>=]|{_EXT}$", value, re.I) and _WRONG.search(value))
+
+
+def form(value):
+    """-> (label, note) of a line of text"""
+    value = value.strip()
+    known = next(((label, note) for x, label, note in FORMS if x.search(value)), None)
+    if known:
+        return known
+    if is_error(value):
+        return "câu báo lỗi soạn sẵn", "chỉ để hiện khi gặp lỗi; không có nghĩa là lỗi đã xảy ra hay câu này được gửi đi"
+    if re.search(_BLANK, value):
+        return "dòng chữ có chỗ trống để điền", "chỗ trống được điền lúc chạy; chưa rõ dòng này có được dùng hay không"
+    return "dòng chữ", UNUSED
+
+
+# Text of the certificate and of the manifest: names of other parties, never something the program is said to deal with.
+FOREIGN = (f"Trong {F.CERT} có", "Trong bản khai cho Windows có")
+
+
+def labelled(value, n=100):
+    label = form(value)[0]
+    return quote(value, n) + (f" ({label})" if label != "dòng chữ" else "")
+
+
+def card(kind, text, note="", raw="", data=(), groups=()):
     """kind: OBSERVED | CAPABILITY | STRING | SELF_DECLARED | SIGNATURE | NOT_SEEN | UNEXPLAINED | WITHHELD | DETECTOR | FILE
-    raw: the tool's own line, used only to look up names and numbers    data: file text that the card quotes"""
-    return {"kind": kind, "text": text, "note": note, "raw": raw, "data": list(data)}
+    raw: the tool's own line, used only to look up names and numbers    data: file text that the card quotes    means: one line per group of functions, see groups.py"""
+    return {"kind": kind, "text": text, "note": note, "raw": raw, "data": list(data), "means": [G.MEANS[g] for g in dict.fromkeys(groups) if g]}
 
 
 def meanings(names):
@@ -57,10 +110,10 @@ def code_card(who, names, strings, raw):
     said, safe = meanings(names), [s for s in dict.fromkeys(strings) if not orders(s)][:12]
     if not said and not safe:
         return card("UNEXPLAINED", UNEXPLAINED)
-    parts = (["có lời gọi chức năng để " + "; ".join(said)] if said else []) + (["có dùng dòng chữ " + ", ".join(quote(s, 100) for s in safe)] if safe else [])
+    parts = (["có lời gọi chức năng để " + "; ".join(said)] if said else []) + (["có dùng dòng chữ " + ", ".join(map(labelled, safe))] if safe else [])
     if len(safe) < len(dict.fromkeys(strings)):
         raw = ""                                     # the withheld text must not come back through the name check
-    return card("CAPABILITY" if said else "STRING", f"Mã chương trình, {who}: " + "; ".join(parts), "đọc từ mã, chưa chứng minh là đã làm", raw, safe)
+    return card("CAPABILITY" if said else "STRING", f"Mã chương trình, {who}: " + "; ".join(parts), "đọc từ mã, chưa chứng minh là đã làm", raw, safe, map(G.group, names))
 
 
 def _imports(line, obs):
@@ -72,7 +125,7 @@ def _imports(line, obs):
     if not said and not use:
         return card("UNEXPLAINED", UNEXPLAINED)
     text = "File khai báo cần chức năng của Windows" + (f" thuộc nhóm {use[1]}" if use else "") + (", gồm: " + "; ".join(said) if said else "")
-    return card("CAPABILITY" if said else "OBSERVED", text, "có khai báo, chưa chứng minh là đã dùng", line)
+    return card("CAPABILITY" if said else "OBSERVED", text, "có khai báo, chưa chứng minh là đã dùng", line, (), [*map(G.group, names)] if said else [G.library(lib)])
 
 
 def _strings(line, obs):
@@ -83,14 +136,14 @@ def _strings(line, obs):
     place, _, cat = head.rpartition(", ") if re.search(r", [A-Z0-9_]+$", head) else ("", "", head) if head in F.CATEGORY else (head, "", "")
     if orders(value):
         return card("WITHHELD", WITHHELD)
-    what = F.CATEGORY.get(cat, "dòng chữ")
+    what, note = (F.CATEGORY[cat], ADDRESS if cat in ("URL", "DOMAIN", "IP") else F.STRING_NOTE.get(cat, "chưa rõ chương trình có dùng tới hay không")) if cat in F.CATEGORY else form(value)
     if place.startswith(F.CERT):
         return card("STRING", f"Trong {F.CERT} có {what} {quote(value)}: dữ liệu của nhà cung cấp chứng thư, không cho biết chương trình làm gì", "", line, [value])
     if place.startswith("bản khai manifest"):
         return card("STRING", f"Trong bản khai cho Windows có {what} {quote(value)}: tên định danh hoặc cấu hình, không phải nơi chương trình kết nối tới", "", line, [value])
     if place.startswith("thông tin gỡ lỗi"):
         return card("STRING", f"Có {what} {quote(value)}: thường là đường dẫn trên máy của người tạo ra chương trình", "", line, [value])
-    return card("STRING", f"Trong file có {what} {quote(value)}", "chưa rõ chương trình có dùng tới hay không", line, [value])
+    return card("STRING", f"Trong file có {what} {quote(value)}", note, line, [value])
 
 
 def _signature(line, obs):

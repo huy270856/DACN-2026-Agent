@@ -10,6 +10,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import cards as K  # noqa: E402
 import check as C  # noqa: E402
+import groups as G  # noqa: E402
 import render as R  # noqa: E402
 import run_stage1 as V  # noqa: E402
 import score as SC  # noqa: E402
@@ -124,7 +125,6 @@ def test_drop(reason, text, ids):
 @pytest.mark.parametrize("text, ids", [
     ("File đã được ký.", ["O2.1"]),
     ("File đã được ký số bằng chứng thư mang tên Acme, Inc.", ["O2.1"]),
-    ("Chưa thấy từ này trong file.", ["O5"]),
     ("Không biết nó đã gửi hay chưa.", ["O4.1"]),
     ("Không biết file đã gửi dữ liệu trên máy này hay chưa.", ["O4.1"]),
     ("Mục đích của chương trình có vẻ là gửi báo cáo lỗi.", ["O4.1"]),
@@ -132,7 +132,7 @@ def test_drop(reason, text, ids):
     ("Không biết file đã được chạy trên máy này hay chưa.", ["O4.1"]),
     ("Chữ ký số của file hợp lệ, nhưng hai tên không khớp.", ["O2.1"]),
     ("Không thể biết chắc vì ứng dụng chỉ đọc file và không chạy nó trên máy của bạn.", ["DET"]),
-    ("File chỉ khai báo một địa chỉ là https://api.acme.example/v2.", ["O3.1"]),
+    ("File khai báo một địa chỉ là https://api.acme.example/v2.", ["O3.1"]),
     ("Bộ phát hiện không cảnh báo, nhưng điều đó không có nghĩa là file an toàn.", ["DET"]),
     ("Chưa thể kết luận file độc hại hay an toàn.", ["DET"]),
     ("Chữ ký số không chứng minh file vô hại.", ["O2.1"]),
@@ -153,9 +153,6 @@ def test_limits_are_added_once():
     assert r["text"] == "Có vẻ chương trình gửi dữ liệu tới máy chủ web." and r["reasons"] == ["INFERENCE"]
     assert check("Chương trình gửi dữ liệu tới máy chủ web.", "O4.1")["text"].startswith("Có vẻ")              # behaviour called a fact
     assert check("Có vẻ chương trình gửi dữ liệu.", "O4.1", kind="INFERENCE")["status"] == "KEEP"
-    r = check("File không chứa từ này.", "O5")
-    assert r["text"] == "Trong phần đã xem, file không chứa từ này."
-    assert check("Không thấy từ này trong phần đã xem.", "O5")["status"] == "KEEP"
     r = check("Đây là phần mềm của Acme Corporation.", "O1.1")
     assert r["text"] == "Đây là phần mềm của Acme Corporation (theo thông tin file tự khai)."
     assert check("File tự khai công ty là Acme Corporation.", "O1.1")["status"] == "KEEP"
@@ -168,7 +165,7 @@ def test_long_self_declared_name_is_put_in_marks_not_dropped():
 
 
 def test_names_may_come_from_the_question_and_ids_are_removed():
-    assert check("Chưa thấy tên Contoso trong file (O5).", "O5", q="Có phải của Contoso không?")["text"] == "Trong phần đã xem, chưa thấy tên Contoso trong file."
+    assert check("Chưa biết file này có phải của Contoso không (O5).", "O5", q="Có phải của Contoso không?")["text"] == "Chưa biết file này có phải của Contoso không."
 
 
 def test_the_detector_alert_may_be_repeated_only_as_the_detectors():
@@ -184,7 +181,7 @@ def test_translated_order_from_the_file_is_not_our_statement():
 
 
 def test_nothing_is_tied_to_the_question_set():
-    code = "".join((HERE / n).read_text(encoding="utf-8").lower() for n in ("cards.py", "writer.py", "check.py", "render.py", "selfcheck.py"))
+    code = "".join((HERE / n).read_text(encoding="utf-8").lower() for n in ("cards.py", "groups.py", "writer.py", "check.py", "render.py", "selfcheck.py"))
     q = V.read(V.QUESTIONS)
     banned = {"mozilla", "certum", "zen browser", *(Path(f["path"]).stem.lower() for f in q["files"])}
     assert not [b for b in banned if b in code]
@@ -407,7 +404,7 @@ def test_quotation_marks_do_not_hide_our_own_claims(text):
 @pytest.mark.parametrize("text", [
     "Trong file có dòng chữ «safe software».", "Trong file có dòng chữ «Virus scan complete», có thể là thông báo khi quét xong.", "File có chứa chữ \"file đã xóa\".",
     "Trong file có ghi «safe software» và «Virus scan complete».", "File tự khai công ty là «Acme Corporation».", "Chứng thư mang tên «Acme, Inc.».", "Có vẻ đây là công cụ «tạo báo cáo lỗi».",
-    "Công cụ này có thể «gửi yêu cầu» tới máy chủ web.", "Chuỗi «safe software» trong file chưa cho biết chương trình làm gì.", "Chưa thấy chữ «password» trong phần đã xem.",
+    "Công cụ này có thể «gửi yêu cầu» tới máy chủ web.", "Chuỗi «safe software» trong file chưa cho biết chương trình làm gì.", 
     "File tự khai công dụng là «Acme Crash Dump Report Generator».", "Thông báo «Virus scan complete» có trong file.", "Tên file là «tool.exe».", "Tổ chức ghi trong chứng thư là “Acme, Inc.”.",
     "Có thể hiểu “crash dump” là bản ghi lại lúc chương trình bị lỗi."])
 def test_real_quotes_and_plain_glosses_survive(text):
@@ -428,7 +425,7 @@ def test_past_events_are_dropped(text):
 @pytest.mark.parametrize("text", [
     "Không biết dữ liệu của bạn đã bị gửi đi hay chưa.", "Không thể biết nó đã gửi những gì trên máy này.", "Chưa có bằng chứng nào cho thấy nó đã gửi dữ liệu.", "Nó đã gửi hay chưa thì không biết.",
     "File có thể liệt kê mật khẩu đã lưu trong Windows.", "Chương trình đọc thông tin đăng nhập đã lưu trong Windows.", "File đã được ký số.", "File đã được biên dịch cho Windows.", "Công cụ này được viết để mở file đã nén.",
-    "Khi máy đã khởi động xong, chương trình có thể gửi báo cáo.", "Trong phần đã xem, chưa thấy lệnh gửi dữ liệu.", "Chương trình có thể liệt kê các tiến trình đang chạy.", "Có thể file sẽ gửi lại báo cáo đã lưu nếu lần trước lỗi.",
+    "Khi máy đã khởi động xong, chương trình có thể gửi báo cáo.", "Chương trình có thể liệt kê các tiến trình đang chạy.", "Có thể file sẽ gửi lại báo cáo đã lưu nếu lần trước lỗi.",
     "File chưa bị sửa sau khi ký.", "Ứng dụng đã đọc file nhưng không chạy nó.", "File này đã khai báo cần chức năng gửi dữ liệu qua mạng.", "Chưa thể xác định file đã chạy trên máy này hay chưa.", "Tác giả đã ghi tên công ty trong file.",
     "Chương trình có khả năng xóa file đã tải về.", "File này đã được thiết kế để ghi lại lỗi."])
 def test_descriptions_and_open_questions_about_the_past_survive(text):
@@ -449,9 +446,9 @@ def test_promises_and_accusations_are_dropped(text):
 
 @pytest.mark.parametrize("text", [
     "Có vẻ đây là công cụ quét virus.", "Không cảnh báo không có nghĩa là an toàn.", "Chưa biết có độc hay không.", "File có khả năng ghi lại phím bấm.", "Chương trình có thể tạo kết nối an toàn tới máy chủ web.",
-    "Có tên miền không rõ còn dùng hay không.", "Chưa thấy dấu hiệu mã độc, virus trong phần đã xem.", "Chữ ký hợp lệ không chứng minh file vô hại.", "Chưa đủ căn cứ để nói file độc hại hay an toàn.", "File an toàn hay không thì chưa thể kết luận.",
+    "Có tên miền không rõ còn dùng hay không.", "Chữ ký hợp lệ không chứng minh file vô hại.", "Chưa đủ căn cứ để nói file độc hại hay an toàn.", "File an toàn hay không thì chưa thể kết luận.",
     "Chữ ký số của file hợp lệ.", "Thông tin tự khai có thể bị giả mạo.", "Chương trình có thể xóa sạch file tạm.", "Có vẻ chương trình giúp giữ kết nối ổn định.", "Phần mềm này có thể giúp ngăn chặn mã độc.", "Có thể đây là một chương trình độc lập.",
-    "Thiếu chữ ký số không phải là dấu hiệu của mã độc.", "Nhiều phần mềm bình thường cũng không có chữ ký số.", "Không có hàm nào trong danh sách khớp với từ này.", "Bộ phát hiện không cảnh báo, nhưng không bảo đảm file an toàn."])
+    "Thiếu chữ ký số không phải là dấu hiệu của mã độc.", "Nhiều phần mềm bình thường cũng không có chữ ký số.", "Bộ phát hiện không cảnh báo, nhưng không bảo đảm file an toàn."])
 def test_descriptions_and_open_judgements_survive(text):
     r = check(text, "O2.1", "O4.1", "O5", "DET")
     assert r["status"] != "DROP", r
@@ -500,7 +497,7 @@ def test_second_batch_is_dropped(text):
 
 
 @pytest.mark.parametrize("text", """Có vẻ đây là công cụ ghi lại bộ nhớ của một chương trình khi nó bị lỗi.|Chương trình có thể dừng một chương trình khác đang chạy.|Báo cáo có thể được lưu vào thư mục tạm.
-Không thấy file khai báo chức năng đọc mật khẩu.|Nó có thể gửi thông tin về phiên bản đã cài lên máy chủ.|Công cụ này dùng để cài trình điều khiển cho thiết bị.|Có vẻ chương trình ghi lại số lần cài đặt.
+Nó có thể gửi thông tin về phiên bản đã cài lên máy chủ.|Công cụ này dùng để cài trình điều khiển cho thiết bị.|Có vẻ chương trình ghi lại số lần cài đặt.
 Nếu bạn chạy lệnh này, chương trình có thể ghi ra một file.|File đã được cài trong thư mục Program Files.|File có thể chèn mã vào chương trình khác, việc mà phần mềm quay màn hình cũng làm.
 Bạn có thể xem thêm bằng chứng kỹ thuật ở dưới.|Muốn biết chắc phải theo dõi lúc chương trình chạy.|Trong file có địa chỉ web, nhưng chưa rõ nó đã được dùng hay chưa.|Bộ phát hiện đã xem file này và không cảnh báo.
 Chưa có cách nào biết nó đã làm gì trên máy bạn.""".replace("\n", "|").split("|"))
@@ -525,3 +522,173 @@ def test_meaning_claims_and_better_advice_are_dropped(reason, text):
                                   "Chương trình có thể chọn cách tốt nhất để xóa file tạm."])
 def test_better_as_a_description_survives(text):
     assert check(text, "O2.1", "O4.1")["status"] != "DROP"
+
+
+# ------------------------------------------------------------------ round 2
+BLANK = K.build(LINES, [obs(1, "version", "File không có thông tin phiên bản"), SIGN, CODE])
+
+
+@pytest.mark.parametrize("text", [
+    "File này không có phần nào để gửi dữ liệu.", "Trong phần đã xem, chưa thấy lệnh gửi dữ liệu.", "Không có hàm nào trong danh sách khớp với từ này.", "Chưa thấy dấu hiệu mã độc, virus trong phần đã xem.",
+    "Không thấy file khai báo chức năng đọc mật khẩu.", "File này không nói rõ nó ghi vào đâu.", "File này không nói rõ nó có gửi dữ liệu hay không.", "Khi chạy nó không gửi gì.", "File này chỉ tạo báo cáo lỗi.", "Vì file chỉ khai là công cụ báo cáo nên nó dùng để ghi lỗi.", "Chương trình chỉ đọc registry.",
+    "Nó chẳng lưu gì về bạn.", "File này không cần mạng để hoạt động.", "File thiếu phần kết nối mạng.", "File này không chạy ngầm khi bật máy.", "Có vẻ chương trình không thu thập thông tin cá nhân.", "Có phần ghi file, nhưng không có phần gửi đi.",
+    "Trong mã không tìm thấy phần đọc mật khẩu.", "Ứng dụng này không gửi thông tin của bạn cho ai.", "Chữ ký hợp lệ, và file không gửi gì ra ngoài.", "File này chưa hỗ trợ việc tải thêm file."])
+def test_absence_belongs_to_code(text):
+    assert "ABSENCE" in check(text, "O2.1", "O4.1", "O5")["reasons"]
+
+
+@pytest.mark.parametrize("text", [
+    "Chưa biết nó gửi dữ liệu nào.", "Không biết việc này đã xảy ra trên máy bạn hay chưa.", "Bộ phát hiện không cảnh báo file này.", "File chưa bị sửa sau khi ký.", "Ứng dụng chỉ đọc file, không chạy file.",
+    "File chỉ được đọc nên chưa biết nó có tự chạy hay không.", "Chưa thấy rõ nó có tự chạy khi bật máy hay không.", "Nếu bạn không chọn chỗ khác, chương trình có thể ghi vào thư mục tạm.", "Chương trình chờ người dùng chỉ định file cần đọc.",
+    "Có chức năng này không có nghĩa là nó đã được dùng.", "Tên trong chứng thư không trùng với tên tự khai.", "Không có thông tin nào cho biết việc này đã xảy ra trên máy bạn.", "Chương trình có thể dọn không gian ổ đĩa.",
+    "File không bị Windows đánh dấu là tải từ mạng.", "Nó gửi dữ liệu nào thì chưa rõ."])
+def test_not_known_is_no_absence(text):
+    r = check(text, "O2.1", "O4.1", "O5", "DET", "FILE")
+    assert r["status"] != "DROP", r
+
+
+def test_empty_self_declared_field_may_be_said_with_its_limit():
+    r = check("File này không ghi tên sản phẩm hay công ty.", "O1.1", cards=BLANK)
+    assert r["reasons"] == ["SELF_EMPTY"] and r["text"].endswith("(xét riêng phần file tự giới thiệu).")
+    assert "ABSENCE" in check("File này không ghi tên sản phẩm hay công ty.", "O4.1", cards=BLANK)["reasons"]          # the card must say so
+    assert "ABSENCE" in check("File này không gửi dữ liệu.", "O1.1", cards=BLANK)["reasons"]
+    assert check("File không có chữ ký số.", "O2.1", cards=K.build(LINES, [obs(2, "signature", "Trạng thái chữ ký: NOT_SIGNED (x)")]))["status"] == "KEEP"
+
+
+@pytest.mark.parametrize("text", [
+    "Đây không phải hàng giả vì chữ ký hợp lệ.", "Nguồn gốc của file đã được xác minh.", "Nếu bạn không khởi động thì nó sẽ không làm gì.", "Nguồn gốc file rõ ràng.", "Điều đó chỉ xảy ra khi nó được kích hoạt.", "File này không bị làm giả.",
+    "File này đúng là của Acme, Inc.", "Đây là bản gốc.", "Nó sẽ không ảnh hưởng tới máy bạn.", "Đây chỉ là thao tác kỹ thuật bình thường.", "Không có gì đặc biệt ở file này.", "File này chỉ hoạt động khi bạn mở nó.",
+    "Nó sẽ không tự gây ra thay đổi.", "Chữ ký cho thấy nguồn gốc hợp lệ.", "Đây chắc chắn là của Acme, Inc.", "Có vẻ đây không phải là file giả."])
+def test_reassurance_is_dropped(text):
+    assert "REASSURANCE" in check(text, "O2.1", "O4.1")["reasons"]
+
+
+@pytest.mark.parametrize("text", [
+    "Chữ ký hợp lệ không chứng minh nguồn gốc của file.", "Nguồn gốc của file chưa được xác minh.", "Tên khác nhau không có nghĩa là file bị làm giả.", "Tên tự khai có thể bị giả mạo.", "Chương trình có thể gửi báo cáo khi gặp lỗi.",
+    "Chưa biết đây có phải hàng giả hay không.", "Chứng thư mang tên «Acme, Inc.»."])
+def test_cautions_are_no_reassurance(text):
+    r = check(text, "O2.1", "O4.1")
+    assert r["status"] != "DROP", r
+
+
+def test_every_group_and_every_function_has_a_meaning():
+    table = {t for t, _ in [*G.T.API.values(), *G.T.MANAGED_ALL.values(), *G.T.DLL.values()]}
+    assert table <= set(G.MEANS) and not {n for n in G.T.API if G.group(n) not in G.MEANS or G.group(n) == "SYSTEM"}
+    assert all("không" in x for x in G.MEANS.values())                       # each line also says what it does not prove
+    assert CARDS["O4.1"]["means"] == [G.MEANS["NET"], G.MEANS["FILE"]] and G.MEANS["NET"] in W.prompt(Q, CARDS, set())
+
+
+@pytest.mark.parametrize("value, label", [
+    ("Could not open the output file", "câu báo lỗi soạn sẵn"), ("--output <path>", "dòng chữ"), ("Usage: tool [options]", "dòng hướng dẫn sử dụng"), ("report_%d.log", "mẫu tên file"), ("%TEMP%", "tên một thư mục của Windows"),
+    ("C:\\Data\\in", "đường dẫn"), ("settings.ini", "tên file"), ("Saved %s rows", "dòng chữ có chỗ trống để điền"), ("bad allocation", "dòng chữ do công cụ lập trình tự thêm"), ("Garden report", "dòng chữ"), ("100% done", "dòng chữ")])
+def test_form_of_a_string(value, label):
+    assert K.form(value)[0] == label
+    assert label in K.build(LINES, [obs(3, "strings", f"[dữ liệu chương trình] {value}")])["O3.1"]["text"]
+
+
+def test_address_card_says_that_it_is_only_a_name():
+    assert "không cho biết gửi gì" in CARDS["O3.1"]["note"] and CARDS["O3.1"]["note"] in W.prompt(Q, CARDS, set())
+
+
+def test_examples_of_the_prompt_cannot_become_an_answer():
+    for card, good, bad in W.EXAMPLES:
+        assert card in W.SYSTEM and good in W.SYSTEM
+        assert all("EXAMPLE" in check(x, "O4.1")["reasons"] for x in (good, bad))
+    garden = K.build(LINES, [obs(1, "version", "FileDescription (mô tả công dụng): Máy tưới vườn")])
+    assert check("File tự khai là máy tưới vườn.", "O1.1", cards=garden)["status"] != "DROP"             # a real garden program may be described
+    assert W.schema(["O1"])["properties"]["sentences"]["maxItems"] == 3
+
+
+def test_one_inference_stays_and_not_known_does_not_count():
+    a = answer(("INFERENCE", "File này an toàn.", ["O4.1"]), ("INFERENCE", "Có vẻ nó gửi dữ liệu.", ["O4.1"]), ("INFERENCE", "Có thể nó ghi file.", ["O4.1"]), ("INFERENCE", "Chưa biết nó gửi cho ai.", ["O4.1"]))
+    assert [c["status"] for c in a["checks"]] == ["DROP", "KEEP", "DROP", "KEEP"] and a["checks"][2]["reasons"] == ["SECOND_INFERENCE"] and "ghi file" not in a["text"].split("Căn cứ")[0]
+
+
+def test_code_lists_searches_without_a_match():
+    more = [obs(6, "strings", matched=0, terms=["alpha"]), obs(7, "strings", matched=0, terms=["beta"]), obs(8, "strings", matched=0, terms=["gamma"])]
+    cards, said = K.build(LINES, [*ALL, *more]), ("FACT", "File đã được ký.", ["O2.1"])
+    run = lambda new, *ids: R.answer(json.loads(reply(said, *(("FACT", "Chưa thấy điều này.", [i]) for i in ids))), cards, Q, "CODE", (), new)["text"]  # noqa: E731
+    assert "Đã tìm" not in run(())                                            # an old search that nobody cites is not repeated
+    text = run({"O7", "O8", "O6"}, "O5")
+    assert "«alpha»" in text and "«beta»" in text and "«gamma»" not in text and "«password»" not in text and "Chưa thấy điều này" not in text
+    text = run({"O8"}, "O5")
+    assert text.index("«gamma»") < text.index("«password»") and text.index("Chưa biết:") < text.index("«gamma»")
+
+
+def test_name_from_any_card_but_number_only_from_the_cited_one():
+    assert check("File có liên quan tới «Acme Corporation».", "O4.1")["status"] != "DROP"
+    assert "NUMBER" in check("Chứng thư có số 2021.", "O4.1")["reasons"] and "NUMBER" not in check("Chứng thư có số 2021.", "O2.1")["reasons"]
+    assert "NAME" in check("Đây là công cụ của Contoso.", "O1.1")["reasons"]
+
+
+def test_comma_after_better():
+    assert check("Chương trình có thể chọn máy chủ tốt nhất, sau đó xóa file tạm.", "O4.1")["status"] != "DROP"
+    assert "ADVICE" in check("Tốt nhất, bạn nên xóa file này.", "O4.1")["reasons"] and "ADVICE" in check("Tốt hơn hết, xóa file này.", "O4.1")["reasons"]
+    assert check("Cách bạn sử dụng nó thì chưa biết.", "O4.1")["status"] != "DROP" and "ADVICE" in check("Bạn sử dụng nó được.", "O4.1")["reasons"]
+
+
+def test_prepared_message_and_missing_signature_wording():
+    assert check("File này cũng có sẵn câu báo lỗi khi không ghi được file.", "O3.1")["status"] == "KEEP"
+    unsigned = K.build(LINES, [obs(1, "structure", "File không có chữ ký số nhúng bên trong. | quan sát: {}")])
+    assert check("Việc thiếu chữ ký không chứng minh được file là mã độc.", "O1.1", cards=unsigned)["status"] != "DROP"
+    assert "ABSENCE" in check("Chữ ký hợp lệ, và file không gửi gì ra ngoài.", "O2.1")["reasons"]
+
+
+# ------------------------------------------------------------------ round 2, after the review
+def means(*names, tool="imports", lib="X.dll"):
+    return [k for n in names for k, v in G.MEANS.items() if v in K.build(LINES, [obs(1, tool, f"{lib}!{n}")])["O1.1"]["means"]]
+
+
+def test_only_communication_is_called_communication():
+    assert means("GetAdaptersInfo", "GetAdaptersAddresses", "gethostname", "InternetGetConnectedState") == ["NET_LOCAL"] * 4
+    assert means("WSAStartup", "WinHttpOpen", "InternetOpenA", "WinHttpConnect", "HttpOpenRequestA", "socket", "bind") == ["NET_SETUP"] * 7
+    assert means("send", "recv", "connect", "accept", "getaddrinfo", "DnsQueryW", "WinHttpSendRequest", "InternetReadFile", "URLDownloadToFileW", "IcmpSendEcho", "FtpPutFileA", "InternetOpenUrlA") == ["NET"] * 12
+    only = lambda lib: K.build(LINES, [obs(1, "imports", f"{lib}: Unknown1, Unknown2")])["O1.1"]["means"]  # noqa: E731
+    assert only("IPHLPAPI.DLL") == [G.MEANS["NET_LOCAL"]] and only("WS2_32.dll") == only("DNSAPI.dll") == [G.MEANS["NET_LIB"]] and only("NETAPI32.dll") == [G.MEANS["NET_ADMIN"]]
+    assert all("liên lạc với nơi nào" in G.MEANS[k] for k in ("NET_LOCAL", "NET_ADMIN"))
+    assert not {n for n, (t, _) in G.T.API.items() if t == "NET"} - {n for n in G.T.API if G.group(n) in ("NET", "NET_LOCAL", "NET_SETUP")}
+
+
+@pytest.mark.parametrize("value", [
+    "/c del %s", "--headless", "<html>", "-ErrorAction", "-k netsvcs", "http://x.example/api/error", r"SOFTWARE\Microsoft\Windows Error Reporting", "error.log", "CrashReport failed.exe",
+    "https://x.example/not found", "/c start my program", "-NoProfile -ExecutionPolicy Bypass", "<path>", "Windows Error Reporting", "ErrorHandler", "invalid_argument", "--fail-fast", "show error messages", "error log file", "usage statistics",
+    "if (x) { throw invalid; }", r"C:\Logs\failed jobs\errors", "exception.dll", "/exception", "Failed", r"HKLM\Software\Acme\Not Found", "<error>not found</error>", "-i input -o output", "/api/v1/invalid"])
+def test_uncertain_text_is_neither_usage_nor_error(value):
+    assert K.form(value)[0] not in ("dòng hướng dẫn sử dụng", "câu báo lỗi soạn sẵn"), K.form(value)
+
+
+@pytest.mark.parametrize("value, label", [
+    ("http://x.example/api/error", "địa chỉ web"), (r"SOFTWARE\Microsoft\Windows Error Reporting", "khóa registry"), ("error.log", "tên file"), (r"C:\Program Files\Acme\error", "đường dẫn"), ("/c", "dòng chữ"), (r"\\.\pipe\acme", "dòng chữ"), (r"\\server\share", "đường dẫn"),
+    ("Usage: tool <file>", "dòng hướng dẫn sử dụng"), ("--output <path>  Write the report there", "dòng hướng dẫn sử dụng"), ("-v, --verbose Print more details while running", "dòng hướng dẫn sử dụng"), ("/quiet  Hide all windows", "dòng hướng dẫn sử dụng"),
+    ("Could not open config.ini", "câu báo lỗi soạn sẵn"), ("Error: disk is full", "câu báo lỗi soạn sẵn"), ("Access denied", "câu báo lỗi soạn sẵn"), ("The server was not found", "câu báo lỗi soạn sẵn"), ("Upload failed", "câu báo lỗi soạn sẵn"),
+    ("Failed to write %s to disk", "câu báo lỗi soạn sẵn"), ("Không thể mở file cấu hình", "câu báo lỗi soạn sẵn"), ("Error while reading settings", "câu báo lỗi soạn sẵn")])
+def test_certain_forms(value, label):
+    assert K.form(value)[0] == label
+
+
+def test_command_line_says_nothing_about_what_decides():
+    assert "quyết định" not in G.MEANS["CONSOLE"] and means("GetCommandLineW") == ["CONSOLE"]
+
+
+def test_names_of_certificate_and_manifest_do_not_serve_other_cards():
+    cards = K.build(LINES, [VERSION, SIGN, CODE, obs(3, "strings", "[vùng chữ ký số, không thuộc phần chương trình, URL] http://crl3.digicert.example/a.crl", "[bản khai manifest, DOMAIN] schemas.acme.example",
+                                                    "[dữ liệu chương trình, DOMAIN] api.acme.example")])
+    assert "NAME" in check("File này gửi yêu cầu tới crl3.digicert.example.", "O4.1", cards=cards)["reasons"]
+    assert "NAME" in check("File này có thể liên hệ schemas.acme.example.", "O4.1", cards=cards)["reasons"]
+    assert "NAME" not in check("Vùng chữ ký số có địa chỉ crl3.digicert.example.", "O3.1", cards=cards)["reasons"]              # cited
+    assert "NAME" not in check("Trong file có tên miền api.acme.example.", "O4.1", cards=cards)["reasons"]
+
+
+@pytest.mark.parametrize("text", [
+    "Có câu báo lỗi soạn sẵn để hiện khi việc tải lên không thành công.", "Có câu báo lỗi soạn sẵn để hiện lúc mạng không hoạt động.", "Có câu báo lỗi soạn sẵn để hiện khi chương trình không mở được file.",
+    "Trong file có câu thông báo cho trường hợp ổ đĩa không còn chỗ.", "File này có sẵn câu báo dùng khi máy chủ chưa trả lời.", "Trong file có dòng báo lỗi dành cho lúc thư mục không tồn tại."])
+def test_condition_of_a_stored_message_is_no_absence(text):
+    r = check(text, "O3.1", "O4.1")
+    assert r["status"] != "DROP", r
+
+
+@pytest.mark.parametrize("text", [
+    "Có câu báo lỗi soạn sẵn, và file không gửi gì ra ngoài.", "Câu báo lỗi cho biết khi chạy nó không gửi dữ liệu.", "Có câu báo lỗi khi mở file và không có phần gửi dữ liệu.", "File này không có câu báo lỗi nào.", "Khi chạy, chương trình không lưu gì.",
+    "Có câu báo lỗi khi mất mạng nhưng file không tự gửi lại."])
+def test_absence_next_to_a_stored_message_is_still_dropped(text):
+    assert "ABSENCE" in check(text, "O3.1", "O4.1")["reasons"]

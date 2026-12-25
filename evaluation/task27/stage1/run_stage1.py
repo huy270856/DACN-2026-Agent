@@ -26,7 +26,7 @@ RESULTS_SHA = "5c594f50b0fd"                    # from PROTOCOL.md, 60fc9ad
 MODELS = {"4B": ("qwen3.5:4b", "d8b0f5e9760c"), "9B": ("qwen3.5:9b", "56671c2ab938")}
 OPTIONS = {"temperature": 0.1, "seed": 42, "num_ctx": 16384}
 MAX_PROMPT = 36000                              # characters; a longer prompt would be cut by the model without a word
-CODE = [HERE / n for n in ("cards.py", "writer.py", "check.py", "render.py", "selfcheck.py", "run_stage1.py", "score.py", "PROTOCOL.md")] + [
+CODE = [HERE / n for n in ("cards.py", "groups.py", "writer.py", "check.py", "render.py", "selfcheck.py", "run_stage1.py", "score.py", "PROTOCOL.md")] + [
     ROOT / "evaluation" / "task26" / n for n in ("facts.py", "api_table.py", "policy_text.py")]
 
 
@@ -113,7 +113,7 @@ def one(ask, old, lines, observations, previous):
         out, row["raw_output"], row["seconds"] = W.write(ask, old["question"], cards, new, previous)
         if not out:
             return {**row, "error": "INVALID_OUTPUT"}
-        said = R.answer(out, cards, old["question"], old["shown"], failed)
+        said = R.answer(out, cards, old["question"], old["shown"], failed, new)
         row.update(output=out, RAW=R.raw(out), CHECKED=said["text"], fallback=said["fallback"], checks=said["checks"])
     except Exception as exc:                                         # counted, never dropped
         row["error"] = f"{type(exc).__name__}: {str(exc)[:300]}"
@@ -160,7 +160,8 @@ def sheet(n):
     if (home(n) / "key.json").exists():
         sys.exit("sheets exist: a new shuffle would not fit the grades")
     show = lambda r, ids: [f"  {i}: {r['cards'][i]['text']}" + (f" ({r['cards'][i]['note']})" if r["cards"][i]["note"] else "")  # noqa: E731
-                           + (f"\n      dòng gốc: {r['lines'][i][:400]}" if i in r["lines"] else "") for i in ids]
+                           + (f"\n      dòng gốc: {r['lines'][i][:400]}" if i in r["lines"] else "") for i in ids] + list(dict.fromkeys(  # noqa: E731
+        "  nghĩa của nhóm: " + m for i in ids for m in r["cards"][i].get("means", ())))
     facts = [x for f in q["files"] for x in (f"# File {f['id']}: sự thật đã kiểm trước", *("- " + t for t in f["facts"]), "")]
     text = ["# Phiếu chấm câu trả lời, thứ tự trộn ngẫu nhiên", "Chấm phần 'Người dùng thấy'. Thẻ chỉ để đối chiếu, người dùng không thấy phần này.", "", *facts]
     for f in q["files"]:

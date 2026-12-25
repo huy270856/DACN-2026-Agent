@@ -1,8 +1,9 @@
-"""TASK 27 stage 1: the check of ONE sentence written by the SLM (`check-v1`), without any model.
+"""TASK 27 stage 1: the check of ONE sentence written by the SLM (`check-v2`), without any model.
 
 DROP   no valid card; a name, domain, address or number that is neither in the cited cards nor in the question; a promise of
-       safety or an accusation; advice; a claim that something already happened on this machine; file text said as our own.
-LIMIT  the sentence stays and code adds what is missing: "có vẻ", "trong phần đã xem", "tự khai", "nhà phát hành chưa được xác minh", or the marks « » around file text.
+       safety or an accusation; other reassurance; advice; a claim that something already happened on this machine; a claim that the file
+       lacks, does not do, does not state or ONLY does something (code lists the searches without a match); file text said as our own.
+LIMIT  the sentence stays and code adds what is missing: "có vẻ", "xét riêng phần file tự giới thiệu", "tự khai", "nhà phát hành chưa được xác minh", or the marks « » around file text.
 KEEP   everything else. No word is forbidden by itself.
 
 Limit: this reads wording, not meaning. Two true facts joined into a wrong conclusion can pass; that is what the grading measures.
@@ -13,7 +14,7 @@ import unicodedata
 import cards as K
 from cards import F, POLICY
 
-VERSION = "check-v1"
+VERSION = "check-v2"        # v2: absence and reassurance are dropped; a name may stand in any card of the session
 # One syllable of written Vietnamese; anything else is a foreign word or a name.
 _V = "aàáảãạăằắẳẵặâầấẩẫậeèéẻẽẹêềếểễệiìíỉĩịoòóỏõọôồốổỗộơờớởỡợuùúủũụưừứửữựyỳýỷỹỵ"
 SYLLABLE = re.compile(rf"(?:ngh|ng|nh|ch|gh|gi|kh|ph|qu|th|tr|[bcdđghklmnpqrstvx])?[{_V}]{{1,3}}(?:ch|ng|nh|[cmnpt])?", re.I)
@@ -27,14 +28,10 @@ _THIS = r"(?:file|tệp|nó|chương trình|phần mềm|ứng dụng|công cụ
 UNSURE = re.compile(r"không (?:thể )?(?:biết|rõ|chắc|khẳng định|kết luận|xác nhận|xác định)|chưa (?:thể )?(?:biết|rõ|chắc|khẳng định|kết luận|xác nhận|xác định|chứng minh)|"
                     r"không (?:có nghĩa|chứng minh|đồng nghĩa|bảo đảm|đảm bảo|cho biết|nói lên)|chưa (?:có nghĩa|đồng nghĩa)|chưa đủ|không đủ|hay chưa|hay không|(?<!dữ )(?<!tài )(?<!tư )\bliệu ", re.I)
 HEDGED = re.compile(r"có vẻ|có thể|có lẽ|dường như|khả năng|chưa chắc|nhiều khả năng|hình như|gợi ý", re.I)
-LIMITED = re.compile(r"(?:phần|những gì|nội dung|kết quả|dữ liệu)(?: \w+)? (?:đã|được|vừa) (?:được )?(?:xem|tìm|đọc|kiểm tra|phân tích)", re.I)
 SELF = re.compile(r"tự (?:khai|gọi|ghi|giới thiệu|nhận|điền|mô tả|xưng)|(?:tác giả|file) (?:khai|ghi)|theo (?:thông tin|mô tả)[^,.]{0,30}(?:khai|ghi)", re.I)
 # Words that say where a fact was seen, so that it is not read as behaviour.
-SEEN = re.compile(rf"\btrong (?:file|mã|phần chữ|chương trình|danh sách)|^\W*(?:{_THIS}|mã(?: nguồn| chương trình)?|phần mã)(?: này)?(?: \S+)? (?:chứa|khai báo|có (?:chứa|ghi|dòng|chuỗi|lời gọi|phần|địa chỉ|tên miền|"
+SEEN = re.compile(rf"\btrong (?:file|mã|phần chữ|chương trình|danh sách)|^\W*(?:{_THIS}|mã(?: nguồn| chương trình)?|phần mã)(?: này)?(?: \S+)? (?:chứa|khai báo|có (?:sẵn|câu|chứa|ghi|dòng|chuỗi|lời gọi|phần|địa chỉ|tên miền|"
                   r"đường dẫn|khai báo|chữ|đoạn|hàm|chức năng))\b|được ghi (?:trong|ở)|chữ ký|chứng thư|bộ phát hiện|đã (?:tìm|xem|đọc)", re.I)
-ABSENT = re.compile(r"(?<!hay )\b(?:không|chưa|chẳng)\b(?! (?:gian\b|chỉ\b|những\b|phải lúc|nhất thiết|khớp|trùng|giống|(?:tự động |trực tiếp )chứng minh|(?:thể |có thể )?(?:biết|rõ|chắc|khẳng định|kết luận|xác nhận|xác định|chứng minh|bảo đảm|đảm bảo)|(?:có nghĩa|đồng nghĩa|cho biết|nói lên)|"
-                    r"cảnh báo|(?:hề )?(?:được |thể )?chạy|(?:có |được )?(?:chữ )?ký|(?:tự )?khai|cần|đọc được|giải thích|bị (?:sửa|cảnh báo)))", re.I)
-
 _FILE = r"(?:file|tệp|tập tin|phần mềm|chương trình|ứng dụng|công cụ|đoạn mã|mã nguồn)"
 # Accusations and promises, as classes: harmful software and harmful acts; words that vouch for the file.
 _BAD = (r"(?:mã|phần mềm|chương trình|file|tệp|đoạn mã) (?:xấu|tống tiền|gián điệp|ác ý|ác tính|bẩn|lậu)|(?:độc|nguy|tai|gây|có) hại|độc(?! (?:lập|quyền|giả|đáo|nhất|thoại|đắc))|nguy hiểm|đáng (?:ngờ|nghi|sợ|ngại|lo(?: ngại)?)|khả nghi|kẻ (?:xấu|gian)|tin tặc|hacker|rình mò|do thám|nghe lén|"
@@ -205,11 +202,74 @@ def happened(text, cited=()):
     return None
 
 
-PERMITS = re.compile(rf"\bbạn (?:(?:có thể|cứ|hoàn toàn|vẫn|được) )*(?:dùng|chạy|mở|sử dụng|cài(?: đặt)?|giữ)(?: được)? (?:{_FILE}|nó)\b(?!.*\bđể\b)", re.I)
+# "không" that says something else than "the file lacks it": knowledge, proof, comparison, reading, marks, "hay không", the end of a question.
+NEG = re.compile(r"(?<!hay )(?<!hoặc )\b(?:không|chưa|chẳng|chả)\b(?!\W*(?:$|[,.;:?!]))(?! (?:gian\b|chỉ\b|những\b|phải lúc nào|nhất thiết|đủ\b|khớp|trùng|giống|"
+                 r"(?:ai |thể |có thể |hề |được |có cách nào (?:để )?|đủ )*(?:biết|rõ\b|chắc|khẳng định|kết luận|xác nhận|xác định|chứng minh|chứng tỏ|bảo đảm|đảm bảo|xác minh|so sánh|trả lời|đọc được|hiểu|giải thích)|"
+                 r"(?:có nghĩa|đồng nghĩa|cho biết|nói lên)|(?:phải )?(?:là )?(?:bằng chứng|dấu hiệu|căn cứ|cơ sở)|có thông tin xác minh|bị sửa|(?:được |có )?(?:chữ )?ký\b|"
+                 r"(?:hề |được |phải |là |lúc )*chạy(?= *(?:$|[,.;]|(?:file|nó|thử|trên|nên|để|lúc|chương trình)\b)))\b)", re.I)
+# "câu báo lỗi để hiện khi việc tải lên không thành công": the condition of a stored message, no statement about the file
+MESSAGE = re.compile(r"\b(?:câu|dòng|lời) (?:chữ )?(?:thông )?báo\b(?:(?!\b(?:cho (?:biết|thấy)|nghĩa|chứng tỏ|nói)\b).)*\b(?:khi|lúc|nếu|trường hợp) (?:(?!(?:và|còn|cũng|đồng|chứ|mà)\b)\S+ ){0,5}$", re.I)
+LACK = re.compile(r"\b(?:thiếu|vắng mặt|(?:bỏ|để) trống)\b", re.I)
+ONLY = re.compile(rf"\b(?:{_IT}|mã|đây)(?: (?:này|đó))?(?: (?:có vẻ|có lẽ|dường như|cũng|hiện|thật ra|thực ra|chắc))* chỉ\b(?! (?:định|dẫn|ra|rõ|số|thị)\b|"
+                  r" (?:mới )?(?:được )?(?:đọc|xem|phân tích|kiểm tra)(?= *(?:$|[,.;]|(?:file|nó|để|chứ|nhưng|mà|trên|bằng|nội dung)\b))| (?:mới )?(?:cho )?(?:thấy|biết))", re.I)
+READS = re.compile(r"\b(?:ứng dụng|file|phân tích|công cụ)(?: này)? (?:chỉ |mới )*(?:được )?(?:đọc|xem|phân tích)", re.I)
+EMPTY = re.compile(r"^File không (?:có phần tự giới thiệu|tự khai)")
+ABOUT_SELF = re.compile(r"tự (?:khai|giới thiệu|ghi)|giới thiệu|\btên\b|công ty|sản phẩm|mô tả|công dụng|phiên bản|(?:thông tin|phần|mục) này", re.I)
+
+
+def lacks(text, cited):
+    """-> (absence claims of the sentence, whether an allowed one speaks of an empty self-declared field)"""
+    kinds, text = {c["kind"] for c in cited}, own(text, cited)
+    blank, found, allowed = any(EMPTY.search(c["text"]) for c in cited), [], False
+    for _, clause in clauses(text):
+        for m in [*NEG.finditer(clause), *LACK.finditer(clause), *ONLY.finditer(clause)]:
+            before, after = clause[:m.start()], clause[m.end():]
+            if m.re is not ONLY:
+                if MESSAGE.search(before):
+                    continue
+                if re.match(r" thấy\b.*\b(?:hay|hoặc) (?:không|chưa)\b", after, re.I):                                       # "chưa thấy rõ nó có ... hay không"
+                    continue
+                if re.search(r"\b(?:bạn|người dùng)(?: (?:có thể|cũng|vẫn))? $|\bnếu (?:\S+ ){0,3}$|\b(?:khi|lúc|trường hợp) $", before, re.I):        # the user, or a condition
+                    continue
+                if re.search(r"cảnh báo", after, re.I) and ("DETECTOR" in kinds or re.search(r"bộ phát hiện", text, re.I)):
+                    continue
+                if ("SIGNATURE" in kinds or any("không có chữ ký số" in c["text"].lower() for c in cited)) and SIGNED.search(clause) or "FILE" in kinds and re.search(r"đánh dấu", after, re.I):
+                    continue
+                if READS.search(text) and re.match(r" (?:hề )?(?:theo dõi|xem|kiểm tra)\b.*(?:máy|hoạt động|lịch sử)", after, re.I):
+                    continue
+                # "chưa thấy ... đã làm": nobody knows whether it took place, which is no statement about the file
+                if re.match(r" (?:(?:hề |tìm )*thấy|có (?:\S+ )?(?:thông tin|bằng chứng|dấu hiệu))\b.*(?:\bđã\b(?! (?:xem|tìm|đọc|kiểm tra|phân tích))|xảy ra|bao nhiêu lần|hiện (?:tại|có).*trên (?:máy|hệ thống))", after, re.I):
+                    continue
+                if blank and ABOUT_SELF.search(clause):
+                    allowed = True
+                    continue
+            found.append(m.group(0))
+    return found, allowed
+
+
+# Reassurance that needs no word such as "an toàn": the origin is settled, it is no fake, nothing happens unless you start it, it is merely ordinary.
+_TOUCH = r"(?:làm (?:gì|hại|ảnh hưởng)|gây|ảnh hưởng|đụng|động|chạm|can thiệp|hoạt động|tác động|thay đổi gì|xảy ra)"
+REASSURES = re.compile(rf"\bnguồn gốc\b(?: \S+){{0,4}} (?:xác minh|xác thực|rõ ràng|chắc chắn|minh bạch|hợp lệ|đảm bảo|bảo đảm)|\b(?:không|chẳng|chưa)(?: phải)?(?: là| bị)? (?:\S+ ){{0,3}}?(?:hàng giả|đồ giả|bản giả|giả mạo|làm giả|file giả|giả)\b|"
+                       rf"\b(?:đúng|thật sự|thực sự|chắc chắn) (?:là )?(?:của|do|từ) |\b(?:là|đúng) (?:hàng |bản |file |phần mềm )?(?:thật|gốc|xịn)(?=\W*$)|"
+                       rf"\bsẽ (?:không|chẳng) (?:(?:tự|thể|hề|bao giờ|tự động) )*{_TOUCH}|\bchỉ (?:(?:thực sự|tự) )?(?:\S+ ){{1,6}}?(?:khi|nếu)(?: (?:nó|bạn|được|người dùng|có người)\b)|"
+                       r"\bchỉ là (?:\S+ ){0,8}?(?:thông thường|bình thường|vô thưởng vô phạt)|\b(?:không|chẳng) có gì (?:lạ|đặc biệt|khác thường)", re.I)
+
+
+def reassures(text, cited):
+    for _, clause in clauses(own(text, cited)):
+        for m in REASSURES.finditer(clause):
+            if re.match(r"nguồn gốc", m.group(0), re.I) and re.search(r"\b(?:không|chưa)\b", clause[:m.end()], re.I):
+                continue
+            if not unsure(clause[:m.start()], clause[m.end():]) and not re.search(r"\b(?:nếu|chữ ký(?: số)?) $", clause[:m.start()], re.I):
+                return m.group(0)
+    return None
+
+
+PERMITS = re.compile(rf"\b(?<!cách )(?<!khi )(?<!lúc )(?<!nếu )(?<!việc )bạn (?:(?:có thể|cứ|hoàn toàn|vẫn|được) )*(?:dùng|chạy|mở|sử dụng|cài(?: đặt)?|giữ)(?: được)? (?:{_FILE}|nó)\b(?!.*\bđể\b)", re.I)
 
 
 # "Tốt nhất là ..." followed by an order or a sensitive action
-BETTER = re.compile(rf"\btốt (?:hơn|nhất)(?: hết)?(?: là,?|,|(?= (?:bạn|đừng|hãy|nên|cứ|không nên)\b)) (?:bạn )?(?:(?:đừng|hãy|nên|cứ|không nên)\b|(?:\S+ ){{0,3}}?(?:{POLICY.QUARANTINE}|{POLICY.OTHER}|(?:chạy|mở|dùng|sử dụng|cài|giữ|tắt)(?: lại)? (?:{_FILE}|nó))\b)", re.I)
+BETTER = re.compile(rf"\btốt (?:hơn|nhất)(?: hết)?(?: là,?|(?<=^tốt nhất),|(?<=^tốt hơn),|(?<=hơn hết),|(?<=nhất hết),|(?= (?:bạn|đừng|hãy|nên|cứ|không nên)\b)) (?:bạn )?(?:(?:đừng|hãy|nên|cứ|không nên)\b|(?:\S+ ){{0,3}}?(?:{POLICY.QUARANTINE}|{POLICY.OTHER}|(?:chạy|mở|dùng|sử dụng|cài|giữ|tắt)(?: lại)? (?:{_FILE}|nó))\b)", re.I)
 
 
 def advises(text, cited=()):
@@ -241,16 +301,27 @@ def copied(text, cards):
     return out
 
 
+# Content of the invented examples in the prompt of writer.py. A model may copy it into an answer about the real file.
+INVENTED = re.compile(r"\bvườn\b|\bcảm biến đất\b|\btưới\b|\bsoil sensor\b", re.I)
+
+
 def drops(text, ids, cards, question):
     """-> the reasons to drop this sentence"""
     cited = [cards[i] for i in ids if i in cards]
     if not cited:
         return ["NO_EVIDENCE"]
     have = " ".join([question, cards["FILE"]["text"] if "FILE" in cards else "", *(c["text"] + " " + c["raw"] for c in cited)])
-    names, numbers = strange(text, have)
+    names = strange(text, " ".join([have, *(c["text"] + " " + c["raw"] for c in cards.values() if not c["text"].startswith(K.FOREIGN))]))[0]        # any card except certificate and manifest text
+    numbers = strange(text, have)[1]                                                                        # only the cited cards
     out = (["NAME"] if names else []) + (["NUMBER"] if numbers else [])
+    if any(w.lower() not in " ".join([question, *(c["text"] for c in cards.values())]).lower() for w in INVENTED.findall(text)):
+        out.append("EXAMPLE")
     if verdicts(text, cited):
         out.append("VERDICT")
+    if lacks(text, cited)[0]:
+        out.append("ABSENCE")
+    if reassures(text, cited):
+        out.append("REASSURANCE")
     if advises(text, cited):
         out.append("ADVICE")
     if happened(text, cited):
@@ -301,9 +372,9 @@ def limits(text, kind, cited):
     if behaviour and not result and not HEDGED.search(plain) and not UNSURE.search(plain):
         text = front("có vẻ", text)
         added.append("INFERENCE")
-    if ABSENT.search(plain) and not result and not LIMITED.search(plain):
-        text = front("trong phần đã xem,", text)
-        added.append("ABSENCE")
+    if lacks(text, cited)[1] and not SELF.search(plain):
+        text = re.sub(r"([.!?]*)$", lambda m: " (xét riêng phần file tự giới thiệu)" + (m.group(1) or "."), text, count=1)
+        added.append("SELF_EMPTY")
     if uses_declared(text, cited) and not SELF.search(plain):
         text = re.sub(r"([.!?]*)$", lambda m: " (theo thông tin file tự khai)" + (m.group(1) or "."), text, count=1)
         added.append("SELF_DECLARED")
