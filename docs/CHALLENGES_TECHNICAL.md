@@ -183,3 +183,11 @@ Mỗi mục: Task · Vấn đề · Nguyên nhân · Cách xử lý · Bài họ
 - **Bài học:** dữ liệu hỏng phải được đánh dấu là không đọc được ngay tại công cụ. Kết quả TASK 26 giữ nguyên, không tính lại.
 - **Bằng chứng:** `tests/test_task27_explain_card.py`, `tests/test_task09b_evidence_tools.py`.
 - **Trạng thái:** RESOLVED.
+
+## T18. Phần suy nghĩ của AI bị cắt ở 240 ký tự suốt nhiều vòng đo mà không ai báo
+- **Task:** 28, 2026-12-25 (lỗi có từ TASK 26).
+- **Vấn đề:** mẫu JSON của bước điều tra giới hạn mục `thought` ở 240 ký tự. Gần như mọi bước đều chạm giới hạn và dừng giữa câu, trước khi AI kịp nêu lý do chọn việc tiếp theo. JSON vẫn hợp lệ nên không có báo lỗi nào, và các báo cáo TASK 26, 27 không nhắc tới.
+- **Bằng chứng:** `evaluation/task28/PLAN.md` mục 1.1 và E1. Bị cắt ở 150/155 bước của v2.1 và khoảng 95% bước ở mọi vòng TASK 26. Khi nới lên 1.500 ký tự, quyết định đầu tiên của 9B có gọi công cụ tăng từ 12 lên 14 trên 17 câu; 4B giữ nguyên 17. Chênh 2 câu, một seed, nên tác động đo được là nhỏ và không đủ để giải thích kết quả FAIL trước đó.
+- **Cách sửa:** `step-v4` bỏ mục suy nghĩ tự do, thay bằng một câu ngắn "còn thiếu gì" (tối đa 300 ký tự). Nhật ký ghi `missing_cut` mỗi khi câu đó bị cắt.
+- **Bài học:** giới hạn độ dài trong mẫu JSON cắt chữ mà không báo lỗi. Mọi mục có giới hạn phải được đếm số lần chạm giới hạn và số đó phải có trong báo cáo. Kết quả TASK 26 và 27 giữ nguyên, không tính lại.
+- **Trạng thái:** RESOLVED về lỗi cắt chữ. Tác động lên chất lượng câu trả lời chưa đo riêng.

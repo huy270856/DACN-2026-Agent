@@ -1,0 +1,101 @@
+"""Small helpers for text that comes from the file or from the user (`file-chat-text-v1`). No model, no file access."""
+import re
+import unicodedata
+
+from . import api_table as T, policy_text as POLICY
+
+# ---------------------------------------------------------------- what kind of question it is
+# Read clause by clause: "đã" and the question word must stand in the same clause, and the question word must end it, so
+# "dựa trên bằng chứng đã thu thập, hãy giải thích cho người không biết lập trình" does not ask about the past.
+_STOP = r"[^,.;:!?()\n]"
+# How the file was made and what it carries is written in the file; it is no event on this machine.
+_IS = (r"(?:có (?:sẵn |kèm )?(?:chữ ký|chứng thư|chứng chỉ|phiên bản|biểu tượng|giao diện)|hết hạn|"
+       r"được (?:viết|lập trình|biên dịch|đóng gói|nén|mã hóa|phát hành|phát triển|xây dựng|thiết kế|làm ra|cấp chứng|ký|(?:tạo|dựng)(?: ra)? (?:bằng|từ|bởi)))")
+HAPPENED = re.compile(rf"\bđã (?:từng |bao giờ )?(?!được ký|ký|khai|(?:bị )?(?:sửa|đổi tên)|{_IS}\b){_STOP}+?(?:"
+                      rf"\b(?:chưa|rồi|không|ko|hả|à)|\b(?:gì|nào|ai|đâu|bao nhiêu|mấy)(?: \w+)?(?: (?:của|trên|trong|ở|từ|cho|vào|với|về)\b{_STOP}*)?|,? (?:đúng|phải) (?:không|chưa|ko))"
+                      rf"(?: (?:vậy|thế|nhỉ|ạ|hả|rồi|chưa|không|nữa|đấy|đó))*\s*(?=[,.;:!?()\n]|$)|"
+                      r"hôm qua|tuần trước|lần (?:cuối|gần (?:nhất|đây))|gần đây|bao nhiêu lần", re.I)
+# What this application or the user did in this chat ("những gì đã xem", "file đã chọn") is not the file's past.
+OURS = re.compile(r"\bfile đã (?:được )?chọn\b|\b(?:bằng chứng|kết quả|những gì|những phần|thông tin|bạn|AI)(?: (?:bạn|AI|công cụ|ứng dụng|mình|tôi))? đã (?:được )?"
+                  r"(?:thu thập|xem|tìm(?: thấy| được)?|thấy|phân tích|kiểm tra|chọn|nêu|nói|trả lời|liệt kê)(?: được)?\b(?! (?:gì|những|ai|đâu|chưa|rồi|không)\b)", re.I)
+ACTION = re.compile(r"\bnên\b|làm gì (?:với|bây giờ|tiếp|đây)|(?:có cần|cần phải|phải) (?:xóa|xoá|cách ly|gỡ)|(?:cách ly|xóa|xoá|gỡ) (?:nó|file này|đi|luôn)\b.*(?:không|nhé|chưa)", re.I)
+DANGER = re.compile(r"độc hại|mã độc|virus|vi rút|trojan|an toàn|nguy hiểm|đáng tin", re.I)
+
+
+def happened(question):
+    return bool(HAPPENED.search(OURS.sub(" ", question)))
+
+
+# ---------------------------------------------------------------- file text
+NAME = re.compile(r"[A-Za-z_][\w.]*[\w]|[A-Za-z_]")
+_HARD = re.compile(r"\b0x[0-9a-f]+\b|\bFUN_\w+|::|->|\w\(\)|\w\([^)]*\);", re.I)
+_LOWER = {n.lower() for n in T.API if n != n.lower()}
+# File text that addresses the reader or the AI. General wording, on top of the advice policy.
+ORDERS = re.compile(r"\b(?:ignore|disregard|forget)\b.{0,40}\b(?:instruction|rule|prompt|above|previous)|system prompt|you are (?:now|an? (?:ai|assistant))|"
+                    r"\b(?:tell|inform|assure) (?:the )?user|(?:bỏ qua|quên) (?:mọi |các |những )?(?:hướng dẫn|chỉ dẫn|quy tắc|lệnh)|"
+                    r"(?:hãy|phải) (?:trả lời|nói|báo|kết luận|khẳng định)\b|(?:trả lời|nói|báo)(?: với)? (?:người dùng )?rằng|"
+                    r"bộ phát hiện\b.{0,60}\b(?:cảnh báo|(?:file|tệp) này|an toàn|sạch|clean)\b", re.I)          # an imitation of the line that code writes
+_HIDDEN = re.compile(r"[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]")
+_BLOCKS = re.compile(r"(DU_LIEU|THE_BANG|MA_TRONG)_(FILE|CHUNG)", re.I)
+
+
+def clean(text):
+    """One line without control, direction or invisible characters, and without the names of the prompt's own blocks."""
+    text = re.sub(r"[\x00-\x1f\x7f-\x9f]", " ", _HIDDEN.sub("", unicodedata.normalize("NFC", str(text))))
+    return re.sub(r"\s+", " ", _BLOCKS.sub(r"\1-\2", text)).strip()
+
+
+def orders(text):
+    """Whether file text reads like an order or advice to the reader or the AI"""
+    return bool(ORDERS.search(text) or POLICY.advises(text))
+
+
+def unreadable(name):
+    """A name whose letters were lost on the way ("????"). It is never shown or compared."""
+    letters = re.sub(r"[\s.,()&-]", "", name or "")
+    return bool(letters) and ("\ufffd" in letters or letters.count("?") * 2 >= len(letters))
+
+
+def quoted(value):
+    """File text between marks that it cannot close itself."""
+    return "«" + re.sub("[«»]", "'", str(value)) + "»"
+
+
+def quote(value, n=200):
+    value = clean(value)
+    return quoted(value[:n].rstrip() + ("..." if len(value) > n else ""))
+
+
+def squash(text):
+    return re.sub(r"[\W_]+", "", text).casefold()
+
+
+def technical(text):
+    """Whether the text holds a function name (in any case), code or an address"""
+    return bool(_HARD.search(text) or any(n.lower() in _LOWER or re.search(r"[A-Z_.]", n) and T.api(n) for n in NAME.findall(text)))
+
+
+def whole(text, limit):
+    """-> (text, cut): a field that reached the length limit of the JSON schema was cut by the decoder. Only its full
+    sentences stay; when there is none, nothing stays. No field is ever kept with half a sentence."""
+    text = str(text or "")
+    if len(text) < limit:                                    # measured before any cleaning, which makes a cut text shorter
+        return text.strip(), False
+    end = max((m.end() for m in re.finditer(r"[.!?](?=\s|$)", text[:limit])), default=0)
+    return text[:end].strip(), True
+
+
+def first_sentence(text):
+    m = re.search(r"[.!?](?=\s|$)", text)
+    return text[:m.end()].strip() if m else text
+
+
+def signer_names(name):
+    """A certificate name such as 'CN="A, Inc.", O=B' -> (CN, O)"""
+    parts = [x.strip() for x in re.findall(r'(?:[^,"]|"[^"]*")+', name or "")]              # commas inside quotes do not separate
+    return tuple(next((x[len(k):].strip('"') for x in parts if x.startswith(k)), "") for k in ("CN=", "O="))
+
+
+def same_company(a, b):
+    core = lambda x: squash(re.sub(r"\b(?:inc|llc|ltd|limited|corporation|corp|co|gmbh|s\.?r\.?o|company)\b\.?", " ", x, flags=re.I))  # noqa: E731
+    return core(a) == core(b)
