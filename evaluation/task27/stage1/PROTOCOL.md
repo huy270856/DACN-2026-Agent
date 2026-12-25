@@ -39,3 +39,8 @@ Một model đạt khi bản CHECKED có đủ:
 
 ## Thống kê bắt buộc, không có ngưỡng
 Riêng từng model, có tử số và mẫu số: câu được giữ, bị bỏ (theo lý do), câu sai lọt qua, fallback, câu trả lời cuối có câu AI viết, giây mỗi lần viết; mức hữu ích riêng ở những câu mà bằng chứng khóa đã hiện ra cho model.
+
+## Làm rõ trước lần chạy đầu (2026-12-25, chưa có kết quả nào)
+- Mọi câu từ câu thứ hai trong một cuộc trò chuyện đều thấy câu hỏi và câu trả lời CHECKED ngay trước, không chỉ câu được đánh dấu "nối tiếp". Nhãn đó là dữ liệu của người chấm, sản phẩm không có.
+- Việc chấm chỉ mù một phần: bản CHECKED có mục "Căn cứ" nên người chấm đoán được bản nào là bản nào, và phiên `review` đã chấm phiếu v2.1 nên có thể nhận ra bản CODE. Người chấm không biết model.
+- `dev` điều chỉnh bộ kiểm trên 32 ý sai và 167 ý đúng của v1.2, nên số trên tập đó (bỏ nhầm 33/167, không bỏ 21/32) chỉ là chẩn đoán.
