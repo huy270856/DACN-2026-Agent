@@ -33,11 +33,11 @@ TEXT = {
     "BAD_FEEDBACK": f"Đánh giá không hợp lệ hoặc ghi chú dài quá {MAX_COMMENT} ký tự.", "SHUTTING_DOWN": "Dashboard đang tắt.",
     "OLLAMA_NOT_RUNNING": "Chưa kết nối được với AI trên máy này. Hãy chạy Ollama rồi hỏi lại. Quét file vẫn dùng được bình thường.",
     "MODEL_MISSING": f"Ollama đang chạy nhưng máy này chưa có model {M.DEFAULT} mà trợ lý cần. Hãy mở cửa sổ lệnh, chạy: ollama pull {M.DEFAULT} rồi hỏi lại.",
-    "MODEL_CHANGED": f"Model {M.DEFAULT} trên máy này khác phiên bản mà ứng dụng đã kiểm tra, nên trợ lý không dùng nó. Quét file vẫn dùng được bình thường.",
+    "MODEL_CHANGED": f"Model {M.DEFAULT} trên máy này khác phiên bản mà ứng dụng đã kiểm tra, nên trợ lý không dùng nó. Hãy báo người phụ trách ứng dụng. Quét file vẫn dùng được bình thường.",
     "MODEL_NO_MEMORY": "Máy không đủ bộ nhớ trống để chạy AI. Hãy đóng bớt chương trình đang mở rồi hỏi lại.", "FILE_REQUEST": "Câu hỏi đã dừng vì bạn yêu cầu cách ly file này. Yêu cầu cách ly luôn được làm trước.",
     "STOP_TOO_SLOW": "AI chưa dừng kịp câu hỏi về file này nên chưa tạo yêu cầu cách ly. Hãy bấm lại sau vài giây.", "NOTHING_TO_DEEPEN": "Chưa có câu trả lời nào của AI để xem kỹ hơn. Hãy hỏi một câu trước.",
     "NOTHING_TO_RETRY": "File này không bị đánh dấu là đọc mã lỗi, nên không cần thử lại.",
-    "CANCELLED": "Đã dừng câu hỏi theo yêu cầu.", "TIMEOUT": "Câu hỏi quá thời gian cho phép nên đã bị dừng.", "INTERRUPTED": "Câu hỏi bị gián đoạn vì dashboard đã tắt. Hãy hỏi lại.", "CHILD_FAILED": "Tiến trình trả lời câu hỏi bị lỗi. Quét file không bị ảnh hưởng."}
+    "CANCELLED": "Đã dừng câu hỏi theo yêu cầu.", "TIMEOUT": "Câu hỏi quá thời gian cho phép nên đã bị dừng. Hãy hỏi lại, hoặc hỏi ngắn và cụ thể hơn.", "INTERRUPTED": "Câu hỏi bị gián đoạn vì dashboard đã tắt. Hãy hỏi lại.", "CHILD_FAILED": "Tiến trình trả lời câu hỏi bị lỗi. Quét file không bị ảnh hưởng."}
 
 CODE_TEXT = {
     "TOO_LARGE": "File này lớn hơn 8 MiB nên AI không đọc được mã bên trong. AI vẫn xem được chữ ký, phần tự giới thiệu, các chức năng khai báo và chữ trong file.",

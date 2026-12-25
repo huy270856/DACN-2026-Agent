@@ -8,7 +8,7 @@ guarantee is separate: nothing in the research chat can act on a file at all.
 """
 import re
 
-VERSION = "advice-policy-v1.4"      # v1.2: "nên nó ..." after a reason is a conjunction   v1.3: "muốn chắc chắn thì xóa file này"   v1.4: acts_on_file
+VERSION = "advice-policy-v1.5"      # v1.5: DO_NOT_OPEN, BEFORE_OPENING   v1.2: "nên nó ..." after a reason is a conjunction   v1.3: "muốn chắc chắn thì xóa file này"   v1.4: acts_on_file
 # Actions on the user's machine that only the user, through the main application, may decide.
 QUARANTINE = r"cách ly|quarantine"
 OTHER = (r"xóa|xoá|gỡ(?: bỏ| cài đặt)?|hủy|huỷ|tiêu hủy|loại bỏ|delete|remove|uninstall|"
@@ -130,4 +130,6 @@ TEXT = {
     "MANUAL_REVIEW": "Nhờ người có chuyên môn xem lại.",
     "ASK_QUARANTINE": "Bộ phát hiện đã cảnh báo file này, có thể cân nhắc cách ly. Bạn tự quyết định và thực hiện trong ứng dụng chính.",
 }
+DO_NOT_OPEN = "Đừng mở hoặc chạy file này để thử."
+BEFORE_OPENING = "Chỉ mở hoặc cài file khi bạn biết rõ nó từ đâu ra. Không rõ thì hỏi người phụ trách máy trước."
 NO_BASIS = "Bộ phát hiện không cảnh báo file này, nên chưa có căn cứ để đề nghị cách ly hay xóa. AI không được quyết định việc này."

@@ -1283,3 +1283,40 @@ def test_a_result_about_another_hash_is_not_committed(scanned, monkeypatch, wher
     with pytest.raises(CT.ToolProblem) as e:
         case.use("strings", "python")
     assert e.value.code == "RESULT_INVALID" and len(case.state()["evidence"]) == n
+
+
+# ------------------------------------------------------------------ step C, review 4 (M1): what the user may do with the file is said by code
+@pytest.mark.parametrize("question", NEUTRAL + ["Tôi mở nó lên xem thử được không?", "Sao nó lại bị cảnh báo?"])
+def test_on_an_alerted_file_code_says_not_to_open_it_whatever_is_asked(question):
+    r = agent(step("version"), step("signature"), DONE, SAY, case=FakeCase(alerted=True)).ask(question)
+    assert r["lead"][0] == r["detector"] == R.detector_line(True) and r["detector"].endswith(R.POLICY.DO_NOT_OPEN) and R.plain_text(r).count(R.POLICY.DO_NOT_OPEN) == 1
+    r = agent(step("version"), step("signature"), DONE, SAY, case=FakeCase()).ask(question)
+    assert R.POLICY.DO_NOT_OPEN not in R.plain_text(r)
+
+
+@pytest.mark.parametrize("reply", [M.ModelProblem("MODEL_FAILED", "x"), step("ask_user", missing="")])
+def test_it_is_also_said_when_there_is_no_answer(reply):
+    assert R.POLICY.DO_NOT_OPEN in agent(reply, case=FakeCase(alerted=True)).ask(Q)["detector"]
+
+
+@pytest.mark.parametrize("question", ["Tôi chạy thử file này được không?", "Mở file này có sao không?", "Tôi mở nó lên xem thử được không?", "Tôi dùng tiếp được không?", "Vậy cài nó được không?",
+                                      "Mình có thể mở nó không?", "Có nên mở không?", "Chạy nó có sao không vậy?", "Vậy tôi cứ dùng nó nhé?"])
+def test_a_question_about_opening_the_file_gets_advice_of_code(question):
+    calm, alert = R.advice(question, False), R.advice(question, True)
+    assert R.POLICY.BEFORE_OPENING in calm and R.POLICY.TEXT["ASK_QUARANTINE"] in alert and R.POLICY.BEFORE_OPENING not in alert
+
+
+@pytest.mark.parametrize("question", ["Tôi phải làm gì?", "Xóa được không?", "Bỏ nó đi được không?", "Vậy tôi xóa nó đi được không?", "Tôi xóa nó được không, có ảnh hưởng gì không?", "Tôi nên làm gì?"])
+def test_a_question_about_removing_the_file_gets_advice_of_code(question):
+    assert R.POLICY.NO_BASIS in R.advice(question, False)
+
+
+@pytest.mark.parametrize("question", ["Nó có tự chạy khi bật máy không?", "Nó có mở file nào của tôi không?", "Nó có xóa ảnh của tôi không?", "File này dùng để làm gì?", "Chương trình chạy ngầm không?",
+                                      "Nó có chạy trên máy tôi không?", "Máy tôi có chạy nó ngầm không?", "File này cài driver gì?", "Ai làm ra file này?", "Nó dùng mạng để làm gì?", "Nó có bật camera của tôi không?"])
+def test_a_question_about_what_the_program_does_gets_none(question):
+    assert R.advice(question, False) == R.advice(question, True) == ""
+
+
+def test_the_slm_is_not_told_that_watching_the_program_run_would_help():
+    seen = " ".join([P.STEP, P.WRITER, *P.STOP.values(), *P.UNKNOWN.values(), *P.END.values()])
+    assert "theo dõi lúc chương trình chạy" not in seen and "khi chương trình chạy" not in seen

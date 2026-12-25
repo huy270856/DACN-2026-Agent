@@ -1,15 +1,16 @@
-"""What the SLM is asked, and the JSON it may answer with (`step-v5`, `writer-v4`).
+"""What the SLM is asked, and the JSON it may answer with (`step-v6`, `writer-v5`).
 
 A step answers in this order: which cards speak of the question, what is still missing, whether it is enough, then the action. A small
 model that must write its answer first no longer notices that something is missing (E2), so the gap comes before the action. A model
 that must name a gap first invents one although a card in front of it holds the answer, so it points at the cards before the gap (v4).
-v5 and writer-v4 add the wish of the user to look further at a question that has an answer.
+v5 and writer-v4 add the wish of the user to look further at a question that has an answer. v6 and writer-v5 no longer say that something
+is learned by watching the program run: on an alerted file the SLM turned that into a suggestion.
 Every prompt is built anew from the cards; nothing of an earlier model output is fed back except the short gap statement.
 """
 from . import cards as K, text as X
 
-VERSION = "file-chat-prompts-v5"
-STEP_VERSION, WRITER_VERSION = "step-v5", "writer-v4"
+VERSION = "file-chat-prompts-v6"
+STEP_VERSION, WRITER_VERSION = "step-v6", "writer-v5"
 MAX_HAVE = 3
 GAP_CHARS, SENTENCE_CHARS, VALUE_CHARS = 300, 500, 120
 
@@ -25,7 +26,7 @@ TOOLS = {
 }
 STOP = {
     "NOT_IN_FILE": "điều được hỏi không nằm trong file",
-    "NEEDS_RUNNING": "chỉ biết được khi theo dõi lúc chương trình chạy",
+    "NEEDS_RUNNING": "chỉ đọc file thì không biết được điều này",
     "PAST_EVENT": "hỏi về việc đã xảy ra, file không ghi lại",
     "TOOLS_EXHAUSTED": "các công cụ còn lại không trả lời được câu này",
     "RESULTS_ADDED_NOTHING": "những lần xem gần đây không thêm gì mới",
@@ -55,7 +56,7 @@ Cách quyết định:
 
 UNKNOWN = {
     "HAPPENED": "Việc đó đã xảy ra trên máy này hay chưa: không biết, vì file chỉ được đọc, không được chạy, và ứng dụng không xem lịch sử máy.",
-    "NEEDS_RUNNING": "Có phần chỉ biết được khi theo dõi lúc chương trình chạy. Ứng dụng này không chạy file.",
+    "NEEDS_RUNNING": "Có phần mà chỉ đọc file thì không biết được. Ứng dụng này không chạy file.",
     "NOT_IN_FILE": "Có phần nằm ngoài file, ví dụ trên máy chủ hoặc trong cách người dùng sử dụng.",
     "NOT_FOUND": "Có phần của câu hỏi chưa thấy trong những gì đã xem.",
     "PUBLISHER": "Ai thật sự phát hành file thì chưa xác minh được.",

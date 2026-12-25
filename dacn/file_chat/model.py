@@ -56,7 +56,7 @@ class LocalModel:
         except (PlannerError, OSError, ValueError, KeyError, TypeError) as exc:
             if isinstance(exc, urllib.error.HTTPError) and NO_MEMORY.search(exc.read(4000).decode("utf-8", "replace")):
                 raise ModelProblem("MODEL_NO_MEMORY", "Máy không đủ bộ nhớ trống để chạy AI. Hãy đóng bớt chương trình đang mở rồi hỏi lại.") from exc
-            raise ModelProblem("MODEL_FAILED", "Model trên máy này không trả lời được.") from exc
+            raise ModelProblem("MODEL_FAILED", "Model trên máy này không trả lời được. Hãy hỏi lại; nếu vẫn lỗi thì mở lại Ollama.") from exc
         used = r.get("prompt_eval_count")
         if used:                                             # only ever more careful, never less
             self.ratio = min(self.ratio, 0.97 * (len(system) + len(user)) / used)

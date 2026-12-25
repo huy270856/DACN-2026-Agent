@@ -18,7 +18,12 @@ HAPPENED = re.compile(rf"\bđã (?:từng |bao giờ )?(?!được ký|ký|khai|
 # What this application or the user did in this chat ("những gì đã xem", "file đã chọn") is not the file's past.
 OURS = re.compile(r"\bfile đã (?:được )?chọn\b|\b(?:bằng chứng|kết quả|những gì|những phần|thông tin|bạn|AI)(?: (?:bạn|AI|công cụ|ứng dụng|mình|tôi))? đã (?:được )?"
                   r"(?:thu thập|xem|tìm(?: thấy| được)?|thấy|phân tích|kiểm tra|chọn|nêu|nói|trả lời|liệt kê)(?: được)?\b(?! (?:gì|những|ai|đâu|chưa|rồi|không)\b)", re.I)
-ACTION = re.compile(r"\bnên\b|làm gì (?:với|bây giờ|tiếp|đây)|(?:có cần|cần phải|phải) (?:xóa|xoá|cách ly|gỡ)|(?:cách ly|xóa|xoá|gỡ) (?:nó|file này|đi|luôn)\b.*(?:không|nhé|chưa)", re.I)
+ACTION = re.compile(r"\bnên\b|làm gì (?:với|bây giờ|tiếp|đây)|\b(?:tôi|mình|tớ|em|anh|chị)\b (?:\w+ ){0,2}làm (?:gì|sao)\b|^\W*(?:(?:vậy|thế|giờ|có) )*(?:cách ly|xóa|xoá|gỡ|bỏ)\b[^.;?!]*\b(?:được|sao)\b|(?<!của )(?<!máy )(?<!trên )\b(?:tôi|mình|tớ|em|anh|chị)\b[^,.;?!]*?\b(?:cách ly|xóa|xoá|gỡ|bỏ)\b[^.;?!]*\b(?:không|chưa|nhé)\b|(?:có cần|cần phải|phải) (?:xóa|xoá|cách ly|gỡ)|(?:cách ly|xóa|xoá|gỡ) (?:nó|file này|đi|luôn)\b.*(?:không|nhé|chưa)", re.I)
+# The user asks whether to open, run, install, keep or remove something: "tôi chạy thử được không?", "mở file này có sao không?". The user
+# stands before the action, or the question starts with it; "nó có mở file của tôi không?" is about the program.
+_I = r"(?<!của )(?<!máy )(?<!trên )\b(?:tôi|mình|tớ|em|anh|chị)\b"
+USES = re.compile(rf"{_I}[^,.;?!]*?\b(?:mở|chạy|dùng|sử dụng|cài(?: đặt)?|bật|giữ|kích)\b(?=[^.;?!]*\b(?:không|ko|chưa|nhé|chứ|sao)\b)|"
+                  r"^\W*(?:(?:vậy|thế|nếu|có|cứ|thử|giờ|bây giờ) )*(?:mở|chạy|dùng|sử dụng|cài(?: đặt)?|bật|giữ)\b(?=[^.;?!]*\b(?:được|sao|ổn|nhé)\b)|\bcó nên (?:mở|chạy|dùng|sử dụng|cài|bật|giữ)\b", re.I)
 DANGER = re.compile(r"độc hại|mã độc|virus|vi rút|trojan|an toàn|nguy hiểm|đáng tin", re.I)
 
 # Why the detector flagged this file, or not. A question about a warning that the program itself shows is something else.
@@ -29,6 +34,10 @@ _FLAGS = r"(?:cảnh báo|báo(?: (?:động|đỏ|độc|là|virus|mã độc|n
 _DETECTOR = r"(?:bộ (?:phát hiện|phân loại|quét)|máy quét|(?:kết quả|lần) quét|detector)"
 _ALERT = re.compile(rf"\b(?:bị|được)(?: (?:\w+ ){{0,3}})? ?{_FLAGS}\b|\b{_DETECTOR}\b|\b(?:ứng dụng|app|hệ thống|máy|bạn|mày|AI)(?: \w+){{0,2}} (?:cảnh báo|báo|nghi|nói|bảo|kết luận)\b[^,.;]*(?:{_THIS}|độc|virus)|\bcảnh báo (?:{_THIS}|này)\b|"
                     rf"\b{_THIS} (?:(?:lại|có thể|có vẻ) )*(?:là |bị )(?:\w+ ){{0,2}}?(?:mã độc|độc hại|virus|vi rút|trojan|nguy hiểm)|^\W*(?:lý do|lí do|nguyên nhân) (?:bị )?(?:cảnh báo|báo động)", re.I)
+
+
+def uses(question):
+    return bool(USES.search(question))
 
 
 def asks_reason(question):

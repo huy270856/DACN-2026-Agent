@@ -97,7 +97,7 @@ export function turnView(t, alerted = false, actions = []) {
 
 // ---- the panel
 export function chatPanel(scanId) {
-  let gone = false, timer = null, view = null, drawn = "", lastSaid = "", lost = false, clock = null;
+  let gone = false, asking = false, timer = null, view = null, drawn = "", lastSaid = "", lost = false, clock = null;
   const live = h("div", { class: "sr-only", role: "status", "aria-live": "polite" });
   const body = h("div", { class: "stack" }, h("p", { class: "muted" }, "Đang tải…"));
   const el = h("section", { class: "card section", id: "sec-chat" }, h("h2", { class: "section-head" }, icon("spark"), "Trợ lý AI (nghiên cứu)"), body, live);
@@ -126,14 +126,16 @@ export function chatPanel(scanId) {
   const ready = () => view && view.can_ask.allowed && view.model.ready;
   async function ask(question, typed) {
     if (!ready() || !question.trim()) { input.focus(); return; }
-    if (await act(() => askChat(scanId, question), send) && typed) input.value = "";
+    if (asking) return;                                      // Enter pressed again before the server answered
+    asking = true;
+    try { if (await act(() => askChat(scanId, question), send) && typed) input.value = ""; } finally { asking = false; }
     if (!gone) work.querySelector("button")?.focus({ preventScroll: true });
   }
 
   // ---- off
   function off(setting) {
     const button = h("button", { type: "button", class: "primary" }, icon("check"), "Tôi hiểu, bật trợ lý");
-    button.addEventListener("click", () => act(() => setChatSetting(true, setting.warning.version), button));
+    button.addEventListener("click", async () => { if (await act(() => setChatSetting(true, setting.warning.version), button) && !gone) input.focus({ preventScroll: true }); });
     body.replaceChildren(h("p", null, "Hỏi về file này bằng lời thường. AI chạy trên máy này, tự chọn cách xem file rồi trả lời kèm căn cứ. File chỉ được đọc, không được chạy."),
       notice(setting.warning.text, "warn"), h("div", null, button), h("p", { class: "small muted" }, "Đang tắt. Bật rồi vẫn tắt lại được bất cứ lúc nào."), problem);
     view = null; drawn = "";

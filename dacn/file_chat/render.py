@@ -44,7 +44,8 @@ def step_text(code):
 
 
 def detector_line(alerted):
-    return K.detector_card(alerted)["text"] + "."
+    """The result of the detector in words of code. On an alerted file it also says not to open it, whatever the SLM writes below."""
+    return K.detector_card(alerted)["text"] + "." + (f" {POLICY.DO_NOT_OPEN}" if alerted else "")
 
 
 def looked_for(tool, value):
@@ -56,8 +57,14 @@ def looked_for(tool, value):
     return ", ".join(words) + (f"{' (' if words else ''}phần {m.group(2)}{')' if words else ''}" if m else "")
 
 
-def advice(alerted):
-    return f"{POLICY.TEXT['ASK_QUARANTINE']} {POLICY.TEXT['MANUAL_REVIEW']}" if alerted else POLICY.NO_BASIS
+def advice(question, alerted):
+    """What code says to a question about what to do, "" for other questions"""
+    remove, use = X.ACTION.search(question), X.uses(question)
+    if not remove and not use:
+        return ""
+    if alerted:
+        return f"{POLICY.TEXT['ASK_QUARANTINE']} {POLICY.TEXT['MANUAL_REVIEW']}"
+    return " ".join([*([POLICY.NO_BASIS] if remove else []), *([POLICY.BEFORE_OPENING] if use else [])])
 
 
 def judge(sentences, cards, question):
@@ -100,15 +107,16 @@ def build(*, turn_id, question, status, steps, stop, cards, checks, unknown, gap
     codes = list(dict.fromkeys(u for u in unknown if u in P.UNKNOWN))
     # What code knows for certain about such a question is read first: the detector for "is it malware?", "not known" for "has it done this?"
     # On an alerted file the detector always comes first: no sentence of the SLM can then read as if it took the alert back.
-    lead = ([cards["DET"]["text"] + "."] if alerted or stop == "BY_CODE" or X.ACTION.search(question) or X.DANGER.search(question) else []) + ([P.UNKNOWN["HAPPENED"]] if X.happened(question) else [])
+    detector, todo = detector_line(alerted), advice(question, alerted)
+    lead = ([detector] if alerted or stop == "BY_CODE" or todo or X.DANGER.search(question) else []) + ([P.UNKNOWN["HAPPENED"]] if X.happened(question) else [])
     open_ = [P.UNKNOWN[u] for u in codes] + ([f"Điều còn thiếu: {gap}"] if gap else [])
     open_ += [f"Có công cụ không cho kết quả với file này ({', '.join(TOOL_VI[t].lower() for t in broken)}), nên câu trả lời có thể thiếu."] if broken else []
     return {
         "version": VERSION, "turn_id": turn_id, "at": at, "question": question, "deeper": deeper, "status": status,
         "answer": [{"text": c["text"], "evidence": c["evidence"], "limits": c["reasons"]} for c in kept],
         "message": "" if kept else notice, "evidence": [_card(i, cards[i]) for i in basis], "means": list(dict.fromkeys(m for i in basis for m in cards[i]["means"]))[:MAX_MEANS],
-        "not_seen": [_card(i, cards[i]) for i in misses], "unknown": open_, "gap": gap, "detector": cards["DET"]["text"] + ".", "lead": lead, "ai_note": AI_NOTE if alerted and (kept or gap) else "",
-        "advice": advice(alerted) if X.ACTION.search(question) else "", "notice": NO_GUARANTEE if X.ACTION.search(question) or X.DANGER.search(question) else "",
+        "not_seen": [_card(i, cards[i]) for i in misses], "unknown": open_, "gap": gap, "detector": detector, "lead": lead, "ai_note": AI_NOTE if alerted and (kept or gap) else "",
+        "advice": todo, "notice": NO_GUARANTEE if todo or X.DANGER.search(question) else "",
         "steps": steps, "stop": {"code": stop, "text": STOPPED.get(stop, STOPPED["OTHER"])},
         "technical": [{"card": i, **technical[x]} for i in [*basis, *misses] for x in cards[i].get("items", ()) if x in technical][:60],
         "context_full": context_full, "stored_only": stored_only or None, "model": model, "seconds": seconds}
