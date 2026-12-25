@@ -31,6 +31,7 @@ Done when: one regression test per E1 to E11; tests for orders inside file text,
 1. Use the case of an existing scan. Never create a second case for the same scan. Case changed, file changed, quarantined or with a pending block request: answer from stored evidence only.
 2. Register the string search and read-by-address tools in `dacn/investigation.py::build_detector_backend`, with their own allowlist entries.
 3. Reuse of Ghidra results checks the D9 receipt and the tool version, and uses evidence ids of the right case.
+   From the review of step A: every reused evidence is compared with the SHA-256 of the file (a changed hash was accepted as `COMMITTED`); the tool version covers `code_view_adapter.py`, `code_rules.py` and the Ghidra toolchain, not only the thin adapters; a stored chat keeps only tool, value and evidence id, and its cards are rebuilt from the case, because an edited session file could show invented evidence.
 4. Each question runs in its own process tree with the job pattern of `dacn/investigation_jobs.py`: one question at a time, timeout, cancel, nothing left behind. It never holds the scan lock and never runs together with the old Agent or "Xem sâu" on the same case.
 5. Off by default. Setting `research_chat` with an accepted warning; when off, the API refuses.
 6. API like `code_view_start`: session token, size limit, scan id only, never a path. Endpoints: ask, cancel, conversation with progress, feedback, setting.
