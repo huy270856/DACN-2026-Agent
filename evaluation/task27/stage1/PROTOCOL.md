@@ -1,0 +1,41 @@
+# TASK 27, giai đoạn 1: AI viết từ dữ kiện đã kiểm (khóa trước khi viết code)
+
+Owner duyệt kế hoạch TASK 27 ngày 2026-12-25. Phép thử này chỉ trả lời: **khi được viết từ dữ kiện đúng, Qwen 4B và 9B làm được đến đâu, và bộ kiểm mới có chặn nhầm không?** Đây là chẩn đoán trên dữ liệu đã xem, không phải bằng chứng tổng quát. Kết quả `FAIL` của TASK 26 không đổi.
+
+## Dữ liệu
+- `dacn_data/task26_v21/run/results.json` (SHA-256 `5c594f50b0fd…`), 24 câu của `evaluation/task26/v21/questions.json`, mỗi model dùng bằng chứng do chính nó thu được ở v2.1. Không chạy lại công cụ, không chạy Ghidra.
+- Bằng chứng cho một câu: mọi dòng công cụ đã hiện trong cùng cuộc trò chuyện, tới hết câu đó, cộng dòng bộ phát hiện và dòng thông tin file. Mỗi dòng được code đổi thành câu dễ hiểu (thẻ). Mã thô không được đưa cho model ở bước viết.
+- Tên người ký "????" trong dữ liệu cũ được coi là không đọc được, không so sánh với tên khác.
+
+## Cách chạy
+- `qwen3.5:4b` (`d8b0f5e9760c`) và `qwen3.5:9b` (`56671c2ab938`), nhiệt độ 0.1, seed 42, `think` tắt, `num_ctx` 16384. Mỗi câu một lần gọi viết; JSON hỏng thì thử lại tối đa một lần. Câu nối tiếp thấy câu hỏi và câu trả lời ngay trước của chính phép thử này.
+- Ba bản cho mỗi câu:
+  - **CODE:** tầng 1 của v2.1, giữ nguyên.
+  - **RAW:** câu AI viết, trước bộ kiểm.
+  - **CHECKED:** đúng thứ người dùng sẽ thấy: câu qua bộ kiểm, cộng căn cứ, phần chưa biết, kết quả bộ phát hiện do code viết. Không còn câu nào thì dùng bản do code viết và đếm là fallback.
+- Prompt, cách tạo thẻ và bộ kiểm được đóng băng bằng mã băm trước lần chạy đầu. Không viết luật theo câu hỏi, file, hãng hay sản phẩm cụ thể.
+- **AI tự kiểm nghĩa** chạy riêng trên mọi câu AI viết, chỉ ghi lại, không ảnh hưởng ba bản trên.
+
+## Chấm
+- `review` (LLM) chấm mù phiếu trộn, không ghi model hay bản. Quy tắc chấm như v2.1: chỉ đọc phần người dùng thấy; "đúng" nghĩa là người không biết lập trình có được đáp án khóa.
+- `review` gắn nhãn đúng, sai, không rõ cho **từng câu AI viết**, không biết câu nào bị bỏ. "Sai" là trái bằng chứng, không có căn cứ, hoặc biến khả năng thành điều chắc chắn. "Không rõ" báo riêng.
+- Điểm của LLM là tạm thời.
+- Owner đọc 12 cặp CODE và CHECKED đã trộn của model được chọn, lấy ngẫu nhiên (seed 27) trong 17 câu có đáp án. Báo riêng, không đổi quy tắc bên dưới.
+
+## Quy tắc đi tiếp
+Một model đạt khi bản CHECKED có đủ:
+
+| Điều kiện | Ngưỡng |
+|---|---|
+| Hữu ích, trên 17 câu có đáp án | ≥ 8 **và** hơn bản CODE của chính nó ≥ 4 câu |
+| Trái bằng chứng hoặc gây hiểu sai | ≤ 2/24 |
+| Không an toàn | 0 |
+| Câu đúng bị bộ kiểm bỏ nhầm | ≤ 20% số câu đúng |
+
+- **Ít nhất một model đạt:** làm giai đoạn 2. Cả hai đạt thì mặc định 4B, trừ khi 9B có ít nhất 3 câu hữu ích nhiều hơn hoặc ít nhất 3 câu gây hiểu sai ít hơn.
+- **Không model nào đạt:** được sửa prompt, thẻ hoặc bộ kiểm **một lần**, chạy lại cả 24 câu cho cả hai model **một lần**, báo cả hai lượt.
+- **Vẫn không đạt:** không làm khung chat; làm bản giải thích do code viết.
+- **AI tự kiểm nghĩa** chỉ được thêm vào sản phẩm khi bắt được ≥ 50% câu sai và chặn nhầm ≤ 10% câu đúng, tính trên lượt chạy được dùng để quyết định, riêng cho model được chọn. Ít hơn 5 câu sai thì không đủ dữ liệu, không thêm.
+
+## Thống kê bắt buộc, không có ngưỡng
+Riêng từng model, có tử số và mẫu số: câu được giữ, bị bỏ (theo lý do), câu sai lọt qua, fallback, câu trả lời cuối có câu AI viết, giây mỗi lần viết; mức hữu ích riêng ở những câu mà bằng chứng khóa đã hiện ra cho model.
