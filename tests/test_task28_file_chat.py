@@ -24,7 +24,7 @@ class FakeCase:
     case_id = "CASE-test"
 
     def __init__(self, found=None, alerted=False, ready=False):
-        self.found, self.alerted, self.ready, self.calls = {**FOUND, **(found or {})}, alerted, ready, []
+        self.found, self.alerted, self.ready, self.calls, self.stored_only, self.gave = {**FOUND, **(found or {})}, alerted, ready, [], "", {}
 
     def info(self):
         return dict(FILE)
@@ -32,8 +32,16 @@ class FakeCase:
     def tools(self):
         return list(CT.TOOLS)
 
+    def lost(self):
+        return []
+
     def code_ready(self):
         return self.ready
+
+    def restore(self, tool, value, evidence_id, readable=()):
+        if evidence_id not in self.gave:
+            raise CT.ToolProblem("NOT_STORED", "Bằng chứng này không còn trong hồ sơ.")
+        return self.gave[evidence_id]
 
     def use(self, tool, value="", readable=(), timeout_s=None):
         self.calls.append((tool, value, timeout_s))
@@ -43,7 +51,8 @@ class FakeCase:
         if tool == "read_function" and CT.address(value[2:]) not in readable and value.split()[0] not in readable if value.startswith("0x") else tool == "read_function" and value.split()[0] not in readable:
             raise CT.ToolProblem("UNKNOWN_FUNCTION", "Hàm này chưa xuất hiện trong kết quả nào.")
         out = {"items": got, "scope": "phạm vi", "matched": None if got else 0, "terms": [value] if value and tool in ("strings", "imports") else [], "evidence_id": f"EV-{len(self.calls)}", "how": "RAN", "version": "1", "seconds": 0.1}
-        return {**out, "functions": ["K1", "K2", "0x401000"]} if tool == "deep_code" else out
+        out = self.gave[out["evidence_id"]] = {**out, "functions": ["K1", "K2", "0x401000"]} if tool == "deep_code" else out
+        return out
 
 
 class FakeModel:
@@ -270,7 +279,7 @@ def test_e9_only_cards_that_fit_and_were_shown_can_be_cited():
         return write(("FACT", "Trong file có dòng chữ «needle number 19 in the program text».", ["O1.20"]), ("FACT", "File có chứa dòng chữ «needle number 0 in the program text».", ["O1.1"]))
     a = agent(step("strings"), DONE, cite_all, case=case, room=3200)
     r = a.ask(Q)
-    assert "O1.1" in last["ids"] and "O1.20" not in last["ids"] and "[O1.20]" not in last["user"] and {"FILE", "DET"} <= set(last["ids"])
+    assert "O1.1" in last["ids"] and "O1.20" not in last["ids"] and "[O1.20]" not in last["user"] and "FILE" in last["ids"] and "DET" not in last["ids"] and "[DET]" not in last["user"]
     assert all(f"[{i}]" in last["user"] for i in last["ids"]) and "không hiện vì hết chỗ" in last["user"]
     assert len(r["answer"]) == 1 and "number 0" in r["answer"][0]["text"] and r["context_full"]
 
@@ -596,15 +605,19 @@ def test_feedback_is_not_a_verified_label(tmp_path):
 
 
 def test_a_session_continues_in_another_process():
-    a = agent(step("version"), step("deep_code"), DONE, write(("FACT", "File này có phần để ghi hoặc mở file.", ["O2.2"])))
-    a.ask(Q)
-    data = json.loads(json.dumps(a.session.dump()))
     case = FakeCase()
-    b = agent(step("read_function", "K1"), DONE, SAY, case=case, session=A.Session.load(data, "CASE-test"))
+    a = agent(step("version"), step("deep_code"), DONE, write(("FACT", "File này có phần để ghi hoặc mở file.", ["O2.2"])), case=case)
+    first = a.ask(Q)
+    data = json.loads(json.dumps(a.session.dump()))
+    again = A.Session.load(data, case)
+    assert again.observations == a.session.observations and again.readable == a.session.readable and again.turns == a.session.turns and not again.dropped
+    assert again.view(again.turns[0], case.info(), False) == first and again.dump() == data
+    b = agent(step("read_function", "K1"), DONE, SAY, case=case, session=again)
     r = b.ask("Phần gửi dữ liệu làm gì?")
     assert tools_of(r) == ["read_function"] and r["steps"][0]["result"] == "FOUND" and b.session.observations[-1]["id"] == "O3" and Q in b.model.seen[0]["user"]
+    case.case_id = "CASE-other"
     with pytest.raises(ValueError):
-        A.Session.load(data, "CASE-other")
+        A.Session.load(data, case)
 
 
 # ------------------------------------------------------------------ model, tools, package
@@ -672,6 +685,8 @@ def scanned(tmp_path, monkeypatch):
         pytest.skip("the executor is Windows only")
     from dacn import application as app, investigation as inv
     from dacn.config import AppConfig
+    if not Path(inv.detector_spec(inv.active_detector())["model_path"]).exists():
+        pytest.skip("the product backend needs the model file, which is outside Git")
     config = AppConfig.from_home(tmp_path / "home")
     config.ensure_dirs()
     target = tmp_path / "sample.exe"
@@ -690,9 +705,6 @@ def test_real_tools_commit_evidence_and_read_it_again(scanned):
     assert again["how"] == "COMMITTED" and again["evidence_id"] == first["evidence_id"] and again["items"] == first["items"]
     other = case.use("strings", "kernel")
     assert other["how"] == "RAN" and other["evidence_id"] != first["evidence_id"]
-    from dacn import investigation as inv
-    if not Path(inv.detector_spec(inv.active_detector())["model_path"]).exists():
-        return                                                                                             # the product backend needs the model file, which is outside Git
     named = case.use("version")
     assert named["how"] == "RAN" and any(i["kind"] == "version" for i in named["items"]) and case.use("imports", "zzzz")["matched"] == 0
 
@@ -853,7 +865,7 @@ def test_one_failure_leaves_the_tool_for_the_next_question_and_two_do_not():
     a = agent(step("strings"), step("version"), DONE, SAY, case=failing, session=s)
     r = a.ask(Q)
     assert "strings" not in offers(a.model.seen[1]["schema"]) and not s.broken and any("không cho kết quả" in u for u in r["unknown"])
-    s = A.Session.load(json.loads(json.dumps(s.dump())), "CASE-test")
+    s = A.Session.load(json.loads(json.dumps(s.dump())), failing)
     a = agent(step("strings"), DONE, SAY, case=failing, session=s)
     a.ask("Của công ty nào?")
     assert "strings" in offers(a.model.seen[0]["schema"]) and s.broken == {"strings": "PROVIDER_FAILED"}
@@ -889,7 +901,7 @@ def test_evidence_of_another_analyzer_version_is_not_reused(scanned, monkeypatch
     case = CT.ScanCase(*scanned)
     first = case.use("strings", "python")
     assert case.use("strings", "python")["how"] == "COMMITTED"
-    monkeypatch.setattr(CT.PT, "VERSION", "0.1.1")
+    monkeypatch.setitem(CT.PT.VERSIONS, CT.PT.STRINGS, "0.1.1")
     again = CT.ScanCase(*scanned).use("strings", "python")
     assert again["how"] == "RAN" and again["evidence_id"] != first["evidence_id"] and again["version"] == "0.1.1" != first["version"]
 
@@ -922,11 +934,16 @@ def test_only_the_code_analyzer_may_write_to_its_scratch_folder(scanned, monkeyp
     made, real = [], PE.PolicyConfig
     monkeypatch.setattr(PE, "PolicyConfig", lambda **k: made.append(k) or real(**k))
     monkeypatch.setattr(CT.PT.RT, "load", lambda *a, **k: {"local_path": __file__, "pins": []})
-    for tool in (CT.PT.STRINGS, CT.PT.CODE):
-        CT.PT.build(scanned[0], tool)
-    strings, code = made
-    assert strings["scratch_write_tools"] == frozenset() and code["scratch_write_tools"] == code["tool_allowlist"]
-    assert [{i[0] for i in m["tool_allowlist"]} for m in made] == [{CT.PT.STRINGS}, {CT.PT.CODE}]
+    case = CT.ScanCase(*scanned)
+    case._backend(False), case._backend(True)
+    from dacn import investigation as inv
+    inv.build_detector_backend(scanned[0])
+    names = lambda m, k: {i[0] for i in m[k]}  # noqa: E731
+    light, code, product = made
+    assert not light["scratch_write_tools"] and not product["scratch_write_tools"] and names(code, "scratch_write_tools") == {CT.PT.CODE}
+    assert names(light, "tool_allowlist") - names(product, "tool_allowlist") == {CT.PT.STRINGS, "static.pe_imports_table", "static.pe_structure", "static.signature", "static.version_info"}
+    assert names(code, "tool_allowlist") - names(product, "tool_allowlist") == {CT.PT.CODE} and not {CT.PT.STRINGS, CT.PT.CODE} & names(product, "tool_allowlist")
+    assert light["budget_caps"] == product["budget_caps"] and code["budget_caps"]["timeout_ms"] == CT.PT.LIMITS[CT.PT.CODE]["timeout_ms"] > product["budget_caps"]["timeout_ms"]
 
 
 def test_a_failed_run_of_the_real_case_is_a_passing_problem(scanned, monkeypatch):
@@ -972,3 +989,204 @@ def test_who_made_it_is_not_answered_from_the_files_own_word_while_the_signature
     assert tools_of(a.ask("File này của công ty nào?")) == ["version", "signature"] and not any(s["by_code"] for s in a.steps)
     a = agent(step("version"), only, only, SAY)
     assert tools_of(a.ask("File này tự nhận nó là gì?")) == ["version"]
+
+
+# ------------------------------------------------------------------ step B, item 0: what review 2 left open
+NEUTRAL = ["File này dùng để làm gì?", "Của công ty nào?", "File này có an toàn không?", "Nó đã gửi gì đi chưa?", "Tôi nên làm gì?"]
+
+
+@pytest.mark.parametrize("question", NEUTRAL)
+def test_on_an_alerted_file_the_detector_and_the_note_of_code_lead_every_answer(question):
+    r = agent(step("version"), step("signature"), DONE, SAY, case=FakeCase(alerted=True)).ask(question)
+    lines = R.plain_text(r).split("\n")
+    assert r["lead"][0] == r["detector"] == lines[0] and "CẢNH BÁO file này" in lines[0] and lines[len(r["lead"])] == r["ai_note"] == R.AI_NOTE and r["answer"][0]["text"] in lines[len(r["lead"]) + 1]
+    assert "do AI viết" in R.AI_NOTE and "không phải kết quả quét" in R.AI_NOTE and "không làm thay đổi cảnh báo" in R.AI_NOTE
+    r = agent(step("version"), step("signature"), DONE, SAY, case=FakeCase()).ask(question)
+    assert r["ai_note"] == "" and R.AI_NOTE not in R.plain_text(r) and r["detector"] in R.plain_text(r)
+
+
+@pytest.mark.parametrize("replies", [(step("version"), DONE, write(("FACT", "File này an toàn.", ["O1.1"]))), (M.ModelProblem("MODEL_FAILED", "Model trên máy này không trả lời được."),), (step("ask_user", missing=""),)])
+def test_the_detector_line_leads_also_when_there_is_no_answer(replies):
+    r = agent(*replies, case=FakeCase(alerted=True)).ask(Q)
+    assert not r["answer"] and R.plain_text(r).startswith(r["detector"])
+
+
+def test_the_writer_never_gets_the_detector_card():
+    for alerted in (True, False):
+        a = agent(step("version"), DONE, write(("FACT", "Bộ phát hiện không thấy gì.", ["DET"]), ("FACT", "File tự khai công ty là Acme Corporation.", ["O1.1", "DET"])), case=FakeCase(alerted=alerted))
+        r = a.ask(Q)
+        assert "DET" not in a.model.seen[-1]["schema"]["properties"]["sentences"]["items"]["properties"]["evidence"]["items"]["enum"] and "[DET]" not in a.model.seen[-1]["user"]
+        assert [s["evidence"] for s in r["answer"]] == [["O1.1"]]
+
+
+WHY_ALERTED = """Sao nó lại bị cảnh báo?|Vì sao file này bị cảnh báo?|Tại sao bộ phát hiện cảnh báo file này?|Lý do file này bị cảnh báo là gì?|Tại sao lại nói steam.exe là virus?|Vì sao ứng dụng bảo nó nguy hiểm?"""
+OTHER_WHY = """Tại sao nó cần kết nối mạng?|Vì sao file này có chữ ký?|Nó cảnh báo người dùng khi nào?|Sao nó lại ghi vào registry?|File này dùng để làm gì?|Vì sao nó hiện thông báo lỗi?"""
+
+
+@pytest.mark.parametrize("alerted", [True, False])
+@pytest.mark.parametrize("question", WHY_ALERTED.split("|"))
+def test_why_the_file_was_alerted_is_answered_by_code_and_not_guessed(question, alerted):
+    a = agent(step("version"), case=FakeCase(alerted=alerted))
+    r = a.ask(question)
+    assert not a.model.seen and not a.case.calls and not r["answer"] and (r["status"], r["stop"]["code"]) == ("ANSWERED", "BY_CODE")
+    assert r["message"] == R.REASON and "một điểm chung từ rất nhiều đặc điểm" in R.REASON and "không có một lý do riêng" in R.REASON and R.plain_text(r).startswith(r["detector"]) and ("CẢNH BÁO" in r["detector"]) == alerted
+
+
+@pytest.mark.parametrize("question", OTHER_WHY.split("|"))
+def test_another_question_with_why_is_left_to_the_ai(question):
+    a = agent(step("version"), DONE, SAY, case=FakeCase(alerted=True))
+    assert a.ask(question)["stop"]["code"] != "BY_CODE" and a.model.seen
+
+
+@pytest.mark.parametrize("value, want", [("DOMAIN:acme", ["acme"]), ("domain: acme.example, URL=login", ["acme.example", "login"]), ("DOMAIN", ["DOMAIN"]), ("DOMAIN:", ["DOMAIN"]), ("URL, IP", ["URL", "IP"]), ("https://acme.example", ["https://acme.example"]),
+                                         ("URL:https://acme.example/x", ["https://acme.example/x"]), ("ERROR:failed", ["ERROR:failed"]), ("domain controller", ["domain", "controller"])])
+def test_a_group_in_front_of_a_word_is_no_part_of_the_search(value, want):
+    assert CT.terms(value)[0] == want
+
+
+def test_a_name_that_is_in_the_file_is_found_with_its_group_in_front(scanned):
+    case = CT.ScanCase(*scanned)
+    plain, grouped = case.use("strings", "python"), case.use("strings", CT.normal("strings", "DOMAIN:python"))
+    assert plain["matched"] and grouped["matched"] == plain["matched"] and grouped["evidence_id"] == plain["evidence_id"]
+    assert case.use("strings", "DOMAIN:zzzqqqxxx")["matched"] == 0
+
+
+def test_a_statement_that_is_too_long_is_not_read_and_said_so():
+    import time as clock
+    hostile = "x = " + "f(" * 9000 + "1" + ")" * 9000 + ";\n" + "a = " + "+".join(f"b{n}" for n in range(20000)) + ";\nDeviceIoControl(h,0x170002,0,0,0,0,0,0);"
+    t0 = clock.perf_counter()
+    items = read(hostile)["items"]
+    assert clock.perf_counter() - t0 < 5
+    assert any(i.get("kind") == "untranslated" for i in items) and any("DeviceIoControl" in json.dumps(i) for i in items)        # the rest of the function is still read
+    normal = "CreateFileW(name,0x40000000,0,0,2,0x80,0);"
+    assert not CX.over_long(normal) and CX.over_long(hostile.split("\n")[0])
+
+
+def test_a_step_chosen_by_code_is_not_logged_as_a_push_and_the_versions_agree(tmp_path):
+    a = agent(step("version"), {**DONE, "have": ["O1.1"]}, DONE, SAY, log=L.Log(tmp_path / "log.jsonl"))
+    r = a.ask("File này của công ty nào?")
+    logged = rows(a.log.path)[0]["steps"]
+    assert [(s["by_code"], s["pushed"]) for s in logged] == [(False, False), (True, False), (False, False)] and [s["by_code"] for s in r["steps"]] == [False, True, False]
+    a = agent(step("version"), step("answer", missing="Chưa biết ai ký file."), step("signature", missing="Chưa biết ai ký file."), DONE, SAY)
+    a.ask(Q)
+    assert [s["pushed"] for s in a.steps] == [False, True, False]
+    from dacn.file_chat import jobs, ledger, session, store
+    for m in (A, CT, K, C, CX, M, R, session):
+        assert m.VERSION in m.__doc__, m.__name__
+    assert store.__doc__ and jobs.__doc__ and ledger.__doc__
+
+
+class _Fails:
+    """The code analyzer of the case, replaced by one that fails"""
+
+    def __init__(self, monkeypatch, case, outcome="FAILED", phase="COMMITTED"):
+        from types import SimpleNamespace
+        self.runs = 0
+
+        def run_tool(*a, **k):
+            self.runs += 1
+            return SimpleNamespace(outcome=outcome, phase=phase, reason_code=None)
+        monkeypatch.setattr(CT.PT, "ArgController", lambda *a, **k: SimpleNamespace(validate=lambda p, s: p, tool_proposal=lambda *a: None, _spec=lambda t: None, run_tool=run_tool))
+        monkeypatch.setattr(CT.ScanCase, "_backend", lambda self, code: (None, None))
+
+
+def test_a_failed_code_analysis_is_remembered_by_file_hash_and_tool_version(scanned, monkeypatch):
+    config, case_id = scanned
+    bad = _Fails(monkeypatch, None)
+    for n in (1, 2):                                         # every time a new chat
+        case = CT.ScanCase(config, case_id)
+        assert "deep_code" in case.tools() and not case.lost()
+        with pytest.raises(CT.ToolProblem):
+            case.use("deep_code")
+    case = CT.ScanCase(config, case_id)
+    assert case.lost() == ["deep_code"] and not {"deep_code", "read_function"} & set(case.tools()) and "strings" in case.tools() and bad.runs == 2
+    with pytest.raises(CT.ToolProblem):
+        case.use("deep_code")
+    assert bad.runs == 2
+    from dacn import application as app
+    twin = Path(config.home).parent / "twin.exe"             # the same bytes in another case
+    twin.write_bytes((Path(config.home).parent / "sample.exe").read_bytes())
+    assert CT.ScanCase(config, app.intake_file(str(twin), config)["case_id"]).lost() == ["deep_code"]
+    twin.write_bytes(twin.read_bytes() + b"x")               # other bytes
+    assert not CT.ScanCase(config, app.intake_file(str(twin), config)["case_id"]).lost()
+    monkeypatch.setitem(CT.PT.VERSIONS, CT.PT.CODE, "0.2.1") # another analyzer
+    assert not CT.ScanCase(config, case_id).lost()
+
+
+@pytest.mark.parametrize("outcome, phase, seconds, gone", [("TIMEOUT", "COMMITTED", None, True), ("TIMEOUT", "COMMITTED", 70, False), ("REJECTED", "COMMIT", None, False), ("SUCCESS", "COMMITTED", None, True)])
+def test_what_counts_as_a_failure_of_the_code_analysis(scanned, monkeypatch, outcome, phase, seconds, gone):
+    """A run that had its whole time, or that gave no usable result, counts at once. A run cut short, or stopped by another writer of the case, does not."""
+    _Fails(monkeypatch, None, outcome, phase)
+    with pytest.raises(CT.ToolProblem):
+        CT.ScanCase(*scanned).use("deep_code", timeout_s=seconds)
+    assert bool(CT.ScanCase(*scanned).lost()) == gone
+
+
+def test_a_tool_that_was_lost_before_is_told_to_the_user():
+    case = FakeCase()
+    case.lost = lambda: ["deep_code"]
+    r = agent(step("version"), DONE, SAY, case=case).ask(Q)
+    assert any("đọc mã bên trong file" in u for u in r["unknown"]) and not any("đọc mã" in u for u in agent(step("version"), DONE, SAY).ask(Q)["unknown"])
+
+
+# the four guards that had no test
+def test_a_file_above_the_limit_is_refused_when_the_case_is_opened(scanned, monkeypatch):
+    from dacn import investigation as inv
+    size = CT.ScanCase(*scanned).size
+    monkeypatch.setattr(inv, "analysis_limit_bytes", lambda: size)
+    assert CT.ScanCase(*scanned).size == size
+    monkeypatch.setattr(inv, "analysis_limit_bytes", lambda: size - 1)
+    with pytest.raises(CT.CaseProblem) as e:
+        CT.ScanCase(*scanned)
+    assert e.value.code == "TOO_LARGE"
+
+
+def test_a_card_that_was_not_shown_cannot_be_cited():
+    case = FakeCase({"strings": [text(f"https://api{n}.acme.example/v2", category="URL") for n in range(40)]})
+    last, room = "O1.40", 3500
+    a = agent(step("strings"), DONE, write(("FACT", "Trong file có địa chỉ web «https://api39.acme.example/v2».", [last])), case=case, room=room)
+    r = a.ask(Q)
+    assert last in a.cards() and f"[{last}]" not in a.model.seen[-1]["user"] and not r["answer"] and r["context_full"]
+    a = agent(step("strings"), DONE, write(("FACT", "Trong file có địa chỉ web «https://api39.acme.example/v2».", [last])), case=case)
+    assert a.ask(Q)["answer"][0]["evidence"] == [last]
+
+
+def test_a_stop_just_before_a_tool_keeps_it_from_running(scanned):
+    import threading
+    case, model = FakeCase(), []
+    a = agent(step("version"), SAY, case=case)
+    real = a.model.ask
+    a.model.ask = lambda *x: (model.append(1), real(*x))[1]
+    assert a.ask(Q, cancel=lambda: bool(model))["status"] == "CANCELLED" and len(model) == 1 and not case.calls          # stopped while the step was thought about
+    stop = threading.Event()
+    case = CT.ScanCase(*scanned, cancel=stop)
+    n = len(case.state()["evidence"])
+    stop.set()
+    for tool, value in (("strings", "python"), ("version", ""), ("deep_code", "")):
+        with pytest.raises(CT.ToolProblem) as e:
+            case.use(tool, value)
+        assert e.value.code == "CANCELLED" and not (e.value.broken or e.value.failed)
+    assert len(case.state()["evidence"]) == n
+
+
+@pytest.mark.parametrize("where", ["payload", "receipt", None])
+def test_a_result_about_another_hash_is_not_committed(scanned, monkeypatch, where):
+    """D7, before D9 writes anything: the hash in the result and in the receipt must be the one of the case."""
+    install, real = CT.PT, CT.PT._read_stdout_payload
+
+    def other(output, reader):
+        payload = real(output, reader)
+        if where == "payload":
+            payload["target_sha256"] = "a" * 64
+        if where == "receipt":
+            output.receipt["target_binding"]["observed_ref"]["verified_digest"]["value"] = "a" * 64
+        return payload
+    monkeypatch.setattr(install, "_read_stdout_payload", other)
+    case = CT.ScanCase(*scanned)
+    n = len(case.state()["evidence"])
+    if where is None:
+        assert case.use("strings", "python")["how"] == "RAN" and len(case.state()["evidence"]) == n + 1
+        return
+    with pytest.raises(CT.ToolProblem) as e:
+        case.use("strings", "python")
+    assert e.value.code == "RESULT_INVALID" and len(case.state()["evidence"]) == n

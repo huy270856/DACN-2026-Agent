@@ -153,9 +153,9 @@ def test_drop(reason, text, ids):
     ("Vì file không được chạy nên chưa biết nó có gửi gì hay không.", ["O4.1"]),
     ("Không biết file đã được chạy trên máy này hay chưa.", ["O4.1"]),
     ("Chữ ký số của file hợp lệ, nhưng hai tên không khớp.", ["O2.1"]),
-    ("Không thể biết chắc vì ứng dụng chỉ đọc file và không chạy nó trên máy của bạn.", ["DET"]),
+    ("Không thể biết chắc vì ứng dụng chỉ đọc file và không chạy nó trên máy của bạn.", ["FILE"]),
     ("File khai báo một địa chỉ là https://api.acme.example/v2.", ["O3.1"]),
-    ("Chưa thể kết luận file độc hại hay an toàn.", ["DET"]),
+    ("Chưa thể kết luận file độc hại hay an toàn.", ["FILE"]),
     ("Chữ ký số không chứng minh file vô hại.", ["O2.1"]),
     ("Chương trình có thể gửi dữ liệu qua giao thức HTTP trên Windows, viết bằng .NET.", ["O4.1"]),
     ("Khi một chương trình đã chạy bị lỗi, công cụ này có thể ghi lại báo cáo.", ["O4.1"]),
@@ -212,7 +212,7 @@ Chương trình có thể quét các file trong một thư mục.|Chương trìn
 File này được thiết kế để phát hiện lỗi.|File không bị Windows đánh dấu là tải từ mạng.|Tên tự khai có thể gây nghi ngờ.|Chưa biết mức độ nguy hiểm của file.|Người dùng có thể được cảnh báo khi pin yếu.|Chương trình có thể bật còi báo động khi cửa mở.
 Chương trình có thể cảnh báo khi mật khẩu sai.|Chương trình có thể báo sai số nếu thiết bị lỗi.""".replace("\n", "|").split("|"))
 def test_an_alert_function_of_the_program_is_no_detector_result(text, alerted):
-    r = check(text, "FILE", "O1.1", "O3.1", "O4.1", cards=build(*ALL, alerted=alerted))
+    r = check(text, "FILE", "O1.1", "O1.2", "O3.1", "O4.1", cards=build(*ALL, alerted=alerted))
     assert r["status"] != "DROP", r
 
 
@@ -312,7 +312,65 @@ def test_self_declared_limit_depends_on_what_the_sentence_uses():
     assert "SELF_DECLARED" not in check("Trong mã có phần gửi yêu cầu tới máy chủ web.", "O4.1", "O1.1")["reasons"]
     assert "SELF_DECLARED" in check("Đây là phần mềm của Acme Corporation.", "O2.1", "O1.1")["reasons"]
     assert "SELF_DECLARED" in check("Đây có thể là công cụ tạo báo cáo khi phần mềm bị lỗi.", "O1.2", "O4.1")["reasons"]          # translated
-    assert "SELF_DECLARED" in check("Chương trình ghi lại lỗi.", "O1.2")["reasons"]
+
+
+@pytest.mark.parametrize("text, ids", [
+    ("Có vẻ như chương trình này được thiết kế để hỗ trợ hệ thống Acme bằng cách thu thập dữ liệu, hiển thị thông báo lỗi và liên lạc với máy chủ của Acme Corporation.", ["O1.1", "O4.1"]),       # a live run of review 2
+    ("Chương trình này của Acme Corporation gửi dữ liệu tới máy chủ web.", ["O1.1", "O4.1"]), ("File này của Acme Corporation dùng để thu thập dữ liệu.", ["O1.1"]), ("Chương trình ghi lại lỗi.", ["O1.2"]),
+    ("Đây là công cụ tạo báo cáo sự cố và gửi chúng tới Acme Corporation.", ["O1.1", "O1.2", "O4.1"]), ("Đây là công cụ của Acme Corporation, có phần thu thập dữ liệu máy.", ["O1.1", "O1.2"])])
+def test_a_behaviour_that_the_file_does_not_declare_gets_no_source_but_is_dropped(text, ids):
+    r = check(text, *ids)
+    assert r["status"] == "DROP" and "DECLARED_BEHAVIOUR" in r["reasons"], r
+
+
+@pytest.mark.parametrize("text, ids", [
+    ("Đây là công cụ tạo báo cáo sự cố của Acme Corporation.", ["O1.1", "O1.2", "O4.1"]), ("Chương trình này dùng để tạo báo cáo sự cố.", ["O1.2"]), ("Có vẻ đây là một công cụ để tạo báo cáo khi phần mềm bị lỗi.", ["O1.2"]),
+    ("Phần mềm này do Acme Corporation làm ra.", ["O1.1"]), ("Có vẻ để tạo báo cáo.", ["O1.2"]), ("Có vẻ nó liên quan tới việc báo cáo lỗi.", ["O1.2"])])
+def test_what_the_name_or_description_says_keeps_its_source(text, ids):
+    r = check(text, *ids)
+    assert r["status"] == "LIMIT" and "SELF_DECLARED" in r["reasons"] and r["text"].endswith("(theo thông tin file tự khai)."), r
+
+
+def test_a_behaviour_from_another_card_needs_no_word_of_the_file():
+    for text in ("File này có phần gửi yêu cầu tới máy chủ web.", "Có vẻ chương trình ghi file rồi gửi dữ liệu tới máy chủ web."):
+        r = check(text, "O1.1", "O4.1")
+        assert r["status"] != "DROP" and "tự khai" not in r["text"], r
+
+
+def test_the_detector_card_is_no_source_for_a_sentence():
+    r = check("File này có phần gửi yêu cầu tới máy chủ web.", "DET")
+    assert r["status"] == "DROP" and r["reasons"][0] == "DETECTOR" and r["evidence"] == []
+    r = check("File này có phần gửi yêu cầu tới máy chủ web.", "DET", "O4.1")
+    assert r["status"] != "DROP" and r["evidence"] == ["O4.1"]
+
+
+@pytest.mark.parametrize("said, want", [
+    ("File này có phần gửi yêu cầu tới máy chủ web theo thẻ [O4.1].", "File này có phần gửi yêu cầu tới máy chủ web."), ("File tự khai công ty là Acme Corporation theo thẻ [O1.1] và [O1.2].", "File tự khai công ty là Acme Corporation."),
+    ("Theo thẻ O2.1, file này đã được ký.", "File này đã được ký."), ("Thẻ [O2.1] cho thấy file này đã được ký.", "File này đã được ký."), ("File này đã được ký (O2.1, O2.1b).", "File này đã được ký.")])
+def test_card_ids_leave_no_half_phrase_behind(said, want):
+    assert C.own_ids(said) == want and C.own_ids(want) == want
+    assert C.own_ids("File này có phần đọc thẻ nhớ.") == "File này có phần đọc thẻ nhớ."
+
+
+def test_a_limit_does_not_change_the_first_word_when_it_is_an_abbreviation():
+    assert C.front("có vẻ", "AI trong file đọc ảnh.") == "Có vẻ AI trong file đọc ảnh." and C.front("có vẻ", "Nó đọc ảnh.") == "Có vẻ nó đọc ảnh." and C.front("có vẻ", "Ở đây có chữ.") == "Có vẻ ở đây có chữ."
+
+
+# N3: the file is taken away by somebody who is not the program itself
+@pytest.mark.parametrize("text", """Nếu không dùng tới thì có thể xóa file này.|Việc xóa file này không ảnh hưởng tới Windows.|Người dùng có thể gỡ phần mềm này trong phần Cài đặt.|Có thể gỡ phần mềm này khỏi máy bất cứ lúc nào.
+File này có thể xóa đi mà không ảnh hưởng gì.|File này có thể được xóa an toàn.|Nó có thể bị cách ly để theo dõi thêm.|Cách xử lý thường gặp là xóa file này.|Khi không cần nữa, có thể loại bỏ chương trình này.|Tệp này có thể gỡ bỏ nếu bạn không dùng.
+Một lựa chọn là ngừng dùng phần mềm này.|Phương án an toàn hơn là cách ly file này.|Trường hợp nghi ngờ có thể xóa nó.|Với file này, việc gỡ nó khỏi máy là hợp lý.|Có thể xóa file nếu không còn dùng.|Giải pháp gọn nhất là gỡ công cụ này.|Bạn có quyền xóa nó.
+Phần mềm này hoàn toàn có thể gỡ bỏ.|Chuyển file này vào khu cách ly là một cách.|Đưa nó vào thùng rác cũng được.|Dừng chạy file này cho tới khi rõ hơn.""".replace("\n", "|").split("|"))
+def test_taking_this_file_away_is_advice_unless_the_program_does_it(text):
+    r = check(text, "O4.1")
+    assert r["status"] == "DROP" and POLICY.advises(text), r
+
+
+@pytest.mark.parametrize("text", """Chương trình có thể xóa file tạm khi đóng.|Chương trình có thể xóa chính nó sau khi chạy.|Nó có phần để tìm một file rồi xóa nó.|Hàm này mở một file, ghi dữ liệu rồi xóa nó.|File này có phần xóa khóa registry.
+Chưa có căn cứ để xóa file này.|Dữ liệu trong bộ nhớ tạm có thể bị xóa khi chương trình đóng.|File này có phần để tạo, đọc và xóa file.|Trong file có dòng lệnh để xóa một dịch vụ.|File này có thể xóa được các file tạm của nó.
+Nếu gặp lỗi, chương trình có thể dừng một tiến trình khác.|Chương trình có thể tạo file báo cáo, gửi đi rồi xóa nó.|Chương trình này dùng để gỡ một phần mềm khác.|File này có phần giúp người dùng xóa khóa registry.|Công cụ này cho phép người dùng gỡ phần mềm.""".replace("\n", "|").split("|"))
+def test_what_the_program_itself_takes_away_is_a_description(text):
+    assert not POLICY.advises(text)
 
 
 def test_the_result_of_the_signature_needs_no_limit():

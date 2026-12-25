@@ -1298,6 +1298,10 @@ def _delete_case_data(config, cid, cases_dir, cols_dir, arts_dir, reports_dir) -
         if state.get("case_id") != cid:
             raise MvpError("CASE_ID_MISMATCH")
         runs, cols = _case_refs(state)
+        sha = (((state.get("target_ref") or {}).get("verified_digest")) or {}).get("value")
+        if isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{64}", sha):   # TASK 28: what the research chat remembered about this file
+            _remove(_contained(_home_dir(config, "file_chat") / "code_failed", sha + ".json", re.compile(r"[0-9a-f]{64}\.json")))
+    _remove(_contained(_home_dir(config, "file_chat") / "cases", cid, cm.CASE_RE))   # TASK 28: its conversation and log
     if arts_dir.is_dir():
         for d in arts_dir.iterdir():
             if _RUN_RE.fullmatch(d.name) and d.name not in runs and (d / "execution_receipt.json").is_file():
@@ -1329,6 +1333,7 @@ def _delete_case_data(config, cid, cases_dir, cols_dir, arts_dir, reports_dir) -
 def delete_scans(config, scan_ids: Optional[List[str]] = None, *, all: bool = False, busy_cases=()) -> Dict[str, Any]:
     """TASK 18A: permanently delete scan results and the runtime data that belongs only to them.
 
+    The research chat of a case (TASK 28) goes with it.
     Keeps the append-only journal/run ledger, per-case D0 audit ledgers, quarantine vault and requests.
     Refuses (fail-closed, per item) live/applied quarantine, running jobs and locked cases."""
     scans_dir = _dir(config, "scans")

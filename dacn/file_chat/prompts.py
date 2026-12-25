@@ -94,6 +94,7 @@ WHY = {"NO_EVIDENCE": "không ghi thẻ nào đỡ cho câu", "NAME": "có tên 
        "ADVICE": "khuyên người dùng làm gì với file", "HAPPENED": "nói một việc đã xảy ra trên máy", "SELF_ORIGIN": "coi tên file tự khai là nguồn gốc thật",
        "CERT_DESTINATION": "coi địa chỉ của bên cấp chứng thư là nơi chương trình kết nối", "ISSUER": "coi bên cấp chứng thư là bên làm ra file",
        "DETECTOR": "nói về kết quả của bộ phát hiện hay lần quét, phần đó ứng dụng tự ghi", "SELF_BEHAVIOUR": "suy ra file làm gì từ tên hoặc mô tả tự khai",
+       "DECLARED_BEHAVIOUR": "gộp tên hoặc mô tả tự khai với việc chương trình làm, mà file không khai việc đó",
        "SELF_SOURCE": "ghi là tự khai trong khi thẻ được dẫn không phải lời tự khai", "FILE_TEXT": "chép chữ của file mà không đặt trong « »", "SECOND_INFERENCE": "có quá một câu suy đoán"}
 
 

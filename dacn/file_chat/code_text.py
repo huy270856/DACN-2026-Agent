@@ -1,4 +1,4 @@
-"""Reads rebuilt code (Ghidra pseudo-C or a list of .NET calls) as statements, calls and arguments (`code-text-v1`).
+"""Reads rebuilt code (Ghidra pseudo-C or a list of .NET calls) as statements, calls and arguments (`code-text-v2`).
 
 Reading only: nothing is evaluated and no file is opened. The text is untrusted, so what stands inside quotes or comments
 is never taken for a call.
@@ -7,7 +7,8 @@ import re
 
 from . import api_table as T, constants as W
 
-VERSION = "code-text-v1"
+VERSION = "code-text-v2"         # v2: limits for one statement
+MAX_STATEMENT, MAX_CALLS = 2000, 60       # characters and calls of one statement that are read; the rest counts as not translated (a hostile function took 66 s)
 MAX_JOIN = 14                    # lines of one statement; a longer one is damaged text
 _WORDS = {"if", "while", "for", "switch", "return", "sizeof", "else", "do", "case", "goto", "code", "void", "int", "char", "uint", "long", "ulong", "short", "bool", "byte", "undefined"}
 _TYPE = r"(?!return\b|goto\b|else\b|case\b|break\b|continue\b)(?:const |unsigned |struct )?[A-Za-z_]\w*"
@@ -38,10 +39,10 @@ def statements(rows):
     def close():
         nonlocal parts
         if parts:
-            out.append((first, last, " ".join(parts)))
+            out.append((first, last, " ".join(parts)[:MAX_STATEMENT]))
         parts = []
     for n, text in rows:
-        text = text.strip()
+        text = text[:4 * MAX_STATEMENT].strip()[:MAX_STATEMENT]
         if not text:
             continue
         if not parts:
@@ -51,7 +52,7 @@ def statements(rows):
         bare = blank(" ".join(parts))
         open_ = bare.count("(") - bare.count(")") > 0
         goes_on = re.search(r"(?:&&|\|\||[=+\-*/,&|^]|<<|>>)$", bare.rstrip())
-        if (not open_ and not goes_on) or len(parts) >= MAX_JOIN:
+        if (not open_ and not goes_on) or len(parts) >= MAX_JOIN or len(bare) >= MAX_STATEMENT:
             close()
     close()
     return out
@@ -75,6 +76,10 @@ def _arguments(text, bare, start):
     return None
 
 
+def over_long(statement):
+    return len(statement) >= MAX_STATEMENT or statement.count("(") > MAX_CALLS
+
+
 def number(argument):
     """The value of a plain number, with casts such as (HKEY)0x80000002; None for anything else"""
     text = re.sub(r"^(?:\(\s*[A-Za-z_][\w ]*\**\s*\))+", "", argument.strip()).strip()
@@ -92,7 +97,9 @@ def calls(statement):
         return [{"name": statement.strip(), "pointer": None, "args": None}]
     bare, out = blank(statement), []
     for m in re.finditer(r"\(", bare):
-        before = bare[:m.start()].rstrip()
+        if len(out) >= MAX_CALLS:
+            break
+        before = bare[max(0, m.start() - 300):m.start()].rstrip()
         name, pointer = _NAME.search(before), _POINTER.search(before)
         if pointer:
             out.append({"name": None, "pointer": pointer.group(1), "args": _arguments(statement, bare, m.start())})
@@ -128,7 +135,7 @@ def read(statement, known=None):
 
     said: calls that the table explains.   hidden: calls through a pointer whose function name does not stand in the code.
     plain: nothing here needs an explanation (braces, returns, housekeeping calls only)."""
-    known, said, hidden, open_ = known or {}, [], [], False
+    known, said, hidden, open_ = known or {}, [], [], over_long(statement)
     if DEFINITION.match(statement) and not re.match(r"(?:if|while|for|else|return|do|switch)\b", statement):
         return {"said": [], "strings": [], "hidden": [], "open": False, "plain": True}
     texts = [s for s in strings(statement) if not T.dll(s) and not T.housekeeping(s)]

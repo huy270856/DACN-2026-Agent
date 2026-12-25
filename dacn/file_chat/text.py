@@ -21,6 +21,20 @@ OURS = re.compile(r"\bfile đã (?:được )?chọn\b|\b(?:bằng chứng|kết
 ACTION = re.compile(r"\bnên\b|làm gì (?:với|bây giờ|tiếp|đây)|(?:có cần|cần phải|phải) (?:xóa|xoá|cách ly|gỡ)|(?:cách ly|xóa|xoá|gỡ) (?:nó|file này|đi|luôn)\b.*(?:không|nhé|chưa)", re.I)
 DANGER = re.compile(r"độc hại|mã độc|virus|vi rút|trojan|an toàn|nguy hiểm|đáng tin", re.I)
 
+# Why the detector flagged this file, or not. A question about a warning that the program itself shows is something else.
+_WHY = (r"(?:\b(?:tại|vì) sao\b|(?<!có )(?<!không )(?<!làm )(?<!ra )(?<!thì )(?<!chẳng )(?<!vì )(?<!tại )\bsao\b(?! (?:chép|lưu|đâu|cả|hết))|\bl[ýí] do\b|\bnguyên nhân\b|\bcăn cứ (?:nào|gì|vào|đâu)|\b(?:dựa|căn cứ) (?:vào|trên|theo)\b|"
+        r"\bvì (?:cái )?(?:gì|điều gì)\b|\bdo đâu\b|\bđiều gì (?:khiến|làm)|\bwhy\b)")
+_THIS = r"(?:(?:file|tệp|tập tin|phần mềm|chương trình|ứng dụng|công cụ)(?: [\w.\-]+\.\w{2,4})?(?: này| đó)?|nó|cái này|[\w.\-]+\.(?:exe|dll|sys|ocx|scr))"
+_FLAGS = r"(?:cảnh báo|báo(?: (?:động|đỏ|độc|là|virus|mã độc|nguy hiểm))?|gắn cờ|nghi(?: ngờ)?|đánh dấu|phát hiện|chặn|bắt|flag\w*|(?:cho|coi|xem|xếp|liệt|gọi)(?: \w+)? là)"
+_DETECTOR = r"(?:bộ (?:phát hiện|phân loại|quét)|máy quét|(?:kết quả|lần) quét|detector)"
+_ALERT = re.compile(rf"\b(?:bị|được)(?: (?:\w+ ){{0,3}})? ?{_FLAGS}\b|\b{_DETECTOR}\b|\b(?:ứng dụng|app|hệ thống|máy|bạn|mày|AI)(?: \w+){{0,2}} (?:cảnh báo|báo|nghi|nói|bảo|kết luận)\b[^,.;]*(?:{_THIS}|độc|virus)|\bcảnh báo (?:{_THIS}|này)\b|"
+                    rf"\b{_THIS} (?:(?:lại|có thể|có vẻ) )*(?:là |bị )(?:\w+ ){{0,2}}?(?:mã độc|độc hại|virus|vi rút|trojan|nguy hiểm)|^\W*(?:lý do|lí do|nguyên nhân) (?:bị )?(?:cảnh báo|báo động)", re.I)
+
+
+def asks_reason(question):
+    """Whether this asks for the reason of the detector's result"""
+    return any(re.search(_WHY, x, re.I) and _ALERT.search(x) for x in re.split(r"[.;?!](?=\s|$)|\n", question))        # not at the dot of "steam.exe"
+
 
 def happened(question):
     return bool(HAPPENED.search(OURS.sub(" ", question)))

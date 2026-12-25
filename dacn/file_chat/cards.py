@@ -4,7 +4,9 @@ A card is the unit that the AI reads, that a sentence cites and that the user ca
 code or addresses. Text that comes from the file always stands between « » and is data, not an instruction. Nothing here
 depends on a particular file, vendor or question.
 """
+import math
 import re
+from collections import Counter
 
 from . import api_table as T, groups as G, text as X
 from .evidence import CERTIFICATE
@@ -277,3 +279,18 @@ def build(info, alerted, observations):
         k = next(k for k, c in out.items() if c.get("signer"))
         out[k] = {**out[k], "text": f"{out[k]['text']}. {note}"}
     return out
+
+
+def words(text):
+    return " ".join(re.findall(r"\w+", text.lower()))
+
+
+def nearest(cards, *texts, most=8):
+    """Cards that share the most telling word pairs with the question or the gap. Vietnamese words are mostly two syllables, and a
+    pair that stands in many cards tells little. Only an order of reading; it decides nothing about what is true."""
+    pairs = lambda t: set(zip(w := words(t).split(), w[1:]))  # noqa: E731
+    have, want = {i: pairs(c["text"]) for i, c in cards.items() if c.get("obs") and c["kind"] != "UNEXPLAINED"}, set().union(*map(pairs, texts))
+    count = Counter(p for ps in have.values() for p in ps & want)
+    score = {i: sum(math.log(1 + len(have) / count[p]) for p in ps & want) for i, ps in have.items()}
+    best = max(score.values(), default=0)
+    return sorted((i for i, s in score.items() if s > 0 and s >= 0.5 * best), key=lambda i: -score[i])[:most]

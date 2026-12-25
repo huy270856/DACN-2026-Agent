@@ -179,7 +179,7 @@ def read_function(f, word="", page=None):
         if r["said"] or r["hidden"] or r["strings"]:
             items.append({"kind": "code", "where": f["id"], "calls": [[n, d] for n, _, d in r["said"]], "strings": r["strings"], "hidden": r["hidden"],
                           "raw": f"{f['id']}, dòng {first}{'-' + str(last) if last != first else ''}: {text}"})
-        elif not r["plain"] and (r["open"] or not X.calls(text)):
+        if X.over_long(text) or not (r["said"] or r["hidden"] or r["strings"] or r["plain"]) and (r["open"] or not X.calls(text)):
             left += 1                                        # not translated; housekeeping calls and braces are not counted
     items = items[:MAX_CODE_ITEMS]
     # .NET code is a list of calls: its text stands apart. A long function: its calls and text outside the shown part.

@@ -1,11 +1,15 @@
-"""Installs the two analyzers of the file research AI behind the unchanged D1-D9 path (`file-chat-policy-v1`).
+"""The two analyzers of the file research AI behind the unchanged D1-D9 path. dacn/investigation.py::build_detector_backend registers
+them on request (`file_chat_tools`).
 
 The schemas are registered in this process only. D4 stays default-deny: each analyzer has its own allowlist entry, and only
 the Ghidra one may write to its isolated scratch folder. The SLM supplies at most short literal search words; an address
 is accepted only if an earlier result already showed it (checked in case_tools.py), and again by the schema here.
 """
+import hashlib
 from copy import deepcopy
+from functools import partial
 from pathlib import Path
+from types import SimpleNamespace
 
 from agent.config import AgentConfig
 from d0 import validate as D0
@@ -16,10 +20,20 @@ from orchestrator.execution_adapter import _read_stdout_payload, make_artifact_r
 from orchestrator.execution_control import adapter_interpreter, interpreter_pins
 from orchestrator.result_validator import ResultValidationError, validate_tool_result
 
-HERE = Path(__file__).resolve().parent
+HERE, V4 = Path(__file__).resolve().parent, Path(CV.__file__).resolve().parent
 STRINGS, CODE = "static.strings_search", "static.code_read_rea"
-# The version follows the analyzer code, so evidence saved by older code is never reused.
-VERSION = "0.1." + str(int(file_sha(HERE / "code_adapter.py")[:4] + file_sha(HERE / "strings_adapter.py")[:4], 16))
+# Every file whose code makes the result, the adapter first. D5 pins these files.
+FILES = {STRINGS: (HERE / "strings_adapter.py", V4 / "evidence_adapter.py"),
+         CODE: (HERE / "code_adapter.py", V4 / "code_view_adapter.py", V4 / "code_rules.py", V4 / "low_integrity.py", HERE.parents[2] / "orchestrator" / "execution_control.py")}
+
+
+def version_of(*files):
+    """The version follows the code, so evidence that other code made is never reused. For Ghidra the manifest stands for the toolchain: it
+    holds the hash of every pinned part, and D5 runs nothing else."""
+    return "0.2." + str(int(hashlib.sha256("".join(file_sha(f) for f in files).encode()).hexdigest()[:8], 16))
+
+
+VERSIONS = {STRINGS: version_of(*FILES[STRINGS]), CODE: version_of(*FILES[CODE], RT.MANIFEST)}
 STRINGS_RULES, CODE_RULES = "strings-search-v1", "code-read-v1"
 MAX_PAGE = 5000
 
@@ -36,7 +50,7 @@ REGIONS = ("DATA", "CODE_SECTION", "OTHER_SECTION", "RESOURCE", "VERSION_INFO", 
            "OVERLAY", "IMPORT_TABLE", "HEADER", "CERTIFICATE_TABLE", "UNKNOWN")
 _TERMS = {"type": "array", "maxItems": 4, "items": {"type": "string", "pattern": "^[\\x21-\\x7e]([\\x20-\\x7e]{0,38}[\\x21-\\x7e])?$"}}
 _COUNTS = {"type": "object", "propertyNames": {"enum": list(REGIONS)}, "additionalProperties": _INT}
-_CATS = [c for c, _ in EA.CATEGORIES]
+_CATS = CATEGORIES = [c for c, _ in EA.CATEGORIES]
 SCHEMAS = {
     "file-strings-input-v1": _obj({"rules_version": {"const": STRINGS_RULES}, "terms": _TERMS,
                                      "page": {"type": "integer", "minimum": 1, "maximum": MAX_PAGE}}),
@@ -89,27 +103,22 @@ def code_args(address=None):
     return {"rules_version": CODE_RULES, "mode": "FUNCTION" if address else "SCAN", "address": address}
 
 
-def _install(tool, registry, installation):
+def install(tool, registry, installation):
+    """Registers one analyzer. -> its tool spec. Raises rea_tools.NotAvailable if the Ghidra toolchain is missing."""
     from orchestrator.executor import PinnedAdapter
-    repo, v4 = HERE.parents[2], Path(CV.__file__).resolve().parent
-    pid = "dacn_file_chat_" + tool.split(".")[1]
-    if tool == STRINGS:
-        script, extra, tail = HERE / "strings_adapter.py", [v4 / "evidence_adapter.py"], []
-        pins = []
-    else:
+    pid, version, script, tail, pins = "dacn_file_chat_" + tool.split(".")[1], VERSIONS[tool], FILES[tool][0], [], []
+    if tool == CODE:
         t = RT.load()
-        script = HERE / "code_adapter.py"
-        extra = [v4 / "code_view_adapter.py", v4 / "code_rules.py", v4 / "low_integrity.py", repo / "orchestrator" / "execution_control.py"]
         tail, pins = ["--tools", t["local_path"]], [*t["pins"], (t["local_path"], file_sha(t["local_path"]))]
-    pins = [(str(p), file_sha(p)) for p in [*interpreter_pins(), script, *extra]] + pins
-    adapter = PinnedAdapter(pid, VERSION, pid + "_adapter", (str(adapter_interpreter()), "-I", str(script), *tail), tuple(pins))
+    pins = [(str(p), file_sha(p)) for p in [*interpreter_pins(), *FILES[tool]]] + pins
+    adapter = PinnedAdapter(pid, version, pid + "_adapter", (str(adapter_interpreter()), "-I", str(script), *tail), tuple(pins))
     effects = dict(CV.EFFECTS) if tool == CODE else {"reads_target": True, "executes_foreign_code": False, "writes_filesystem": False,
                                                      "mutates_target": False, "requires_human_approval": False, "cleanup_required": False}
-    spec = {"schema_version": "d0-v1", "tool_id": tool, "tool_version": VERSION, "capability": tool,
+    spec = {"schema_version": "d0-v1", "tool_id": tool, "tool_version": version, "capability": tool,
             "description": "Read-only analyzer of the file research AI", "input_schema_id": CONTRACT[tool][0], "output_schema_id": CONTRACT[tool][1],
             "provider": adapter.provider(), "effects": effects, "limits": LIMITS[tool], "supported_targets": ["FILE"], "enabled": True}
     registry.register_tool(spec)
-    installation.install(provider_id=pid, version=VERSION, adapter_id=pid + "_adapter", command=adapter.command, pins=list(adapter.pins))
+    installation.install(provider_id=pid, version=version, adapter_id=pid + "_adapter", command=adapter.command, pins=list(adapter.pins))
     return spec
 
 
@@ -155,33 +164,16 @@ def from_execution_for(tool):
     return from_execution
 
 
-def build(config, tool):
-    """One orchestrator per analyzer. Raises rea_tools.NotAvailable if the Ghidra toolchain is missing."""
-    from orchestrator.case_bridge import CaseBridge
-    from orchestrator.core import Orchestrator
-    from orchestrator.policy_engine import PolicyConfig, PolicyEngine
-    from orchestrator.provider_install import ProviderInstallation
-    from orchestrator.registry import ToolRegistry
-    from orchestrator.trust import InMemoryKeyProvider, TrustedSigner
-    registry, installation = ToolRegistry(), ProviderInstallation()
-    spec = _install(tool, registry, installation)
-    ident = frozenset({(spec["tool_id"], spec["tool_version"], spec["provider"]["id"])})
-    policy = PolicyEngine(PolicyConfig(tool_allowlist=ident, scratch_write_tools=ident if tool == CODE else frozenset(),
-                                       policy_version="file-chat-policy-v1", budget_caps=dict(LIMITS[tool])))
-    orch = Orchestrator(registry=registry, policy=policy, signer=TrustedSigner(InMemoryKeyProvider()), installation=installation,
-                        bridge=CaseBridge(audit_ledger_root=config.ledgers_dir), artifact_root=config.artifacts_dir,
-                        run_ledger_path=config.run_ledger_path, result_adapters={tool: from_execution_for(tool)})
-    return registry, orch
-
-
 class ArgController(V4Controller):
     """Controller for one call with checked arguments. The base class blocks a tool whose facet is already in the case;
     here the same analyzer may run again with OTHER arguments, and the agent refuses exact repeats."""
 
-    def __init__(self, registry, orch, state, tool, args, timeout_ms=None):
+    def __init__(self, registry, orch, state, tool, args, timeout_ms=None, cancel=None):
         self._timeout_ms = timeout_ms                        # only ever shortens the limit of the tool
         super().__init__(registry, orch, AgentConfig(), state, orch._policy, [ToolBinding(tool, tool, args)])
         self._seen_toolcalls.clear()
+        if cancel is not None:                               # D5 stops the analyzer and removes what it staged
+            self._orch = SimpleNamespace(run_tool_call=partial(orch.run_tool_call, cancel=cancel))
 
     def _build_toolcall(self, tool, state):
         call = super()._build_toolcall(tool, state)

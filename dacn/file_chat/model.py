@@ -22,8 +22,9 @@ class LocalModel:
     def __init__(self, name=DEFAULT, *, seed=42, host=None):
         if name not in MODELS:
             raise ModelProblem("MODEL_NOT_ALLOWED", "Model này không nằm trong danh sách được dùng.")
-        self.name, self.seed, self.host, self.ratio = name, seed, host or AgentConfig().ollama_host, CHARS_PER_TOKEN
+        self.name, self.seed, self.ratio = name, seed, CHARS_PER_TOKEN
         try:
+            self.host = host or AgentConfig.from_env().ollama_host             # the setting of the product; the client refuses anything but this machine
             tags = local_ollama_json(self.host, "/api/tags", timeout=10)["models"]
         except (PlannerError, OSError, ValueError, KeyError) as exc:
             raise ModelProblem("OLLAMA_NOT_RUNNING", "Chưa kết nối được với Ollama trên máy này.") from exc

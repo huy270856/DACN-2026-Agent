@@ -224,6 +224,7 @@ class Api:
         self._case_io = threading.RLock()
         self._code_view_lock = threading.Lock()   # TASK 22: one code view at a time
         self._code_view_thread, self._code_view_cid = None, None
+        self._file_chat, self._file_chat_lock = None, threading.Lock()   # TASK 28: research chat, off by default
         self._user_jobs = None
         self._watches = None
         self._watch_lock = threading.Lock()
@@ -250,7 +251,9 @@ class Api:
                    "ai":{"case_id","idempotency_key"}}
         allowed.update({"quarantine_request": {"case_id"}, "quarantine_approve": {"request_id", "confirm"},
                         "quarantine_restore": {"request_id", "confirm"}, "quarantine_delete": {"request_id"},
-                        "quarantine_retention": {"days"}, "code_view": {"scan_id"}})
+                        "quarantine_retention": {"days"}, "code_view": {"scan_id"},
+                        "chat_setting": {"enabled", "accepted_warning"}, "chat_ask": {"scan_id", "question"},
+                        "chat_cancel": {"scan_id"}, "chat_feedback": {"scan_id", "turn_id", "rating", "comment"}})
         allowed.update({"lab_request":{"case_id","action","idempotency_key","restores_receipt_id"},
                         "lab_perform":{"action_id"},"lab_recovery":{"action_id"},"lab_deliver":{"receipt_id"}})
         if operation in ("scans_delete", "jobs_clear"):
@@ -275,6 +278,8 @@ class Api:
                 return self._quarantine_command(operation, body)
             if operation == "code_view":
                 return {"code_view": self.code_view_start(body["scan_id"])}
+            if operation.startswith("chat_"):
+                return self._chat_command(operation, body)
             if operation in ("scan", "watch_start") and body.get("mode") == "FULL":
                 # TASK 15B E-04: refuse AI work up front (like the AI button) instead of queuing a job
                 # whose AI step must fail; FAST work never depends on Ollama.
@@ -297,7 +302,9 @@ class Api:
                 state=self._case(cid);ref=self._refusal(cid,state)
                 if ref:raise ApiError(*ref)
                 self._require_ollama()
-                return {"job":self._user_ai_view(jobs.submit_ai(cid,body["idempotency_key"],scan_id=record["scan_id"]))}
+                with self._case_io:   # TASK 28: the chat checks and starts under the same lock
+                    self._not_in_chat(cid)
+                    return {"job":self._user_ai_view(jobs.submit_ai(cid,body["idempotency_key"],scan_id=record["scan_id"]))}
             return {"job": jobs.cancel(body["job_id"])}
         except (ValueError, OSError, RuntimeError) as exc:
             raise ApiError(409, "COMMAND_REFUSED", "Không thực hiện được thao tác: " + clean(str(exc), 240)) from exc
@@ -320,7 +327,7 @@ class Api:
         elif (not isinstance(ids, list) or not 1 <= len(ids) <= self.DELETE_IDS_PER_REQUEST
               or not all(isinstance(x, str) and SCAN_ID.fullmatch(x) for x in ids)):
             raise ApiError(400, "BAD_SCAN_ID", "Mã kết quả không hợp lệ.")
-        active = {c for c in (self.jobs.active_case(), self.code_view_case()) if c}
+        active = {c for c in (self.jobs.active_case(), self.code_view_case(), self.file_chat_case()) if c}
         try:
             return delete_scans(self.config, ids, all="all" in body, busy_cases=active)
         except DeleteRefused as exc:
@@ -358,7 +365,7 @@ class Api:
             cid = body["case_id"]
             if not isinstance(cid, str) or not CASE_ID.fullmatch(cid) or not any(r.get("case_id") == cid for r in self._records()[0]):
                 raise ApiError(404, "NOT_FOUND", "Không tìm thấy hồ sơ này.")
-            if (self.jobs.active_case() == cid or self.code_view_case() == cid
+            if (self.jobs.active_case() == cid or self.code_view_case() == cid or self.file_chat_case() == cid
                     or any(q["pending"] and q["case_id"] == cid for q in self._requests()[0])):
                 raise ApiError(409, "BUSY", "File này đang có tác vụ hoặc yêu cầu khác chờ xử lý.")
             try:
@@ -495,6 +502,7 @@ class Api:
             durable = self._user_jobs.latest_for_case(cid) if self._user_jobs is not None else None
             if self.jobs.active_case() == cid or (durable and durable["state"] in ("QUEUED", "RUNNING", "STOPPING")):
                 raise ApiError(409, "AI_RUNNING", "AI đang điều tra file này. Hãy chờ xong rồi xem sâu.")
+            self._not_in_chat(cid)
             try:
                 state = self._case(cid)
             except BROKEN:
@@ -543,7 +551,93 @@ class Api:
         if self._watches is not None:self._watches.shutdown()
         if self._user_jobs is not None:
             self._user_jobs.shutdown()
+        if self._file_chat is not None:
+            self._file_chat.shutdown()
         self.jobs.shutdown()
+
+    # ------------------------------------------------------------------ TASK 28: research chat about one scanned file
+    def file_chat(self):
+        with self._file_chat_lock:
+            if self._file_chat is None:
+                from dacn.commands import file_chat
+                self._file_chat = file_chat(self.config)
+            return self._file_chat
+
+    def file_chat_case(self) -> Optional[str]:
+        """Case with a question that runs now, or None."""
+        return self._file_chat.running_case() if self._file_chat is not None else None
+
+    def _not_in_chat(self, case_id: str) -> None:
+        if self.file_chat_case() == case_id:
+            raise ApiError(409, "CHAT_RUNNING", "AI đang trả lời một câu hỏi về file này. Hãy chờ xong hoặc dừng câu hỏi đó.")
+
+    def _chat(self, fn, *args):
+        from dacn.commands import file_chat_refused
+        try:
+            return fn(*args)
+        except file_chat_refused() as exc:
+            status = {"NO_TURN": 404, "BAD_QUESTION": 400, "BAD_FEEDBACK": 400}.get(exc.code, 409)
+            raise ApiError(status, exc.code, clean(str(exc), 400)) from exc
+
+    def file_chat_setting(self) -> Dict[str, Any]:
+        return {"api_version": API_VERSION, "research_chat": self.file_chat().setting()}
+
+    def _chat_command(self, operation, body):
+        chat = self.file_chat()
+        if operation == "chat_setting":
+            if type(body["enabled"]) is not bool or not isinstance(body["accepted_warning"], (str, type(None))):
+                raise ApiError(400, "BAD_COMMAND", "Tham số thao tác không hợp lệ.")
+            return {"research_chat": self._chat(chat.set_setting, body["enabled"], body["accepted_warning"])}
+        self._chat(chat.need_on)   # everything else is refused while the module is off, before any record is read
+        r, cid = self._scan_case(body["scan_id"])
+        if operation == "chat_cancel":
+            return {"job": self._chat(chat.cancel, cid)}
+        if operation == "chat_feedback":
+            if any(not isinstance(body[k], str) for k in ("turn_id", "rating", "comment")):
+                raise ApiError(400, "BAD_COMMAND", "Tham số thao tác không hợp lệ.")
+            return {"feedback": self._chat(chat.feedback, cid, body["turn_id"], body["rating"], body["comment"])}
+        with self._code_view_lock, self._case_io:   # the other two readers of a case check and start under these locks
+            stored = self._chat_ready(r, cid)
+            return {"job": self._chat(chat.ask, cid, body["question"], stored)}
+
+    def _chat_ready(self, r, cid: str) -> str:
+        """Raises when no question can be asked now. -> "" or the reason why only stored evidence may be used."""
+        if self.code_view_case() == cid:
+            raise ApiError(409, "CODE_VIEW_RUNNING", "File này đang được xem sâu. Hãy chờ xong rồi hỏi.")
+        durable = self._user_jobs.latest_for_case(cid) if self._user_jobs is not None else None
+        if self.jobs.active_case() == cid or (durable and durable["state"] in ("QUEUED", "RUNNING", "STOPPING")):
+            raise ApiError(409, "AI_RUNNING", "AI đang điều tra file này. Hãy chờ xong rồi hỏi.")
+        try:
+            state = self._case(cid)
+        except BROKEN:
+            state = None
+        ref = self._refusal(cid, state)
+        if any(q.get("kind") == "QUARANTINE" and q["applied"] and q["case_id"] == cid for q in self._requests()[0]):
+            return "QUARANTINED"
+        if ref and ref[1] in ("CASE_CLOSED", "BLOCK_REQUEST_PENDING", "REQUESTS_UNREADABLE"):
+            return ref[1]
+        if ref:
+            raise ApiError(ref[0], ref[1], {"NOT_A_PE_FILE": "Chỉ hỏi được về file chương trình Windows (PE).",
+                                            "FILE_TOO_LARGE": "Chỉ hỏi được về file tối đa 16 MiB."}.get(ref[1], "Không đọc được hồ sơ của file này nên không hỏi được."))
+        verdict = _d(X.latest(state, "static.pe_malware_prediction")).get("predicted_label")
+        path = _d(_d(state.get("target_ref")).get("observed")).get("path")
+        same = os.path.normcase(str(path)) == os.path.normcase(str(r.get("path"))) and str(verdict).lower() == str(r.get("detector_verdict") or verdict).lower()
+        return "" if same else "CASE_CHANGED"
+
+    def file_chat_view(self, scan_id: Any) -> Dict[str, Any]:
+        """The conversation about one scan, with the progress of a question that runs, and whether another one can be asked."""
+        chat = self.file_chat()
+        self._chat(chat.need_on)
+        r, cid = self._scan_case(scan_id)
+        out, busy, can = self._chat(chat.conversation, cid), chat.running_case(), {"allowed": True, "code": None, "text": None}
+        try:
+            if busy:
+                raise ApiError(409, "CHAT_RUNNING" if busy == cid else "CHAT_BUSY", "AI đang trả lời một câu hỏi " + ("về file này." if busy == cid else "về một file khác."))
+            code = self._chat_ready(r, cid)
+            can.update(code=code or None, text=chat.stored_text(code))
+        except ApiError as exc:
+            can = {"allowed": False, "code": exc.body["error"]["code"], "text": exc.body["error"]["message"]}
+        return {"api_version": API_VERSION, "scan_id": scan_id, "name": ntpath.basename(str(r.get("path") or "")), "can_ask": can, **out}
 
     # ------------------------------------------------------------------ raw readers
     def _cached(self, path: Path, load):
@@ -581,7 +675,7 @@ class Api:
             durable = self._user_jobs.latest_for_case(case_id) if self._user_jobs is not None else None
             updating = durable and durable["state"] in ("RUNNING", "STOPPING")
             hit = self._cache.get(str(path))
-            if hit and (updating or self.jobs.active_case() == case_id):
+            if hit and (updating or case_id in (self.jobs.active_case(), self.file_chat_case())):
                 return hit[1]
             def load(p):
                 state = cm.validate_case(cm.read_json(p))
@@ -996,6 +1090,7 @@ class Api:
             running = self._running()
             if running:
                 raise self._busy(running, case_id)
+            self._not_in_chat(case_id)
             if self.code_view_case() == case_id:   # TASK 22 review M2
                 raise ApiError(409, "CODE_VIEW_RUNNING", "File này đang được xem sâu. Hãy chờ xong rồi nhờ AI điều tra.")
             try:

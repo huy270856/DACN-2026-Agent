@@ -1,11 +1,12 @@
-"""The check of ONE sentence written by the SLM (`check-v4`), without any model.
+"""The check of ONE sentence written by the SLM (`check-v5`), without any model.
 
 DROP   no valid card; a name, domain, address or number that is neither in the cited cards nor in the question; a promise of
        safety or an accusation; other reassurance; advice; a claim that something already happened on this machine; a claim that the file
        lacks, does not do, does not state or ONLY does something, unless a cited card says it in the same words (code lists the
        searches without a match); file text said as our own; a destination taken from certificate text; the certificate issuer
        named as something else than the issuer; an origin that only the file itself claims; what the detector or a scan said
-       about this file, right or wrong, because code writes that line; a behaviour concluded from the file's own name or description.
+       about this file, right or wrong, because code writes that line, and the detector card is no source for a sentence; a behaviour
+       concluded from the file's own name or description, or put next to it although the file does not declare it.
 LIMIT  the sentence stays and code adds what is missing: "có vẻ", "xét riêng phần file tự giới thiệu", "tự khai", "nhà phát hành chưa được xác minh", or the marks « » around file text;
        a wrong "theo tự khai" is taken out.
 KEEP   everything else. No word is forbidden by itself.
@@ -17,7 +18,8 @@ import unicodedata
 
 from . import policy_text as POLICY, text as F
 
-VERSION = "check-v4"        # v4: detector result only by code, behaviour from a name, wrong "theo tự khai", facts of a card about "chỉ" and "sẽ không"
+VERSION = "check-v5"        # v5: the detector card cannot be cited, a behaviour that the file does not declare gets no "theo tự khai"
+#                             v4: detector result only by code, behaviour from a name, wrong "theo tự khai", facts of a card about "chỉ" and "sẽ không"
 #                             v3: "đã chuẩn bị" is no event (E10), origin by the file's own word (E11), certificate text (E7), issuer (E8), absence that a card states
 # One syllable of written Vietnamese; anything else is a foreign word or a name.
 _V = "aàáảãạăằắẳẵặâầấẩẫậeèéẻẽẹêềếểễệiìíỉĩịoòóỏõọôồốổỗộơờớởỡợuùúủũụưừứửữựyỳýỷỹỵ"
@@ -126,9 +128,17 @@ def unsure(before, after, pattern=UNSURE):
     return bool(ASKED.search(after)) or (bool(pattern.search(before)) and not GRANTED.search(before))
 
 
-def own_ids(text, ids=()):
-    """Card ids are not for the reader."""
-    return re.sub(r"\s{2,}", " ", re.sub(r"\s*[\[(](?:(?:thẻ|dòng|mã|theo)\s*)?(?:O\d+(?:\.\d+)?|DET|FILE)(?:\s*[,;và]+\s*(?:O\d+(?:\.\d+)?|DET|FILE))*[\])]", "", text)).strip()
+_NUMBER, _AND = r"O\d+(?:\.\d+b?)?", r"\s*(?:,\s*và|[,;]|và|hoặc|với)\s*"
+_ID = rf"(?:[\[(]\s*(?:(?:theo|thẻ|dòng|mã)\s+)*(?:{_NUMBER}|DET|FILE)(?:{_AND}(?:thẻ\s+)?(?:{_NUMBER}|DET|FILE))*\s*[\])]|\b{_NUMBER}\b)"
+IDS = re.compile(rf"\s*(?:\b(?:theo|dựa (?:vào|trên)|từ|trong|ở|như|xem)\s+)?(?:\b(?:các|những|hai|ba)\s+)?(?:\bthẻ(?: bằng chứng)?\s+)?{_ID}(?:{_AND}(?:thẻ\s+)?{_ID})*(?:\s+(?:cho (?:thấy|biết)|nói)(?:\s+(?:rằng|là))?(?=\s))?", re.I)
+
+
+def own_ids(text):
+    """Card ids are not for the reader, nor the words that only introduce them: "... theo thẻ [O4.2] và [O4.4]"."""
+    if not re.search(_ID, text):
+        return text
+    text = re.sub(r"\s+([,.;:!?])", r"\1", re.sub(r"\s{2,}", " ", IDS.sub("", text))).strip(" ,;:")
+    return text[:1].upper() + text[1:]
 
 
 def strange(text, have):
@@ -483,6 +493,30 @@ _SAYS = rf"(?:{_FILE}|tác giả|nó)(?: này)? {_WORD}(?: (?:và )?(?:cho (?:bi
 WRONG_SOURCE = [re.compile(x, re.I) for x in (_SAYS, rf"^\W*{_SOURCE}\s*[,:]\s*", rf"\s*\([^()]*{_SOURCE}[^()]*\)", rf"\s*,?\s+{_SOURCE}(?=\s*[.!?]*$)")]
 
 
+# The name or description says what kind of program the file calls itself, in one phrase: "công cụ tạo báo cáo lỗi", "dùng để tạo báo cáo lỗi".
+CALLED = re.compile(rf"\b(?:là|như|thuộc)(?: \S+){{0,3}} (?:{_FILE}|sản phẩm|bộ|dịch vụ|thành phần|driver|trình điều khiển)\b(?: (?:dùng |có thể |giúp )?để\b)?|\b(?:dùng|thiết kế|làm ra|tạo ra|viết ra) để\b|^\W*(?:{_GUESS}|có thể) để\b|\bliên quan (?:đến|tới)\b", re.I)
+OWNER = re.compile(r"\s*\b(?:của|từ|do)\s+(?:«[^»]*»|·|(?-i:[A-Z][\w.&-]*(?:,? [A-Z][\w.&-]*)*))(?:\s+(?:làm|tạo|phát hành|phát triển|viết|sản xuất|cung cấp)(?: ra)?)?", re.I)
+PIECE = re.compile(rf"[,;:]|\b(?:và|rồi|nhằm|bằng cách|qua việc|nên|thì|đồng thời)\b|(?<!dùng )(?<!kế )(?<!cụ )(?<!mềm )(?<!trình )(?<!ra )(?<!vẻ )(?<!thể )\bđể\b", re.I)
+_KIND = ("FileDescription", "ProductName", "InternalName", "OriginalFilename")
+
+
+def undeclared(text, cited):
+    """Whether a sentence that leans on the self-declared cards also tells what the program does. Only one such phrase can come from a
+    name or description; the rest is no word of the file, so "theo thông tin file tự khai" would be a wrong source."""
+    said, free = own(text, cited), any(c.get("field") in _KIND for c in cited)
+    if SELF.search(said) or not uses_declared(text, cited):
+        return False
+    pos = 0
+    for m in [*PIECE.finditer(said), None]:
+        piece, pos = OWNER.sub("", said[pos:m.start() if m else len(said)]), m.end() if m else 0
+        called = CALLED.search(piece)
+        does = re.search(rf"\b{_DOES}\b", piece[called.end():], re.I) if called else CONCLUDES.match(piece)
+        if does and not (free and called):
+            return True
+        free = free and not does
+    return False
+
+
 def source(text, cited, cards):
     """-> (text, removed): the sentence without a wrong "theo tự khai"; None when it cannot stand without it"""
     if not re.search(rf"{_SOURCE}|{_SAYS}", text, re.I) or any(re.search(r"tự khai|tự giới thiệu", c["text"], re.I) for c in cited):
@@ -529,6 +563,8 @@ def drops(text, ids, cards, question):
         out.append("DETECTOR")
     if self_behaviour(text, cited):
         out.append("SELF_BEHAVIOUR")
+    if undeclared(text, cited):
+        out.append("DECLARED_BEHAVIOUR")
     out += certificate(text, cited, cards)
     if any(kind in ("STRING", "CAPABILITY") for _, kind in copied(text, cards.values())):
         out.append("FILE_TEXT")
@@ -540,7 +576,7 @@ def front(phrase, text):
     m = _LEAD.match(text)
     lead, rest = (m.group(1), text[m.end():]) if m else ("", text)
     first = rest.split(" ")[0]
-    if SYLLABLE.fullmatch(first) or first.lower() == "file":
+    if first[1:] == first[1:].lower() and (SYLLABLE.fullmatch(first) or first.lower() == "file"):       # not "AI"
         rest = rest[:1].lower() + rest[1:]
     return f"{lead}{phrase if lead else phrase[:1].upper() + phrase[1:]} {rest}"
 
@@ -601,9 +637,10 @@ def check(sentence, cards, question):
     """-> {status, reasons, text}: text is what the user may read, "" when dropped"""
     text = re.sub(r"[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]", "", unicodedata.normalize("NFC", str(sentence.get("text") or "")))
     text = own_ids(re.sub(r"\s+", " ", text).strip())
-    ids = [i for i in dict.fromkeys(sentence.get("evidence") or []) if i in cards]
+    named = [i for i in dict.fromkeys(sentence.get("evidence") or []) if i in cards]
+    ids = [i for i in named if cards[i]["kind"] != "DETECTOR"]                         # code alone speaks for the detector
     text, removed = source(text, [cards[i] for i in ids], cards)
-    reasons = ["SELF_SOURCE"] if text is None else drops(text, ids, cards, question) if text else ["EMPTY"]
+    reasons = ["SELF_SOURCE"] if text is None else ["EMPTY"] if not text else drops(text, ids, cards, question) if ids or not named else list(dict.fromkeys(["DETECTOR", *drops(text, named, cards, question)]))
     if reasons:
         return {"status": "DROP", "reasons": reasons, "text": "", "evidence": ids}
     said, added = limits(text, sentence.get("kind"), [cards[i] for i in ids])

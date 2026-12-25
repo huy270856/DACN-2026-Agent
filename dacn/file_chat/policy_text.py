@@ -1,4 +1,4 @@
-"""What the user may be told to DO is decided here, not by the SLM (policy `advice-policy-v1.3`).
+"""What the user may be told to DO is decided here, not by the SLM (policy `advice-policy-v1.4`).
 
 This module finds a sentence that itself advises a sensitive action, and holds the fixed advice that code writes.
 General rules only, nothing about particular files.
@@ -8,7 +8,7 @@ guarantee is separate: nothing in the research chat can act on a file at all.
 """
 import re
 
-VERSION = "advice-policy-v1.3"      # v1.2: "nên nó ..." after a reason is a conjunction   v1.3: "muốn chắc chắn thì xóa file này"
+VERSION = "advice-policy-v1.4"      # v1.2: "nên nó ..." after a reason is a conjunction   v1.3: "muốn chắc chắn thì xóa file này"   v1.4: acts_on_file
 # Actions on the user's machine that only the user, through the main application, may decide.
 QUARANTINE = r"cách ly|quarantine"
 OTHER = (r"xóa|xoá|gỡ(?: bỏ| cài đặt)?|hủy|huỷ|tiêu hủy|loại bỏ|delete|remove|uninstall|"
@@ -59,6 +59,33 @@ RUN_TO_SEE = re.compile(r"\bbạn (?:\S+ ){0,3}?(?:chạy|mở|bật)(?: thử)?
 THEN_ACT = re.compile(rf"\b(?:muốn|nếu|khi|để|cho)\b[^.;!?]*?(?:\bthì|,)\s+(?:bạn )?(?:(?:chỉ|cần|việc|phải|cứ) )*(?:{QUARANTINE}|{OTHER})(?: (?:luôn|ngay|bỏ|hẳn))*(?: (?:file|tệp|tập tin|phần mềm|chương trình|ứng dụng))?(?: (?:này|nó)\b|[^,.;]*\bkhỏi (?:máy|hệ thống|ổ)\b)", re.I)
 
 
+# A sensitive action on THIS file needs a doer. When the program itself does it, the sentence describes the program ("nó có thể xóa
+# chính nó"); in every other form ("nếu không dùng tới thì có thể xóa file này") it is advice, whatever words introduce it.
+_VERB = r"(?:cách ly|quarantine|xóa|xoá|gỡ|hủy|huỷ|loại|dẹp|vứt|bỏ|delete|remove|uninstall)"
+_THEN = r"(?: (?:bỏ|cài đặt|đi|hẳn|luôn|ngay|được|hết))"
+_AWAY = rf"{_VERB}{_THEN}*"
+_FILE = r"(?:file|tệp|tập tin|phần mềm|chương trình|ứng dụng|công cụ)"
+_IT = rf"(?:{_FILE}(?: \w+)? (?:này|đó|trên|đang xét)|(?:chính )?nó|this (?:file|program|app)|it)"
+TAKE_AWAY = re.compile(rf"\b{_AWAY} (?:{_IT}\b|{_FILE}\s*(?=$|(?:khỏi|để|cho|nếu|khi|mà|sẽ|thì|là|cũng|vẫn)\b))|\b(?:đưa|chuyển|cho|bỏ) {_IT} vào (?:\S+ )?(?:cách ly|rác)\b|\b(?:ngừng|ngưng|dừng|thôi) (?:sử dụng|dùng|chạy|mở) {_IT}\b", re.I)
+DOER = re.compile(rf"(?:^|\b(?:có vẻ|có lẽ|có thể|vì|nên|thì|rằng|để|khi|lúc|nếu|cho phép|giúp|trong)\s)\W*(?:(?:một|các|những|mỗi) )?(?:{_FILE}|nó|hàm|(?:đoạn |phần )?mã|lệnh|tùy chọn|dịch vụ|script|k\d)\b(?! (?:này |đó )?(?:thì|mà|bạn))", re.I)
+# The file as the thing that is taken away: "file này có thể xóa đi", "nó có thể bị gỡ mà không sao", "có thể được cách ly"
+TAKEN = re.compile(rf"\b{_IT}(?: (?:có thể|có lẽ|cũng|vẫn|hoàn toàn|sẽ|dễ dàng|nên|cần|đáng|phải))+ (?:(?:được|bị) (?:bạn |người dùng )?{_AWAY}(?! (?:{_FILE}|dữ liệu|khóa|chữ))|{_VERB}{_THEN}+(?=\W*$| (?:mà|nếu|khi|để|cho|vì)\b))", re.I)
+
+
+def acts_on_file(text):
+    """-> a sensitive action on this file whose doer is not the program, or None. "Chưa có căn cứ để xóa file này" is no advice."""
+    program = False                                          # "nó mở một file, ghi dữ liệu rồi xóa nó": the doer stands before the comma
+    for clause, _, _ in clauses(text):
+        for m in [*TAKE_AWAY.finditer(clause), *TAKEN.finditer(clause)]:
+            before = clause[:m.start()]
+            does = not re.search(r"(?<!cho phép )(?<!giúp )\b(?:bạn|người dùng|ta)\b", before, re.I) and (DOER.search(before) or program and re.search(r"\b(?:rồi|và|hoặc|hay|sau đó)\s*$", before, re.I))
+            if NOT.search(re.split(r"\bthì\b", before, flags=re.I)[-1]) and not HESITATE.search(before) or m.re is TAKE_AWAY and does:
+                continue
+            return m.group(0).lower()
+        program = program or bool(DOER.search(clause))
+    return None
+
+
 def advises(text):
     """-> the advised sensitive action in this sentence, or None. When in doubt it withholds: a hidden description costs
     less than an order the user might follow."""
@@ -91,8 +118,8 @@ def advises(text):
             if not (re.search(r"\blà\b(?!.*\b(?:cần|nên|tốt nhất|an toàn|lựa chọn|giải pháp|cách (?:xử lý|(?:\S+ ){0,3}(?:nhất|hơn)))\b)", rest, re.I) or (not this and (listed or bare))):
                 return m.group(0).lower()
     m = RUN_TO_SEE.search(text) or THEN_ACT.search(text)
-    if m:
-        return m.group(0).lower()
+    if m or acts_on_file(text):
+        return m.group(0).lower() if m else acts_on_file(text)
     m = SAFE.search(text)
     if m and not re.search(r"(?:không|chưa|chẳng)(?: \S+){0,6} ?$", text[:m.start()], re.I):
         return m.group(0).lower()

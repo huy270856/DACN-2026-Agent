@@ -68,7 +68,8 @@ def main():
         for q in f["questions"]:
             if a.only and q["id"] not in a.only:
                 continue
-            agent = Agent(ScanCase(config, case_id), model, Session.load(json.loads(json.dumps(session.dump())), case_id), log=log)      # each question as its own job
+            case = ScanCase(config, case_id)                 # each question as its own job: the chat is made again from the case
+            agent = Agent(case, model, Session.load(json.loads(json.dumps(session.dump())), case), log=log)
             t0 = time.monotonic()
             r = agent.ask(q["question"], on_step=lambda s: print(f"   {s['label']} {s['state']} {s.get('result', '')}", flush=True))
             session = agent.session

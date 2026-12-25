@@ -199,6 +199,17 @@ def code_view_status(config, case_id):
     return code_view_tool.read_status(config, case_id)
 
 
+def file_chat(config):
+    """TASK 28: the research chat about one scanned file. Off until the user turns it on; one process per question."""
+    from dacn.file_chat.jobs import FileChat
+    return FileChat(config)
+
+
+def file_chat_refused():
+    from dacn.file_chat.jobs import ChatRefused
+    return ChatRefused
+
+
 def code_view_committed(state):
     from investigation_v4 import code_view_tool
     return code_view_tool.committed_view(state)

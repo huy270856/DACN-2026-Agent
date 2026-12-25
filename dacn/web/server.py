@@ -37,6 +37,7 @@ _REPORT = re.compile(r"/api/v1/files/([A-Za-z0-9-]{1,64})/report")
 _JOB = re.compile(r"/api/v1/jobs/([A-Za-z0-9-]{1,64})")
 _INVESTIGATE = re.compile(r"/api/v1/cases/([A-Za-z0-9-]{1,64})/investigate")
 _CODE_VIEW = re.compile(r"/api/v2/files/(SCAN-[0-9a-f]{16})/code-view")
+_FILE_CHAT = re.compile(r"/api/v2/files/(SCAN-[0-9a-f]{16})/file-chat")
 _USER_JOB = re.compile(r"/api/v2/jobs/(UJOB-[0-9a-f]{32})")
 
 
@@ -157,6 +158,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/v2/lab":return self._json(200,api.lab_view())
         if m := _USER_JOB.fullmatch(path):
             return self._json(200, api.user_job_views(m.group(1)))
+        if path == "/api/v2/file-chat/setting":
+            return self._json(200, api.file_chat_setting())
+        if m := _FILE_CHAT.fullmatch(path):
+            return self._json(200, api.file_chat_view(m.group(1)))
         if m := _CODE_VIEW.fullmatch(path):
             return self._json(200, api.code_view(m.group(1)))
         if m := _FILE.fullmatch(path):
@@ -183,7 +188,9 @@ class Handler(BaseHTTPRequestHandler):
                    "/api/v2/quarantine/restore":"quarantine_restore","/api/v2/lab/request":"lab_request","/api/v2/lab/perform":"lab_perform","/api/v2/lab/recovery":"lab_recovery","/api/v2/lab/deliver":"lab_deliver",
                    "/api/v2/scans/delete":"scans_delete","/api/v2/jobs/clear":"jobs_clear",
                    "/api/v2/quarantine/delete":"quarantine_delete","/api/v2/quarantine/retention":"quarantine_retention",
-                   "/api/v2/code-view":"code_view"}.get(path)
+                   "/api/v2/code-view":"code_view",
+                   "/api/v2/file-chat/setting":"chat_setting","/api/v2/file-chat/ask":"chat_ask",
+                   "/api/v2/file-chat/cancel":"chat_cancel","/api/v2/file-chat/feedback":"chat_feedback"}.get(path)
         if not m and command is None:
             raise ApiError(404, "NOT_FOUND", "Không có thao tác này.")
         if not secrets.compare_digest(self.headers.get(TOKEN_HEADER, "").encode("utf-8", "replace"), self.server.token.encode()):

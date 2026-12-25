@@ -1,20 +1,20 @@
-"""The research AI for one scanned file (`file-chat-agent-v3`): say what is missing, pick a tool, read the result, say again,
+"""The research AI for one scanned file (`file-chat-agent-v5`): say what is missing, pick a tool, read the result, say again,
 then write; code checks every sentence.
 
 The SLM chooses the tool and the value. Code owns the rest: which tools are offered, the budget, repeats, what counts as
 evidence, what the user may read. The SLM cannot change the detector result, act on the file, or give a path.
 """
 import difflib
-import math
 import re
 import time
 import uuid
-from collections import Counter
+from datetime import datetime, timezone
 
 from . import cards as K, case_tools as CT, model as M, prompts as P, render as R, text as X
+from .cards import nearest, words
+from .session import VERSION as S_VERSION, Session, number
 
-VERSION = "file-chat-agent-v4"
-SESSION_VERSION = "file-chat-session-v1"
+VERSION = "file-chat-agent-v5"
 MAX_STEPS, PAST_STEPS = 6, 2                                 # tool steps for one question; for a question about what already happened
 MAX_SECONDS, WRITE_SECONDS = 300, 45                         # for one question; kept back for writing the answer
 STEP_TOKENS, WRITE_TOKENS = 400, 1100
@@ -48,35 +48,6 @@ def publisher_gap(question, gap):
     return bool(ASKS_PUBLISHER.search(question) and _PUBLISHER.search(gap)) and not _MORE.search(gap) and not _OTHER.search(gap)
 
 
-class Session:
-    """What this chat already knows about one file. dump/load: every question may run in its own process."""
-
-    def __init__(self, case_id=""):
-        self.case_id, self.observations, self.turns, self.broken, self.failed, self.readable = case_id, [], [], {}, {}, []
-
-    def dump(self):
-        return {"version": SESSION_VERSION, "case_id": self.case_id, "observations": self.observations, "turns": self.turns, "broken": self.broken, "failed": self.failed, "readable": self.readable}
-
-    @classmethod
-    def load(cls, data, case_id):
-        if data.get("version") != SESSION_VERSION or data.get("case_id") != case_id:
-            raise ValueError("this session belongs to another case or version")
-        s = cls(case_id)
-        s.observations, s.turns, s.broken, s.failed, s.readable = data["observations"], data["turns"], data["broken"], data["failed"], data["readable"]
-        return s
-
-
-def nearest(cards, *texts, most=8):
-    """Cards that share the most telling word pairs with the question or the gap. Vietnamese words are mostly two syllables, and a
-    pair that stands in many cards tells little. Only an order of reading; it decides nothing about what is true."""
-    pairs = lambda t: set(zip(w := words(t).split(), w[1:]))  # noqa: E731
-    have, want = {i: pairs(c["text"]) for i, c in cards.items() if c.get("obs") and c["kind"] != "UNEXPLAINED"}, set().union(*map(pairs, texts))
-    count = Counter(p for ps in have.values() for p in ps & want)
-    score = {i: sum(math.log(1 + len(have) / count[p]) for p in ps & want) for i, ps in have.items()}
-    best = max(score.values(), default=0)
-    return sorted((i for i, s in score.items() if s > 0 and s >= 0.5 * best), key=lambda i: -score[i])[:most]
-
-
 def fit(cards, now, room, where, near=()):
     """The cards that fit into `room` characters: the file, the detector and the cards near to the question first, then the first
     lines of every result, results of this question and newer results before older ones. A card is shown whole or not at all. -> (cards in their order, left out)"""
@@ -94,10 +65,6 @@ def fit(cards, now, room, where, near=()):
             keep.add(i)
             means |= set(extra)
     return {i: c for i, c in cards.items() if i in keep}, len(cards) - len(keep)
-
-
-def words(text):
-    return " ".join(re.findall(r"\w+", text.lower()))
 
 
 def alike(a, b):
@@ -120,8 +87,8 @@ class Agent:
 
     def offered(self, blocked):
         """Tools that can still add something: not broken for this file, not used up, enough time left"""
-        used = {o["tool"] for o in self.session.observations}
-        out = [t for t in P.TOOLS if t in self.case.tools() and t not in self.session.broken and t not in blocked and not (t in CT.NO_VALUE and t in used)]
+        used, usable = {o["tool"] for o in self.session.observations}, self.case.tools()
+        out = [t for t in P.TOOLS if t in usable and t not in self.session.broken and t not in blocked and not (t in CT.NO_VALUE and t in used)]
         if "read_function" in out and not self._unread():
             out.remove("read_function")
         if "deep_code" in out and not self.case.code_ready() and self.left() - WRITE_SECONDS < CT.MIN_CODE_SECONDS:
@@ -209,16 +176,12 @@ class Agent:
                 s.failed[tool] = s.failed.get(tool, 0) + 1
             if exc.broken or s.failed.get(tool, 0) >= MAX_FAILED:
                 s.broken[tool] = exc.code
-            again = exc.code == "REPEATED" and any(r["tool"] == tool and r.get("result") == "REPEATED" for r in self.steps)
+            again = exc.code in ("REPEATED", "STORED_ONLY") and any(r["tool"] == tool and r.get("result") == exc.code for r in self.steps)
             if again or exc.failed or "TIMEOUT" in exc.code: # the first repeat may still lead to another value
                 blocked.add(tool)                            # for this question only
             row.update(result=exc.code, message=str(exc), failed=exc.failed or exc.broken, seconds=round(self.clock() - t0, 2))
             return row
-        o = {"id": f"O{len(s.observations) + 1}", "tool": tool, "value": value, "scope": got["scope"], "matched": got["matched"], "terms": got["terms"], "managed": got.get("managed", False),
-             "evidence_id": got["evidence_id"], "how": got["how"], "version": got["version"], "items": {}}
-        o["items"] = {f"{o['id']}.{n}": i for n, i in enumerate(got["items"], 1)}
-        s.observations.append(o)
-        s.readable = list(dict.fromkeys([*s.readable, *got.get("functions", [])]))[:60]
+        o = s.add(tool, value, got)
         if got.get("code"):
             self.code = {**got["code"], "obs": o["id"]}
         mine = {i: c for i, c in self.cards().items() if c.get("obs") == o["id"]}
@@ -272,7 +235,7 @@ class Agent:
                 step = self._step(question, self.now, done, menu, self._unread(), limit - n, push=first["missing"])
                 gap = step["missing"] or gap
             self.gap = gap
-            row = {"n": n + 1, "have": step["have"], "missing": step["missing"], "missing_cut": step["missing_cut"], "enough": step["enough"], "pushed": bool(pushed), "declared": declared, "by_code": other, "action": step["action"]}
+            row = {"n": n + 1, "have": step["have"], "missing": step["missing"], "missing_cut": step["missing_cut"], "enough": step["enough"], "pushed": bool(pushed and not other), "declared": declared, "by_code": other, "action": step["action"]}
             if step["action"] == "ask_user" and not looked():
                 self.steps.append({**row, "tool": None})
                 return "ASK_USER", gap
@@ -308,7 +271,7 @@ class Agent:
     # ------------------------------------------------------------ writing
     def _draft(self, question, gap, again=()):
         """-> ([{"kind", "text", "evidence"}], unknown codes, shown cards)"""
-        cards, previous = self.cards(), self._previous()
+        cards, previous = {i: c for i, c in self.cards().items() if c["kind"] != "DETECTOR"}, self._previous()       # code alone speaks for the detector
         near = nearest(cards, question)
         make = lambda shown, out: P.writer_prompt(question, shown, self.now, gap=gap, left_out=out, previous=previous, again=again, near=near)  # noqa: E731
         room = self.model.room(P.WRITER, WRITE_TOKENS) - len(make({}, 99)) - 80
@@ -330,7 +293,7 @@ class Agent:
         return sum(map(len, said)) >= MOSTLY * sum(map(len, mine)), any(x not in said and not R.C.OPEN.search(x) for x in mine)
 
     def _write(self, question, gap, cancel):
-        """-> (status, checks, unknown codes, shown cards, message, every version for the log). At most one rewrite."""
+        """-> (status, the sentences of the SLM, unknown codes, shown cards, message, every version for the log). At most one rewrite."""
         again, versions = (), []
         for n in range(2):
             try:
@@ -345,75 +308,68 @@ class Agent:
             same, new = self._repeats(question, checks) if kept else (False, False)
             same = same and not (n and new)                  # the second version may name known facts again to answer from them
             if kept and not same:
-                return "ANSWERED", checks, unknown, shown, "", versions
+                return "ANSWERED", rows, unknown, shown, "", versions
             why = list(dict.fromkeys(P.WHY.get(x, x) for c in checks for x in c["reasons"] if c["status"] == "DROP"))
             again = ["Nó phần lớn lặp lại câu trả lời của một câu hỏi khác. Câu hỏi này hỏi điều khác; hãy trả lời đúng điều được hỏi, hoặc nói điều gần nhất mà thẻ cho thấy."] if same else [f"Câu bị loại vì {x}." for x in why] or ["Không có câu nào."]
             if n == 1 or cancel() or self.left() < 15:
                 break
-        return "CANNOT_ANSWER", checks, unknown, shown, R.SAME if same else R.CANNOT, versions
+        return "CANNOT_ANSWER", [], unknown, shown, "SAME" if same else "CANNOT", versions
 
     # ------------------------------------------------------------ one question
     def ask(self, question, *, on_step=lambda step: None, cancel=lambda: False):
         """-> the result for the UI, see render.build"""
         question = X.clean(question)[:1000]
         self.t0, self.now, self.steps, self.calls, self.code, self.full, self.same_gap, self.last, self.gap = self.clock(), set(), [], [], None, False, 0, None, ""
-        turn_id, checks, unknown, versions, error, message = "TURN-" + uuid.uuid4().hex[:16], [], [], [], None, ""
-        status, stop, gap, shown, found = "ERROR", "MODEL_ERROR", "", {}, False
+        rows, unknown, versions, error, message, notice = [], [], [], None, "", None        # message: key of session.MESSAGES   notice: text for an end that is not stored
+        status, stop, gap, shown = "ERROR", "MODEL_ERROR", "", {}
         try:
             try:
-                stop, gap = self._investigate(question, on_step, cancel)
+                stop, gap = ("BY_CODE", "") if X.asks_reason(question) else self._investigate(question, on_step, cancel)
             except M.ModelProblem as exc:                    # a step that took too long goes on to the answer, for which time was kept
                 if exc.code != "MODEL_TIMEOUT" or not self.session.observations:
                     raise
                 stop, error = "BUDGET_TIME", exc.code
             if stop == "CANCELLED" or cancel():
-                status, stop, message = "CANCELLED", "CANCELLED", "Đã dừng theo yêu cầu."
+                status, stop = "CANCELLED", "CANCELLED"
+            elif stop == "BY_CODE":
+                status, message = "ANSWERED", "REASON"
             elif stop == "ASK_USER":
-                status, message = "ASK_USER", R.ASK_BACK
+                status, notice = "ASK_USER", R.ASK_BACK
             else:
                 on_step({"n": len(self.steps) + 1, "tool": None, "label": "Viết câu trả lời", "state": "RUNNING"})
-                status, checks, unknown, shown, message, versions = self._write(question, gap, cancel)
+                status, rows, unknown, shown, message, versions = self._write(question, gap, cancel)
                 if cancel():
-                    status, stop, message = "CANCELLED", "CANCELLED", "Đã dừng theo yêu cầu."
+                    status, stop, rows = "CANCELLED", "CANCELLED", []
         except M.ModelProblem as exc:
             error = exc.code
-            if self.session.observations:                    # what the tools read is not lost with the model
-                status, message, found = "CANNOT_ANSWER", R.NOT_WRITTEN, True
+            if cancel():
+                status, stop = "CANCELLED", "CANCELLED"
+            elif self.session.observations:                  # what the tools read is not lost with the model
+                status, message = "CANNOT_ANSWER", "NOT_WRITTEN"
             else:
-                status, stop, message = "ERROR", "MODEL_ERROR", str(exc)
+                status, stop, notice = "ERROR", "MODEL_ERROR", str(exc)
         except Exception as exc:                             # a defect must end this question with an honest message and a log row, not a lost job
-            status, stop, error, message, checks = "ERROR", "INTERNAL_ERROR", f"INTERNAL_{type(exc).__name__}", R.DEFECT, []
-        rest = {"turn_id": turn_id, "question": question, "alerted": self.case.alerted, "context_full": self.full, "model": {"name": self.model.name, "digest": self.model.digest[:12]}}
+            status, stop, error, notice, rows = "ERROR", "INTERNAL_ERROR", f"INTERNAL_{type(exc).__name__}", R.DEFECT, []
+        notice = "Đã dừng theo yêu cầu." if status == "CANCELLED" else notice
+        lost = [] if stop == "BY_CODE" else self.case.lost()
+        turn = {"id": "TURN-" + uuid.uuid4().hex[:16], "at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "question": question, "status": status, "stop": stop, "message": message, "gap": gap, "unknown": unknown,
+                "rows": rows, "shown": list(shown), "last": max((number(o["id"]) for o in self.session.observations), default=0), "now": sorted(self.now, key=number),
+                "broken": list(dict.fromkeys([*lost, *(r["tool"] for r in self.steps if r["tool"] and (r.get("failed") or r["tool"] in self.session.broken))])),
+                "steps": [{"n": r["n"], "tool": r["tool"], "value": r.get("value", ""), "result": r.get("result", ""), "added": r.get("added", 0), "seconds": r.get("seconds", 0.0), "by_code": bool(r.get("by_code")),
+                           "enough": r["action"] == "answer" and r["enough"] == "YES", "observation": r.get("observation")} for r in self.steps],
+                "context_full": self.full, "stored_only": self.case.stored_only, "model": {"name": self.model.name, "digest": self.model.digest[:12]}, "seconds": round(self.clock() - self.t0, 1)}
         cards = {}
         try:
             cards = self.cards()
-            technical = {i: {"raw": x["raw"], "evidence_id": o["evidence_id"], "tool": o["tool"]} for o in self.session.observations for i, x in o["items"].items() if isinstance(x, dict) and "raw" in x}
-            broken = list(dict.fromkeys(r["tool"] for r in self.steps if r["tool"] and (r.get("failed") or r["tool"] in self.session.broken)))
-            result = R.build(status=status, steps=[self._public(r) for r in self.steps], stop=stop, cards=cards, checks=checks, unknown=unknown,
-                             gap=R.gap_text(gap, cards, question) if status in ("ANSWERED", "CANNOT_ANSWER") else "", now=self.now, broken=broken, technical=technical,
-                             seconds=round(self.clock() - self.t0, 1), notice=message, found=self._found(cards, question) if found else (), **rest)
+            result = self.session.keep(turn, self.info, self.case.alerted) if status in ("ANSWERED", "CANNOT_ANSWER") else self.session.view(turn, self.info, self.case.alerted, notice)
         except Exception as exc:
             status, stop, error = "ERROR", "INTERNAL_ERROR", f"INTERNAL_{type(exc).__name__}"
-            result = R.build(status=status, steps=[], stop=stop, cards=K.build(self.info, self.case.alerted, []), checks=[], unknown=[], gap="", now=set(), broken=[], technical={},
-                             seconds=round(self.clock() - self.t0, 1), notice=R.DEFECT, **rest)
-        if status in ("ANSWERED", "CANNOT_ANSWER"):
-            self.session.turns.append({"id": turn_id, "question": question, "answer": " ".join(s["text"] for s in result["answer"]), "sentences": [s["text"] for s in result["answer"]]})
+            turn.update(status=status, stop=stop, rows=[], gap="", unknown=[], shown=[], last=0, now=[], broken=[], steps=[])
+            result = self.session.view(turn, self.info, self.case.alerted, R.DEFECT)
         if self.log:
             self.log.write("turn", {
-                "case_id": self.session.case_id, "turn_id": turn_id, "question": question, "status": status, "stop": stop, "error": error, "steps": self.steps, "gap": gap, "cards_shown": list(shown),
-                "bad_items": [i for c in cards.values() if c.get("bad") for i in c["items"]], "context_full": self.full, "versions_checked": versions, "unknown": unknown,
+                "case_id": self.session.case_id, "turn_id": turn["id"], "question": question, "status": status, "stop": stop, "error": error, "steps": self.steps, "gap": gap, "cards_shown": list(shown),
+                "bad_items": [i for c in cards.values() if c.get("bad") for i in c["items"]], "context_full": self.full, "stored_only": turn["stored_only"], "versions_checked": versions, "unknown": unknown,
                 "answer": [s["text"] for s in result["answer"]], "message": result["message"], "model_calls": self.calls, "seconds": result["seconds"], "model": self.model.name, "model_digest": self.model.digest,
-                "versions": {"agent": VERSION, "step": P.STEP_VERSION, "writer": P.WRITER_VERSION, "cards": K.VERSION, "check": R.C.VERSION, "result": R.VERSION, "case_tools": CT.VERSION}})
+                "versions": {"agent": VERSION, "step": P.STEP_VERSION, "writer": P.WRITER_VERSION, "cards": K.VERSION, "check": R.C.VERSION, "result": R.VERSION, "case_tools": CT.VERSION, "session": S_VERSION}})
         return result
-
-    def _found(self, cards, question):
-        """The cards to show when there is no answer: near to the question first, then what was read for it"""
-        good = {i for i, c in cards.items() if c.get("obs") and c["kind"] not in ("UNEXPLAINED", "WITHHELD", "NOT_SEEN")}
-        return [i for i in dict.fromkeys([*nearest(cards, question), *(i for i, c in cards.items() if c.get("obs") in self.now)]) if i in good][:R.MAX_BASIS]
-
-    @staticmethod
-    def _public(r):
-        """One step for the UI: what was looked at and what it gave"""
-        t = r["tool"]
-        return {"n": r["n"], "tool": t, "label": R.TOOL_VI[t] if t else R.STOPPED["ENOUGH"] if r["action"] == "answer" and r["enough"] == "YES" else "Dừng tìm", "value": r.get("value", "") if t else "",
-                "result": r.get("result", ""), "added": r.get("added", 0), "message": r.get("message", ""), "scope": r.get("scope", ""), "by_code": bool(r.get("by_code")), "seconds": r.get("seconds", 0.0), "evidence_id": r.get("evidence_id"), "cards": r.get("cards", [])}

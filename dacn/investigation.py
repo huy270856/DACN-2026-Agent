@@ -154,7 +154,7 @@ def _tool_spec(provider: Dict[str, Any], det: Optional[Dict[str, Any]] = None) -
 
 def build_detector_backend(config: AppConfig, manifest: Optional[Dict[str, Any]] = None, *, include_imports=False,
                            include_imports_table=False, include_structure=False, source_format="RAW_PE",
-                           evidence_tools=(), original_path=None):
+                           evidence_tools=(), original_path=None, file_chat_tools=()):
     """Assemble D2/D3/D4/D5/D7/D8/D9 with the REAL detector as the only tool.
 
     Windows-only (imports the D5 executor). The model artifact, its digest, id and
@@ -236,10 +236,21 @@ def build_detector_backend(config: AppConfig, manifest: Optional[Dict[str, Any]]
             ev_spec = ET.install(tid, registry, installation, original_path=original_path)
             identities.add((ev_spec["tool_id"], ev_spec["tool_version"], ev_spec["provider"]["id"]))
             adapters[ev_spec["tool_id"]] = ET.from_execution_for(tid)
-    policy = PolicyEngine(PolicyConfig(
-        tool_allowlist=frozenset(identities),
-        budget_caps={"timeout_ms": 120000, "max_output_bytes": 262144,
-                     "max_artifact_bytes": 1048576, "max_concurrency": 1}))
+    caps, scratch = {"timeout_ms": 120000, "max_output_bytes": 262144, "max_artifact_bytes": 1048576, "max_concurrency": 1}, set()
+    for tid in file_chat_tools:
+        # TASK 28 opt-in: explicit D4 allowlist entry per analyzer of the file research AI (RAW_PE only). Only the Ghidra one
+        # may write to its scratch folder and gets its longer time; a backend without it keeps the caps above.
+        if source_format != "RAW_PE":
+            raise ValueError("TASK 28 tools require a RAW_PE target")
+        from dacn.file_chat.tools import install as FC
+        fc_spec = FC.install(tid, registry, installation)
+        identity = (fc_spec["tool_id"], fc_spec["tool_version"], fc_spec["provider"]["id"])
+        identities.add(identity)
+        adapters[tid] = FC.from_execution_for(tid)
+        if tid == FC.CODE:
+            scratch.add(identity)
+            caps = {k: max(v, FC.LIMITS[tid][k]) for k, v in caps.items()}
+    policy = PolicyEngine(PolicyConfig(tool_allowlist=frozenset(identities), budget_caps=caps, scratch_write_tools=frozenset(scratch)))
     normalizer = partial(pe_prediction_result_from_execution,
                          expected_model_id=model_id, expected_model_sha256=model_sha)
     orch = Orchestrator(registry=registry, policy=policy,

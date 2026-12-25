@@ -162,7 +162,9 @@ def test_web_layer_imports_no_core_write_or_analyzer_code():
                # TASK 20: permanent delete + quarantine retention, through dacn.commands (never dacn.mvp in web code)
                "quarantine_delete", "quarantine_retention", "set_quarantine_retention", "purge_expired_quarantine",
                "journal_retention_run",
-            "code_view_run", "code_view_status", "code_view_committed"}
+            "code_view_run", "code_view_status", "code_view_committed",
+               # TASK 28: the research chat, through dacn.commands (never dacn.file_chat in web code)
+               "file_chat", "file_chat_refused"}
     local = {p.stem for p in WEB.glob("*.py")}
     for p in WEB.glob("*.py"):
         for name in _imports(p):
