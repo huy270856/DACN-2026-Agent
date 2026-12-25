@@ -36,6 +36,15 @@ def asks_reason(question):
     return any(re.search(_WHY, x, re.I) and _ALERT.search(x) for x in re.split(r"[.;?!](?=\s|$)|\n", question))        # not at the dot of "steam.exe"
 
 
+# The name, folder, size or download of the chosen file is asked for. "Nó có tải gì từ mạng về không?" is about the program.
+CHOSEN = re.compile(rf"\b(?:nằm|{_THIS}(?: (?:đang|được))* (?:để|lưu|đặt|ở)) (?:ở |trong )?(?:đâu|chỗ nào|thư mục|ổ (?:đĩa )?nào)|\btên (?:của )?(?:{_THIS}|file|gì)\b|\b(?:đổi|đặt) tên\b|dung lượng|kích thước|\bnặng\b|bao nhiêu (?:mb|kb|gb|byte)|"
+                    rf"\b(?:được|bị)(?: \w+)? tải (?:về|từ|xuống)|\b(?:tôi|mình|tớ|em|anh|chị)(?: \w+)? tải\b|\b(?:file|tệp|tập tin)(?: này| đó)?(?: (?:có phải|là|có|đã|mới|vừa))* tải (?:(?:về|xuống) )?từ\b|\b{_THIS}(?: \w+)? (?:từ|ở) đâu (?:ra|đến|tới|chui)|dấu tải", re.I)
+
+
+def about_chosen(question):
+    return bool(CHOSEN.search(question))
+
+
 def happened(question):
     return bool(HAPPENED.search(OURS.sub(" ", question)))
 

@@ -1,14 +1,15 @@
-"""What the SLM is asked, and the JSON it may answer with (`step-v4`, `writer-v3`).
+"""What the SLM is asked, and the JSON it may answer with (`step-v5`, `writer-v4`).
 
 A step answers in this order: which cards speak of the question, what is still missing, whether it is enough, then the action. A small
 model that must write its answer first no longer notices that something is missing (E2), so the gap comes before the action. A model
 that must name a gap first invents one although a card in front of it holds the answer, so it points at the cards before the gap (v4).
+v5 and writer-v4 add the wish of the user to look further at a question that has an answer.
 Every prompt is built anew from the cards; nothing of an earlier model output is fed back except the short gap statement.
 """
 from . import cards as K, text as X
 
-VERSION = "file-chat-prompts-v4"
-STEP_VERSION, WRITER_VERSION = "step-v4", "writer-v3"
+VERSION = "file-chat-prompts-v5"
+STEP_VERSION, WRITER_VERSION = "step-v5", "writer-v4"
 MAX_HAVE = 3
 GAP_CHARS, SENTENCE_CHARS, VALUE_CHARS = 300, 500, 120
 
@@ -95,7 +96,7 @@ WHY = {"NO_EVIDENCE": "không ghi thẻ nào đỡ cho câu", "NAME": "có tên 
        "CERT_DESTINATION": "coi địa chỉ của bên cấp chứng thư là nơi chương trình kết nối", "ISSUER": "coi bên cấp chứng thư là bên làm ra file",
        "DETECTOR": "nói về kết quả của bộ phát hiện hay lần quét, phần đó ứng dụng tự ghi", "SELF_BEHAVIOUR": "suy ra file làm gì từ tên hoặc mô tả tự khai",
        "DECLARED_BEHAVIOUR": "gộp tên hoặc mô tả tự khai với việc chương trình làm, mà file không khai việc đó",
-       "SELF_SOURCE": "ghi là tự khai trong khi thẻ được dẫn không phải lời tự khai", "FILE_TEXT": "chép chữ của file mà không đặt trong « »", "SECOND_INFERENCE": "có quá một câu suy đoán"}
+       "OFF_TOPIC": "chỉ nói tên, chỗ nằm hoặc dấu tải về của file, không trả lời điều được hỏi", "SELF_SOURCE": "ghi là tự khai trong khi thẻ được dẫn không phải lời tự khai", "FILE_TEXT": "chép chữ của file mà không đặt trong « »", "SECOND_INFERENCE": "có quá một câu suy đoán"}
 
 
 def step_schema(menu, ends, unread=(), tried=None, shown=()):
@@ -147,9 +148,10 @@ def code_block(code):
     return ["", f"Mã của {code['id']}, do công cụ dựng lại, có thể sai chi tiết:", "<MA_TRONG_FILE>", *rows, "</MA_TRONG_FILE>"]
 
 
-def step_prompt(question, cards, now, *, done, menu, readable, left, left_out=0, code=None, previous=None, push=None, tried=None, same_gap=0, declared=False, last=None, past=False, near=()):
+def step_prompt(question, cards, now, *, done, menu, readable, left, left_out=0, code=None, previous=None, push=None, tried=None, same_gap=0, declared=False, last=None, past=False, near=(), deeper=False):
     """done: one line per step already made   menu: tools that can still be used   tried: tool -> values already used in this chat
-    declared: the SLM wanted to answer from self-declared cards only
+    declared: the SLM wanted to answer from self-declared cards, or from the name and folder of the file, only
+    deeper: the user has read an answer to this very question and wants more; nothing was looked at for it yet
     same_gap: how often in a row the SLM named the same gap although a tool ran in between   push: the gap that the SLM just named, when it
     wanted to answer although a useful-looking tool was never tried"""
     text = _table(cards, now, True, left_out, last, near) + (code_block(code) if code else []) + _previous(previous)
@@ -157,26 +159,30 @@ def step_prompt(question, cards, now, *, done, menu, readable, left, left_out=0,
     text += ["", f"Việc có thể làm tiếp (còn {left} bước):", *(f"- {t}: {TOOLS[t]}" + (f" ĐÃ XEM value {', '.join(repr(v) if v else 'rỗng' for v in tried[t])}; muốn dùng lại phải đưa value khác." if (tried or {}).get(t) else "") for t in menu)]
     if "read_function" in menu:
         text.append("Phần mã đọc được: " + ", ".join(readable))
-    text += [f"- {k}: {v}" for k, v in END.items() if not (push is not None and k == "answer")]
+    text += [f"- {k}: {v}" for k, v in END.items() if not (push is not None and k == "answer" or deeper and k != "no_useful_tool")]
     if past:
         text += ["", "Câu này hỏi việc đã xảy ra. Công cụ chỉ đọc file nên không cho biết việc đó; nhiều nhất chỉ cho biết file có phần để làm việc đó hay không."]
     if same_gap > 1 and push is None:
         text += ["", f"Đã {same_gap} lần xem mà điều bạn nói còn thiếu vẫn như cũ. Nếu công cụ còn lại không thể cho biết đúng điều đó thì dừng: answer hoặc no_useful_tool."]
     if declared:
-        text += ["", "Các thẻ bạn vừa chỉ ra đều là lời file tự khai. Nếu câu hỏi chỉ hỏi file tự khai điều gì thì answer. Nếu câu hỏi hỏi chương trình làm gì hay dùng để làm gì thì lời tự khai chưa đủ, hãy chọn một công cụ xem nội dung file."]
+        text += ["", "Các thẻ bạn vừa chỉ ra chỉ là lời file tự khai, hoặc tên và chỗ nằm của file. Nếu câu hỏi chỉ hỏi file tự khai điều gì thì answer. Nếu câu hỏi hỏi chương trình làm gì hay dùng để làm gì thì lời tự khai chưa đủ, hãy chọn một công cụ xem nội dung file."]
+    if deeper:
+        text += ["", "Người dùng đã đọc câu trả lời trước cho chính câu hỏi này và muốn xem kỹ hơn. Hãy chọn công cụ có thể cho biết thêm về đúng điều được hỏi, kể cả khi các thẻ đã trả lời được phần chính. Nếu không công cụ nào cho biết thêm được thì chọn no_useful_tool."]
     if push is not None:
         text += ["", (f"Bạn vừa nói còn thiếu: {push}" if push else "Bạn vừa nói các thẻ chưa đủ để trả lời.") + " Trong các công cụ trên còn cái chưa dùng. Hãy chọn công cụ có thể cho biết điều đó; nếu thật sự không cái nào giúp được thì chọn no_useful_tool."]
     return "\n".join([*text, "", f"CÂU HỎI CẦN TRẢ LỜI: {X.clean(question)}"])
 
 
-def writer_prompt(question, cards, now, *, gap="", left_out=0, previous=None, again=(), near=()):
-    """again: why the first version was not used"""
+def writer_prompt(question, cards, now, *, gap="", left_out=0, previous=None, again=(), near=(), deeper=False):
+    """again: why the first version was not used   deeper: `previous` is an answer to this very question"""
     text = _table(cards, now, False, left_out, None, near)
     means = list(dict.fromkeys(m for c in cards.values() for m in c["means"]))
     text[-1:-1] = ["Nghĩa chung của các nhóm chức năng có trong thẻ:", *("- " + m for m in means)] if means else []
     text += _previous(previous)
     if gap:
         text += ["", f"Điều bạn thấy còn thiếu khi tìm: {gap} Đừng đoán phần này; chọn mục unknown phù hợp."]
+    if deeper:
+        text += ["", "Người dùng đã đọc câu trả lời trên cho chính câu hỏi này và muốn biết thêm. Hãy viết điều mới mà các thẻ tìm riêng cho câu hỏi này cho thấy, đừng viết lại điều đã đọc."]
     if again:
         text += ["", "Bản viết trước không dùng được:", *("- " + x for x in again), "Hãy viết lại, tránh các lỗi đó."]
     return "\n".join([*text, "", f"CÂU HỎI CẦN TRẢ LỜI: {X.clean(question)}"])

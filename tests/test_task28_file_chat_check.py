@@ -169,6 +169,10 @@ def test_survives(text, ids):
     assert r["status"] != "DROP", r
 
 
+def test_no_comma_is_left_where_the_number_of_a_card_stood():
+    assert check("File này có phần để xóa một file, theo thẻ [O4.1].", "O4.1")["text"] == "File này có phần để xóa một file."
+
+
 def test_limits_are_added_once():
     r = check("Chương trình gửi dữ liệu tới máy chủ web.", "O4.1", kind="INFERENCE")
     assert r["text"] == "Có vẻ chương trình gửi dữ liệu tới máy chủ web." and r["reasons"] == ["INFERENCE"]

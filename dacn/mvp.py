@@ -1181,7 +1181,7 @@ _COL_RE = re.compile(r"COL-[0-9a-f]{32}")
 _REPORT_RE = re.compile(r"(CASE-[0-9a-f]{32})-v5-[0-9a-f]{8}\.(json|md)")
 _ACTIVE_JOB = ("QUEUED", "RUNNING", "STOPPING")
 REASON_VI = {"QUARANTINE_ACTIVE": "Có yêu cầu cách ly đang chờ hoặc file đang trong kho cách ly. Hãy Khôi phục hoặc Xóa vĩnh viễn trước.",
-             "JOB_RUNNING": "Đang có tác vụ quét hoặc AI chạy. Hãy chờ xong.",
+             "JOB_RUNNING": "Đang có tác vụ quét hoặc AI chạy. Hãy chờ xong, hoặc dừng câu hỏi ở phần «Trợ lý AI» của file đó.",
              "CASE_LOCKED": "Hồ sơ đang được ghi.",
              "REQUESTS_UNREADABLE": "Không đọc được danh sách yêu cầu cách ly nên không xóa.",
              "LAB_BLOCK_ACTIVE": "File đang bị chặn trong môi trường lab. Hãy gỡ chặn trước.",
@@ -1328,6 +1328,7 @@ def _delete_case_data(config, cid, cases_dir, cols_dir, arts_dir, reports_dir) -
             if m and m.group(1) == cid:
                 _remove(_contained(reports_dir, f.name, _REPORT_RE))
     _remove(case_dir)
+    _remove(_contained(_home_dir(config, "file_chat") / "cases", cid, cm.CASE_RE))   # once more, for what a question that just ended wrote meanwhile
 
 
 def delete_scans(config, scan_ids: Optional[List[str]] = None, *, all: bool = False, busy_cases=()) -> Dict[str, Any]:

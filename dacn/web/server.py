@@ -190,6 +190,7 @@ class Handler(BaseHTTPRequestHandler):
                    "/api/v2/quarantine/delete":"quarantine_delete","/api/v2/quarantine/retention":"quarantine_retention",
                    "/api/v2/code-view":"code_view",
                    "/api/v2/file-chat/setting":"chat_setting","/api/v2/file-chat/ask":"chat_ask",
+                   "/api/v2/file-chat/deeper":"chat_deeper","/api/v2/file-chat/retry-code":"chat_retry_code",
                    "/api/v2/file-chat/cancel":"chat_cancel","/api/v2/file-chat/feedback":"chat_feedback"}.get(path)
         if not m and command is None:
             raise ApiError(404, "NOT_FOUND", "Không có thao tác này.")

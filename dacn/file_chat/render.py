@@ -1,4 +1,4 @@
-"""One finished question -> plain data for the UI, and the same as text (`file-chat-result-v2`).
+"""One finished question -> plain data for the UI, and the same as text (`file-chat-result-v3`).
 
 Code writes everything except the sentences that passed the check. Nothing here is a verdict: the detector line comes from
 the detector, and the advice from the policy.
@@ -6,13 +6,16 @@ the detector, and the advice from the policy.
 import difflib
 import re
 
-from . import check as C, policy_text as POLICY, prompts as P, text as X
+from . import cards as K, check as C, policy_text as POLICY, prompts as P, text as X
 
-VERSION = "file-chat-result-v2"      # v2: "ai_note", "at", "stored_only"; on an alerted file the detector line leads every answer; stop code BY_CODE
+VERSION = "file-chat-result-v3"      # v3: "deeper", "gap" (the one line in "unknown" that the SLM wrote), "looked_for" of a step, messages NO_MEMORY and NOTHING_MORE
+#                                      v2: "ai_note", "at", "stored_only"; on an alerted file the detector line leads every answer; stop code BY_CODE
 MAX_MEANS, MAX_NOT_SEEN, MAX_BASIS, SAME_AS_QUESTION = 2, 3, 6, 0.8
 NO_GUARANTEE = "Ứng dụng chỉ đọc file, không chạy file, nên không bảo đảm được file an toàn hay độc hại."
 CANNOT = "Chưa trả lời được câu này từ những gì đã đọc trong file."
 NOT_WRITTEN = "AI chưa viết được câu trả lời, vì model trên máy này quá chậm hoặc bị lỗi. Dưới đây là những gì công cụ đã đọc được trong file."
+NO_MEMORY = "AI chưa viết được câu trả lời, vì máy không đủ bộ nhớ trống. Hãy đóng bớt chương trình đang mở rồi hỏi lại. Dưới đây là những gì công cụ đã đọc được trong file."
+NOTHING_MORE = "Đã thử xem kỹ hơn nhưng không tìm thêm được gì mới cho câu này. Câu trả lời ở trên vẫn là những gì AI biết được từ file."
 DEFECT = "Có lỗi trong ứng dụng nên chưa trả lời được câu này."
 SAME = "Chưa trả lời được câu này: AI phần lớn chỉ lặp lại câu trả lời của một câu hỏi trước."
 ASK_BACK = ("AI chưa hiểu rõ câu hỏi. Bạn nói cụ thể hơn giúp: bạn muốn biết file này dùng để làm gì, của ai, có thể làm việc gì "
@@ -23,7 +26,7 @@ REASON = ("Bộ phát hiện chấm một điểm chung từ rất nhiều đặ
 AI_NOTE = "Phần trả lời dưới đây do AI viết từ nội dung file. Đó không phải kết quả quét và không làm thay đổi cảnh báo ở trên."
 STOPPED = {"BY_CODE": "Ứng dụng tự trả lời câu này, không dùng AI.", "ENOUGH": "Đã đủ bằng chứng để trả lời.", "BUDGET_STEPS": "Đã hết số lần xem cho một câu hỏi.", "BUDGET_TIME": "Đã hết thời gian cho một câu hỏi.",
            "NO_TOOL_LEFT": "Không còn công cụ nào dùng được cho file này.", "ANSWERED_WITH_GAP": "AI trả lời dù còn thiếu, sau khi đã được nhắc.", "CANCELLED": "Người dùng đã dừng.",
-           "ASK_USER": "Câu hỏi chưa rõ.", "MODEL_ERROR": "Model trên máy này không trả lời được.", "INTERNAL_ERROR": "Có lỗi trong ứng dụng.", "PUBLISHER_UNVERIFIED": "Dừng tìm vì file chỉ cho biết tên tự khai và tên người ký; không công cụ nào xác minh được ai thật sự phát hành.", "OTHER": "AI cho rằng không còn công cụ nào giúp được.",
+           "ASK_USER": "Câu hỏi chưa rõ.", "MODEL_ERROR": "Model trên máy này không trả lời được.", "MODEL_NO_MEMORY": "Máy không đủ bộ nhớ trống để chạy AI.", "INTERNAL_ERROR": "Có lỗi trong ứng dụng.", "PUBLISHER_UNVERIFIED": "Dừng tìm vì file chỉ cho biết tên tự khai và tên người ký; không công cụ nào xác minh được ai thật sự phát hành.", "OTHER": "AI cho rằng không còn công cụ nào giúp được.",
            **{k: f"AI dừng vì {v}." for k, v in P.STOP.items()}}
 TOOL_VI = {"imports": "Xem các chức năng Windows mà file khai báo", "strings": "Tìm chữ trong file", "structure": "Xem cấu trúc file", "signature": "Kiểm tra chữ ký số", "version": "Đọc phần file tự giới thiệu",
            "deep_code": "Đọc mã bên trong file", "read_function": "Đọc kỹ một phần mã"}
@@ -38,6 +41,19 @@ STEP_TEXT = {"REPEATED": "Đã xem rồi nên không chạy lại.", "STORED_ONL
 def step_text(code):
     """Why a step gave nothing, in words of code"""
     return STEP_TEXT.get(code, "Công cụ chưa kịp xong trong thời gian cho phép." if "TIMEOUT" in code else "Công cụ không cho kết quả với file này.")
+
+
+def detector_line(alerted):
+    return K.detector_card(alerted)["text"] + "."
+
+
+def looked_for(tool, value):
+    """What the SLM searched for, for the user: words between « », kinds of text by their name, no address and no number of a function"""
+    if tool not in ("imports", "strings") or not value or X.orders(value):
+        return ""
+    m = re.search(r"(.*?) ?trang (\d+)$", value)
+    words = [K.CATEGORY.get(w.upper()) or X.quote(w, 60) for w in (m.group(1) if m else value).split(", ") if w.strip()]
+    return ", ".join(words) + (f"{' (' if words else ''}phần {m.group(2)}{')' if words else ''}" if m else "")
 
 
 def advice(alerted):
@@ -75,7 +91,7 @@ def _card(i, c):
     return {"id": i, "kind": c["kind"], "text": c["text"], "note": c["note"]}
 
 
-def build(*, turn_id, question, status, steps, stop, cards, checks, unknown, gap, now, broken, alerted, technical, model, seconds, at="", notice="", context_full=False, stored_only=None, found=()):
+def build(*, turn_id, question, status, steps, stop, cards, checks, unknown, gap, now, broken, alerted, technical, model, seconds, deeper=False, at="", notice="", context_full=False, stored_only=None, found=()):
     """technical: item id -> {"raw", "evidence_id", "tool"}   found: cards to show when the model could not write an answer"""
     kept = [c for c in checks if c["status"] != "DROP"] if status == "ANSWERED" else []
     cited = list(dict.fromkeys(i for c in kept for i in c["evidence"])) or list(found)
@@ -88,10 +104,10 @@ def build(*, turn_id, question, status, steps, stop, cards, checks, unknown, gap
     open_ = [P.UNKNOWN[u] for u in codes] + ([f"Điều còn thiếu: {gap}"] if gap else [])
     open_ += [f"Có công cụ không cho kết quả với file này ({', '.join(TOOL_VI[t].lower() for t in broken)}), nên câu trả lời có thể thiếu."] if broken else []
     return {
-        "version": VERSION, "turn_id": turn_id, "at": at, "question": question, "status": status,
+        "version": VERSION, "turn_id": turn_id, "at": at, "question": question, "deeper": deeper, "status": status,
         "answer": [{"text": c["text"], "evidence": c["evidence"], "limits": c["reasons"]} for c in kept],
         "message": "" if kept else notice, "evidence": [_card(i, cards[i]) for i in basis], "means": list(dict.fromkeys(m for i in basis for m in cards[i]["means"]))[:MAX_MEANS],
-        "not_seen": [_card(i, cards[i]) for i in misses], "unknown": open_, "detector": cards["DET"]["text"] + ".", "lead": lead, "ai_note": AI_NOTE if alerted and (kept or gap) else "",
+        "not_seen": [_card(i, cards[i]) for i in misses], "unknown": open_, "gap": gap, "detector": cards["DET"]["text"] + ".", "lead": lead, "ai_note": AI_NOTE if alerted and (kept or gap) else "",
         "advice": advice(alerted) if X.ACTION.search(question) else "", "notice": NO_GUARANTEE if X.ACTION.search(question) or X.DANGER.search(question) else "",
         "steps": steps, "stop": {"code": stop, "text": STOPPED.get(stop, STOPPED["OTHER"])},
         "technical": [{"card": i, **technical[x]} for i in [*basis, *misses] for x in cards[i].get("items", ()) if x in technical][:60],

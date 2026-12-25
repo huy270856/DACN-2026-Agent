@@ -6,6 +6,7 @@ import ast
 import json
 import re
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -132,9 +133,9 @@ def test_the_slow_tool_is_no_first_look_unless_nothing_else_is_left():
     a = agent(step("version"), DONE, SAY)
     a.ask(Q)
     assert "deep_code" not in offers(a.model.seen[0]["schema"]) and P.TOOLS["deep_code"] not in a.model.seen[0]["user"] and "deep_code" in offers(a.model.seen[1]["schema"])
-    s = A.Session("CASE-test")
-    s.broken = {t: "PROVIDER_FAILED" for t in ("version", "signature", "imports", "strings", "structure")}
-    r = agent(step("deep_code"), DONE, SAY, session=s).ask(Q)
+    case = FakeCase()
+    case.tools = lambda: ["deep_code", "read_function"]
+    r = agent(step("deep_code"), DONE, SAY, case=case).ask(Q)
     assert tools_of(r) == ["deep_code"]
 
 
@@ -488,11 +489,11 @@ def test_a_failed_tool_is_told_and_not_offered_again_but_a_short_time_is_not_hel
     case = FakeCase({"deep_code": CT.ToolProblem("NO_RESULT", "Bộ đọc mã không cho kết quả với file này.", broken=True)})
     a = agent(step("strings"), step("deep_code"), step("version"), DONE, SAY, case=case)
     r = a.ask(Q)
-    assert "deep_code" in offers(a.model.seen[1]["schema"]) and "deep_code" not in offers(a.model.seen[2]["schema"]) and a.session.broken == {"deep_code": "NO_RESULT"} and any("không cho kết quả" in u for u in r["unknown"])
+    assert "deep_code" in offers(a.model.seen[1]["schema"]) and "deep_code" not in offers(a.model.seen[2]["schema"]) and any("không cho kết quả" in u for u in r["unknown"])
     case = FakeCase({"deep_code": CT.ToolProblem("TIMEOUT", "Chưa kịp.", broken=False)})
     a = agent(step("strings"), step("deep_code"), step("version"), DONE, SAY, case=case)
     a.ask(Q)
-    assert "deep_code" not in offers(a.model.seen[2]["schema"]) and not a.session.broken
+    assert "deep_code" not in offers(a.model.seen[2]["schema"])
 
 
 def test_model_problems_become_a_plain_message():
@@ -860,18 +861,18 @@ def test_a_session_that_cannot_be_read_ends_honestly_and_is_logged(tmp_path):
     assert (r["status"], r["stop"]["code"], r["message"]) == ("ERROR", "INTERNAL_ERROR", R.DEFECT) and r["detector"] and rows(log.path)[0]["error"] == "INTERNAL_KeyError"
 
 
-def test_one_failure_leaves_the_tool_for_the_next_question_and_two_do_not():
+def test_a_tool_that_failed_is_left_alone_for_this_question_and_offered_again_in_the_next_ones():
     failing, s = FakeCase({"strings": CT.ToolProblem("PROVIDER_FAILED", "Lần chạy công cụ này bị lỗi.", failed=True)}), A.Session("CASE-test")
     a = agent(step("strings"), step("version"), DONE, SAY, case=failing, session=s)
     r = a.ask(Q)
-    assert "strings" not in offers(a.model.seen[1]["schema"]) and not s.broken and any("không cho kết quả" in u for u in r["unknown"])
+    assert "strings" not in offers(a.model.seen[1]["schema"]) and any("không cho kết quả" in u for u in r["unknown"])
     s = A.Session.load(json.loads(json.dumps(s.dump())), failing)
-    a = agent(step("strings"), DONE, SAY, case=failing, session=s)
-    a.ask("Của công ty nào?")
-    assert "strings" in offers(a.model.seen[0]["schema"]) and s.broken == {"strings": "PROVIDER_FAILED"}
-    a = agent(DONE, SAY, session=s)
-    a.ask("Của công ty nào?")
-    assert "strings" not in offers(a.model.seen[0]["schema"])
+    for _ in range(3):                                       # however often it failed
+        a = agent(step("strings"), step("version"), DONE, SAY, case=failing, session=s)
+        a.ask("Của công ty nào?")
+        assert "strings" in offers(a.model.seen[0]["schema"]) and "strings" not in offers(a.model.seen[1]["schema"])
+    a = agent(step("strings"), DONE, write(("FACT", "Trong file có địa chỉ web «https://api.acme.example/v2».", ["O2.1"])), session=s)
+    assert a.ask("Nó kết nối tới đâu?")["steps"][0]["result"] == "FOUND" and "failed" not in json.dumps(s.dump())
 
 
 def test_the_cards_that_the_model_points_at_are_shown_cards_and_logged():
@@ -950,7 +951,7 @@ def test_a_failed_run_of_the_real_case_is_a_passing_problem(scanned, monkeypatch
     from types import SimpleNamespace
     case = CT.ScanCase(*scanned)
     for outcome, reason, want in (("FAILED", "PROVIDER_FAILED", (False, True)), ("TIMEOUT", None, (True, False))):
-        ctrl = SimpleNamespace(validate=lambda p, s: p, tool_proposal=lambda *a: None, _spec=lambda t: None, run_tool=lambda *a: SimpleNamespace(outcome=outcome, phase="EXECUTED", reason_code=reason))
+        ctrl = SimpleNamespace(validate=lambda p, s: p, tool_proposal=lambda *a: None, _spec=lambda t: None, run_tool=lambda *a: SimpleNamespace(outcome=outcome, phase="EXECUTED", reason_code=reason, error=None))
         with pytest.raises(CT.ToolProblem) as e:
             case._run(ctrl, "x")
         assert (e.value.broken, e.value.failed) == want
@@ -961,7 +962,7 @@ def test_an_answer_from_self_declared_cards_only_is_questioned_once():
     only = {**DONE, "have": ["O1.1"]}
     a = agent(step("version"), only, step("imports"), DONE, SAY)
     r = a.ask("File này dùng để làm gì?")
-    assert tools_of(r) == ["version", "imports"] and "đều là lời file tự khai" in a.model.seen[2]["user"] and "đều là lời file tự khai" not in a.model.seen[1]["user"]
+    assert tools_of(r) == ["version", "imports"] and "chỉ là lời file tự khai, hoặc tên" in a.model.seen[2]["user"] and "chỉ là lời file tự khai, hoặc tên" not in a.model.seen[1]["user"]
     assert [s["declared"] for s in a.steps] == [False, True, False]
     a = agent(step("version"), only, only, SAY)                                                              # it stays with its answer
     r = a.ask("File này tự nhận nó là gì?")
@@ -1079,13 +1080,13 @@ def test_a_step_chosen_by_code_is_not_logged_as_a_push_and_the_versions_agree(tm
 class _Fails:
     """The code analyzer of the case, replaced by one that fails"""
 
-    def __init__(self, monkeypatch, case, outcome="FAILED", phase="COMMITTED"):
+    def __init__(self, monkeypatch, case, outcome="FAILED", phase="COMMITTED", reason=None):
         from types import SimpleNamespace
         self.runs = 0
 
         def run_tool(*a, **k):
             self.runs += 1
-            return SimpleNamespace(outcome=outcome, phase=phase, reason_code=None)
+            return SimpleNamespace(outcome=outcome, phase=phase, reason_code=reason, error=None)
         monkeypatch.setattr(CT.PT, "ArgController", lambda *a, **k: SimpleNamespace(validate=lambda p, s: p, tool_proposal=lambda *a: None, _spec=lambda t: None, run_tool=run_tool))
         monkeypatch.setattr(CT.ScanCase, "_backend", lambda self, code: (None, None))
 
@@ -1113,13 +1114,105 @@ def test_a_failed_code_analysis_is_remembered_by_file_hash_and_tool_version(scan
     assert not CT.ScanCase(config, case_id).lost()
 
 
-@pytest.mark.parametrize("outcome, phase, seconds, gone", [("TIMEOUT", "COMMITTED", None, True), ("TIMEOUT", "COMMITTED", 70, False), ("REJECTED", "COMMIT", None, False), ("SUCCESS", "COMMITTED", None, True)])
+@pytest.mark.parametrize("outcome, phase, seconds, gone", [("TIMEOUT", "COMMITTED", None, True), ("TIMEOUT", "COMMITTED", 70, False), ("REJECTED", "COMMIT", None, False), ("SUCCESS", "COMMITTED", None, False)])
 def test_what_counts_as_a_failure_of_the_code_analysis(scanned, monkeypatch, outcome, phase, seconds, gone):
-    """A run that had its whole time, or that gave no usable result, counts at once. A run cut short, or stopped by another writer of the case, does not."""
+    """A run that had its whole time counts at once, one that gave no usable result at the second time. A run cut short, or stopped by another writer of the case, does not."""
     _Fails(monkeypatch, None, outcome, phase)
     with pytest.raises(CT.ToolProblem):
         CT.ScanCase(*scanned).use("deep_code", timeout_s=seconds)
     assert bool(CT.ScanCase(*scanned).lost()) == gone
+
+
+@pytest.mark.parametrize("reason", ["RESOURCE_CONSTRAINT", "PROVIDER_UNAVAILABLE", "CASE_REVISION_STALE", "CLEANUP_INCOMPLETE"])
+def test_trouble_of_the_machine_is_not_held_against_the_file(scanned, monkeypatch, reason):
+    _Fails(monkeypatch, None, reason=reason)
+    for _ in range(3):
+        with pytest.raises(CT.ToolProblem):
+            CT.ScanCase(*scanned).use("deep_code")
+    assert not CT.ScanCase(*scanned).lost() and CT.ScanCase(*scanned).code_state() != "FAILED_BEFORE"
+
+
+def test_a_remembered_failure_ends_after_a_day_by_the_user_or_by_a_success(tmp_path):
+    from dacn.file_chat import ledger as LG
+    f = LG.CodeFailures(tmp_path, "a" * 64, "1")
+    f.add("NO_RESULT", True)
+    assert f.read()
+    row = json.loads(f.path.read_text(encoding="utf-8"))
+    for hours, still in ((23, True), (25, False), (-2, False)):                                             # also a clock that was set back
+        f.path.write_text(json.dumps({**row, "at": (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()}), encoding="utf-8")
+        assert bool(f.read()) == still, hours
+    f.path.write_text(json.dumps({k: v for k, v in row.items() if k != "at"}), encoding="utf-8")            # written by the version before
+    assert not f.read()
+    f.add("NO_RESULT", False)
+    assert not f.read()                                                                                     # it counts from one again
+    f.add("NO_RESULT", False)
+    assert f.read()
+    f.clear(), f.clear()
+    assert not f.read()
+
+
+# ------------------------------------------------------------------ a deeper look, and answers beside the question
+def test_a_deeper_look_must_read_something_new_and_the_ai_still_chooses():
+    s = A.Session("CASE-test")
+    agent(step("version"), DONE, SAY, session=s).ask(Q)
+    fresh = write(("FACT", "Trong file có địa chỉ web «https://api.acme.example/v2».", ["O2.1"]))
+    a = agent(step("strings", enough="YES"), DONE, fresh, session=s)
+    r = a.ask(Q, deeper=True)
+    first, later = a.model.seen[0], a.model.seen[1]
+    assert "answer" not in offers(first["schema"]) and "ask_user" not in offers(first["schema"]) and "no_useful_tool" in offers(first["schema"]) and len(offers(first["schema"])) > 2 and "muốn xem kỹ hơn" in first["user"]
+    assert "answer" in offers(later["schema"]) and "muốn xem kỹ hơn" not in later["user"]
+    assert r["deeper"] is True and tools_of(r) == ["strings"] and "api.acme.example" in r["answer"][0]["text"] and "đừng viết lại" in a.model.seen[-1]["user"]
+
+
+def test_a_deeper_look_that_finds_nothing_says_so():
+    s = A.Session("CASE-test")
+    agent(step("version"), DONE, SAY, session=s).ask(Q)
+    a = agent(step("no_useful_tool", "NOT_IN_FILE"), SAY, session=s)
+    r = a.ask(Q, deeper=True)
+    assert (r["status"], r["message"]) == ("CANNOT_ANSWER", R.NOTHING_MORE) and not r["answer"] and len(a.model.seen) == 1        # the writer is not asked
+    r = agent(step("signature"), DONE, SAY, SAY, session=s).ask(Q, deeper=True)                             # read something, but wrote the old answer again
+    assert (r["status"], r["message"]) == ("CANNOT_ANSWER", R.NOTHING_MORE)
+    again = A.Session.load(json.loads(json.dumps(s.dump())), FakeCase())
+    assert [t["deeper"] for t in again.turns[:1]] == [False] or again.dropped
+
+
+def test_name_and_folder_of_the_file_answer_only_a_question_about_them():
+    cards = build(obs(1, "version", *FOUND["version"]))
+    said = {"kind": "FACT", "text": "File nằm trong thư mục cài phần mềm và Windows không đánh dấu là tải từ mạng.", "evidence": ["FILE"]}
+    for q in ("Nó có tự bật lên mỗi khi mở máy không?", "Nó có tải gì từ mạng về không?", "File này dùng để làm gì?", "Công ty nào làm ra nó?", "Nó có gửi gì đi không?", "Nó theo dõi thư mục nào?"):
+        assert C.check(said, cards, q)["reasons"] == ["OFF_TOPIC"], q
+    for q in ("File này nằm ở đâu?", "File này nặng bao nhiêu MB?", "Tôi tải file này từ mạng về đúng không?", "File này có phải tải từ mạng không?", "Tên file là gì?"):
+        assert C.check(said, cards, q)["status"] != "DROP", q
+    assert C.check({**said, "evidence": ["FILE", "O1.1"]}, cards, "File này dùng để làm gì?")["status"] != "DROP"
+    a = agent(step("version"), {**DONE, "have": ["FILE"]}, step("strings"), DONE, SAY)                      # and the search goes on once more
+    assert tools_of(a.ask("Nó có tự bật lên mỗi khi mở máy không?")) == ["version", "strings"]
+
+
+def test_what_was_looked_for_is_told_without_codes():
+    for tool, value, want in (("strings", "http, URL", ["«http»"]), ("strings", "", [""]), ("read_function", "K4 trang 2", [""]), ("imports", "Reg", ["«Reg»"]), ("strings", "http trang 2", ["«http»", "phần 2"])):
+        got = R.looked_for(tool, value)
+        assert all(w in got for w in want) and not re.search(r"URL|K4", got), (value, got)
+
+
+def test_not_enough_memory_has_its_own_message(monkeypatch):
+    import io
+    import urllib.error
+    ollama(monkeypatch)
+    m = M.LocalModel()
+
+    def fails(text):
+        def f(*a, **k):
+            raise urllib.error.HTTPError("http://127.0.0.1", 500, "x", {}, io.BytesIO(text.encode()))
+        return f
+    for text, want in (("model requires more system memory (8.1 GiB) than is available (3.0 GiB)", "MODEL_NO_MEMORY"), ("llama runner process: failed to allocate buffer", "MODEL_NO_MEMORY"), ("something else", "MODEL_FAILED")):
+        monkeypatch.setattr(M, "local_ollama_json", fails(json.dumps({"error": text})))
+        with pytest.raises(M.ModelProblem) as e:
+            m.ask("s", "u", {}, 10, 5)
+        assert e.value.code == want and "GiB" not in str(e.value)
+    r = agent(M.ModelProblem("MODEL_NO_MEMORY", "x")).ask(Q)
+    assert (r["status"], r["stop"]["code"]) == ("ERROR", "MODEL_NO_MEMORY")
+    r = agent(step("version"), M.ModelProblem("MODEL_NO_MEMORY", "x")).ask(Q)
+    assert r["message"] == R.NO_MEMORY and r["evidence"]
 
 
 def test_a_tool_that_was_lost_before_is_told_to_the_user():

@@ -17,15 +17,21 @@ import case_manager as cm
 from . import log as L
 from .session import Session
 
-SETTING_VERSION, JOB_VERSION, WARNING_VERSION = "file-chat-setting-v1", "file-chat-job-v1", "file-chat-warning-v1"
+SETTING_VERSION, JOB_VERSION, WARNING_VERSION = "file-chat-setting-v1", "file-chat-job-v2", "file-chat-warning-v1"
 # Shown before the module is turned on. A changed text needs a new version, and then a new yes of the user.
 WARNING = ("Đây là phần nghiên cứu, đang thử nghiệm. AI chạy trên máy này và có thể trả lời sai hoặc thiếu. Câu trả lời của AI không phải kết quả quét và không làm thay đổi kết quả quét. "
            "Mỗi câu hỏi có thể mất vài phút và dùng nhiều bộ nhớ. Nội dung trò chuyện được lưu trên máy này và bị xóa cùng với lần quét.")
+STOPS = ("CANCELLED", "TIMEOUT", "FILE_REQUEST")             # why the parent ended a question; FILE_REQUEST: the user asked for quarantine
 RUNNING, STATES = "RUNNING", ("RUNNING", "DONE", "FAILED", "CANCELLED", "TIMEOUT")
 
 
 def now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def stopped_as(reason):
+    """The state of a question that was ended for this reason"""
+    return "TIMEOUT" if reason == "TIMEOUT" else "CANCELLED"
 
 
 def setting(home):
@@ -105,7 +111,8 @@ class Chat:
 
     def stop_reason(self):
         try:
-            return "TIMEOUT" if cm.read_json(self.dir / "stop.json")["reason"] == "TIMEOUT" else "CANCELLED"
+            why = cm.read_json(self.dir / "stop.json")["reason"]
+            return why if why in STOPS else "CANCELLED"
         except (OSError, ValueError, KeyError, TypeError):
             return "CANCELLED" if (self.dir / "stop.json").exists() else None
 

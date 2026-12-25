@@ -1,18 +1,19 @@
-"""What one chat about a file knows, and how it is kept between questions (`file-chat-session-v2`).
+"""What one chat about a file knows, and how it is kept between questions (`file-chat-session-v3`).
 
 A stored chat names its evidence and never holds it: tool, value and evidence id of every look, and the sentences of the SLM with the
 cards they cite. On loading, every card is made again from the case and every sentence is checked again, so an edited or old file can
-only lose content; it cannot show evidence that the case does not prove.
+only lose content; it cannot show evidence that the case does not prove. A tool that failed is not kept here (v3): the next question may
+use it again.
 """
 import re
 from datetime import datetime, timezone
 
 from . import cards as K, case_tools as CT, prompts as P, render as R, text as X
 
-VERSION = "file-chat-session-v2"
-MESSAGES = {"CANNOT": R.CANNOT, "SAME": R.SAME, "NOT_WRITTEN": R.NOT_WRITTEN, "REASON": R.REASON, "LOST": "Câu trả lời cũ này không hiện lại được, vì bằng chứng của nó không còn khớp với hồ sơ hoặc với phiên bản hiện tại của ứng dụng."}
+VERSION = "file-chat-session-v3"
+MESSAGES = {"CANNOT": R.CANNOT, "SAME": R.SAME, "NOT_WRITTEN": R.NOT_WRITTEN, "NO_MEMORY": R.NO_MEMORY, "NOTHING_MORE": R.NOTHING_MORE, "REASON": R.REASON, "LOST": "Câu trả lời cũ này không hiện lại được, vì bằng chứng của nó không còn khớp với hồ sơ hoặc với phiên bản hiện tại của ứng dụng."}
 STATUS = ("ANSWERED", "CANNOT_ANSWER")
-STORED = ("id", "at", "question", "status", "stop", "message", "gap", "unknown", "rows", "shown", "last", "now", "broken", "steps", "context_full", "stored_only", "model", "seconds")
+STORED = ("id", "at", "question", "deeper", "status", "stop", "message", "gap", "unknown", "rows", "shown", "last", "now", "broken", "steps", "context_full", "stored_only", "model", "seconds")
 MAX_TURNS, MAX_OBSERVATIONS = 200, 500
 
 
@@ -34,7 +35,7 @@ class Session:
 
     def __init__(self, case_id=""):
         """results: the turns as the UI shows them   dropped: parts of a stored chat that could not be made again"""
-        self.case_id, self.observations, self.turns, self.results, self.broken, self.failed, self.readable, self.dropped = case_id, [], [], [], {}, {}, [], 0
+        self.case_id, self.observations, self.turns, self.results, self.readable, self.dropped = case_id, [], [], [], [], 0
 
     def add(self, tool, value, got, i=None):
         """Keeps one result of a tool. -> its observation"""
@@ -45,7 +46,7 @@ class Session:
 
     def dump(self):
         return {"version": VERSION, "case_id": self.case_id, "observations": [{k: o[k] for k in ("id", "tool", "value", "evidence_id")} for o in self.observations],
-                "turns": [{k: t[k] for k in STORED} for t in self.turns], "broken": self.broken, "failed": self.failed}
+                "turns": [{k: t[k] for k in STORED} for t in self.turns]}
 
     @classmethod
     def load(cls, data, case):
@@ -67,8 +68,6 @@ class Session:
                 s.keep(_turn(t), info, case.alerted)
             except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
                 s.dropped += 1
-        known = lambda d, kind: {t: v for t, v in (d if isinstance(d, dict) else {}).items() if t in CT.TOOLS and isinstance(v, kind)}  # noqa: E731
-        s.broken, s.failed = {t: re.sub(r"[^A-Z0-9_]", "_", v)[:60] for t, v in known(data.get("broken"), str).items()}, known(data.get("failed"), int)
         return s
 
     def keep(self, turn, info, alerted):
@@ -89,10 +88,10 @@ class Session:
         if status == "ANSWERED" and not turn["message"] and not any(c["status"] != "DROP" for c in checks):
             status = "CANNOT_ANSWER"
         technical = {i: {"raw": x["raw"], "evidence_id": o["evidence_id"], "tool": o["tool"]} for o in seen for i, x in o["items"].items() if isinstance(x, dict) and "raw" in x}
-        return R.build(turn_id=turn["id"], at=turn["at"], question=question, status=status, steps=[_step(x, seen, cards) for x in turn["steps"]], stop=turn["stop"], cards=cards, checks=checks, unknown=turn["unknown"],
+        return R.build(turn_id=turn["id"], at=turn["at"], question=question, deeper=turn["deeper"], status=status, steps=[_step(x, seen, cards) for x in turn["steps"]], stop=turn["stop"], cards=cards, checks=checks, unknown=turn["unknown"],
                        gap=R.gap_text(turn["gap"], cards, question) if status in STATUS else "", now=now, broken=turn["broken"], alerted=alerted, technical=technical, model=turn["model"], seconds=turn["seconds"],
                        notice=message, context_full=turn["context_full"], stored_only=CT.STORED.get(turn["stored_only"]) and {"code": turn["stored_only"], "text": CT.STORED[turn["stored_only"]]},
-                       found=found(cards, question, now) if turn["message"] == "NOT_WRITTEN" else ())
+                       found=found(cards, question, now) if turn["message"] in ("NOT_WRITTEN", "NO_MEMORY") else ())
 
 
 def found(cards, question, now):
@@ -110,12 +109,12 @@ def _seconds(value):
 
 def _turn(t):
     """A stored turn with every field of the right kind, or an exception"""
-    if t["status"] not in STATUS or t["message"] not in ("", "CANNOT", "SAME", "NOT_WRITTEN", "REASON") or not re.fullmatch(r"TURN-[0-9a-f]{16}", t["id"]) or not isinstance(t["question"], str):
+    if t["status"] not in STATUS or t["message"] not in {"", *MESSAGES} - {"LOST"} or not re.fullmatch(r"TURN-[0-9a-f]{16}", t["id"]) or not isinstance(t["question"], str):
         raise ValueError("not a turn")
     rows = [{"kind": r["kind"] if r["kind"] == "INFERENCE" else "FACT", "text": str(r["text"])[:P.SENTENCE_CHARS], "evidence": _ids(r["evidence"])} for r in t["rows"][:20]]
     steps = [{"n": int(x["n"]), "tool": x["tool"], "value": X.clean(x["value"])[:P.VALUE_CHARS], "result": re.sub(r"[^A-Z0-9_]", "_", x["result"])[:60], "added": int(x["added"]), "seconds": _seconds(x["seconds"]), "by_code": x["by_code"] is True,
               "enough": x["enough"] is True, "observation": (_ids([x["observation"]]) or [None])[0]} for x in t["steps"][:20] if x["tool"] is None or x["tool"] in CT.TOOLS]
-    return {"id": t["id"], "at": datetime.fromisoformat(t["at"]).astimezone(timezone.utc).isoformat(timespec="seconds"), "question": X.clean(t["question"])[:1000], "status": t["status"], "stop": t["stop"] if t["stop"] in R.STOPPED else "OTHER",
+    return {"id": t["id"], "at": datetime.fromisoformat(t["at"]).astimezone(timezone.utc).isoformat(timespec="seconds"), "question": X.clean(t["question"])[:1000], "deeper": t["deeper"] is True, "status": t["status"], "stop": t["stop"] if t["stop"] in R.STOPPED else "OTHER",
             "message": t["message"], "gap": str(t["gap"])[:P.GAP_CHARS], "unknown": [u for u in t["unknown"] if u in P.CHOICES], "rows": rows, "shown": _ids(t["shown"]), "last": int(t["last"]), "now": _ids(t["now"], r"O\d{1,3}"),
             "broken": [b for b in t["broken"] if b in CT.TOOLS], "steps": steps, "context_full": t["context_full"] is True, "stored_only": t["stored_only"] if t["stored_only"] in CT.STORED else "",
             "model": {k: re.sub(r"[^\w.:-]", "", str(t["model"][k]))[:40] for k in ("name", "digest")}, "seconds": _seconds(t["seconds"])}
@@ -124,6 +123,6 @@ def _turn(t):
 def _step(x, seen, cards):
     """One step for the UI: what was looked at and what it gave. The words come from code, the rest from its observation."""
     t, o = x["tool"], next((o for o in seen if o["id"] == x["observation"]), None)
-    return {"n": x["n"], "tool": t, "label": R.TOOL_VI[t] if t else R.STOPPED["ENOUGH"] if x["enough"] else "Dừng tìm", "value": (o or x)["value"] if t else "", "result": x["result"], "added": x["added"],
+    return {"n": x["n"], "tool": t, "label": R.TOOL_VI[t] if t else R.STOPPED["ENOUGH"] if x["enough"] else "Dừng tìm", "value": (o or x)["value"] if t else "", "looked_for": R.looked_for(t, (o or x)["value"]), "result": x["result"], "added": x["added"],
             "message": "" if o or not t else R.step_text(x["result"]), "scope": o["scope"] if o else "", "by_code": x["by_code"], "seconds": x["seconds"], "evidence_id": o["evidence_id"] if o else None,
             "cards": [i for i, c in cards.items() if o and c.get("obs") == o["id"]]}

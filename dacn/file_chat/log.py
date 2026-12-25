@@ -1,4 +1,4 @@
-"""The structured log of the research AI (`file-chat-log-v1`), one JSON row per question or feedback.
+"""The structured log of the research AI (`file-chat-log-v2`), one JSON row per question or feedback.
 
 It holds what was asked, which tools ran, which evidence was shown and cited, what the check dropped, timings and versions.
 It holds no prompt, no model reasoning and no raw model output. Full paths, account names and e-mail addresses are removed.
@@ -10,8 +10,9 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = "file-chat-log-v1"
-FEEDBACK = ("USEFUL", "PARTLY", "NOT_USEFUL", "WRONG")
+VERSION = "file-chat-log-v2"
+# What the user pressed. v2 adds CORRECT ("Đúng") and UNCLEAR ("Khó hiểu") for the page; "đúng" is no USEFUL, so the old values stay as they are.
+FEEDBACK = ("USEFUL", "PARTLY", "NOT_USEFUL", "WRONG", "CORRECT", "UNCLEAR")
 _PATH = re.compile(r"(?:\\\\[?.]\\)?(?:\b[a-z]:|\\\\[\w.$-]+)(?:[\\/]+[^\\/:*?\"<>|«»\r\n]+)+[\\/]?", re.I)
 _MAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _NEVER = {"thinking", "thought", "reasoning", "messages", "prompt", "raw_output"}

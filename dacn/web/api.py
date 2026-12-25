@@ -253,7 +253,7 @@ class Api:
                         "quarantine_restore": {"request_id", "confirm"}, "quarantine_delete": {"request_id"},
                         "quarantine_retention": {"days"}, "code_view": {"scan_id"},
                         "chat_setting": {"enabled", "accepted_warning"}, "chat_ask": {"scan_id", "question"},
-                        "chat_cancel": {"scan_id"}, "chat_feedback": {"scan_id", "turn_id", "rating", "comment"}})
+                        "chat_deeper": {"scan_id"}, "chat_retry_code": {"scan_id"}, "chat_cancel": {"scan_id"}, "chat_feedback": {"scan_id", "turn_id", "rating", "comment"}})
         allowed.update({"lab_request":{"case_id","action","idempotency_key","restores_receipt_id"},
                         "lab_perform":{"action_id"},"lab_recovery":{"action_id"},"lab_deliver":{"receipt_id"}})
         if operation in ("scans_delete", "jobs_clear"):
@@ -365,11 +365,20 @@ class Api:
             cid = body["case_id"]
             if not isinstance(cid, str) or not CASE_ID.fullmatch(cid) or not any(r.get("case_id") == cid for r in self._records()[0]):
                 raise ApiError(404, "NOT_FOUND", "Không tìm thấy hồ sơ này.")
-            if (self.jobs.active_case() == cid or self.code_view_case() == cid or self.file_chat_case() == cid
-                    or any(q["pending"] and q["case_id"] == cid for q in self._requests()[0])):
-                raise ApiError(409, "BUSY", "File này đang có tác vụ hoặc yêu cầu khác chờ xử lý.")
+            def free():
+                if (self.jobs.active_case() == cid or self.code_view_case() == cid
+                        or any(q["pending"] and q["case_id"] == cid for q in self._requests()[0])):
+                    raise ApiError(409, "BUSY", "File này đang có tác vụ hoặc yêu cầu khác chờ xử lý.")
+
+            def create():
+                # TASK 28: the user's request goes before a question of the research chat, which is ended first. A request is bound to the
+                # revision of the case, so whatever may write to the case checks and starts under these locks.
+                with self.file_chat().hold(cid), self._code_view_lock, self._case_io:
+                    free()
+                    return quarantine_request(self.config, cid)
+            free()                                           # a request that cannot be made does not end a question
             try:
-                return {"quarantine": quarantine_request(self.config, cid)}
+                return {"quarantine": self._chat(create)}
             except QuarantineRefused as exc:
                 raise ApiError(409, "QUARANTINE_REFUSED", "Không tạo được yêu cầu cách ly: " + clean(str(exc), 240)) from exc
         rid, code = body["request_id"], body["confirm"]
@@ -569,7 +578,7 @@ class Api:
 
     def _not_in_chat(self, case_id: str) -> None:
         if self.file_chat_case() == case_id:
-            raise ApiError(409, "CHAT_RUNNING", "AI đang trả lời một câu hỏi về file này. Hãy chờ xong hoặc dừng câu hỏi đó.")
+            raise ApiError(409, "CHAT_RUNNING", "AI đang trả lời một câu hỏi về file này. Hãy chờ xong, hoặc bấm «Dừng câu hỏi» ở phần Trợ lý AI của file.")
 
     def _chat(self, fn, *args):
         from dacn.commands import file_chat_refused
@@ -592,13 +601,17 @@ class Api:
         r, cid = self._scan_case(body["scan_id"])
         if operation == "chat_cancel":
             return {"job": self._chat(chat.cancel, cid)}
+        if operation == "chat_retry_code":
+            return {"code": self._chat(chat.retry_code, cid)}
         if operation == "chat_feedback":
             if any(not isinstance(body[k], str) for k in ("turn_id", "rating", "comment")):
                 raise ApiError(400, "BAD_COMMAND", "Tham số thao tác không hợp lệ.")
             return {"feedback": self._chat(chat.feedback, cid, body["turn_id"], body["rating"], body["comment"])}
+        deeper = operation == "chat_deeper"
+        question = self._chat(chat.last_question, cid) if deeper else body["question"]
         with self._code_view_lock, self._case_io:   # the other two readers of a case check and start under these locks
             stored = self._chat_ready(r, cid)
-            return {"job": self._chat(chat.ask, cid, body["question"], stored)}
+            return {"job": self._chat(chat.ask, cid, question, stored, deeper)}
 
     def _chat_ready(self, r, cid: str) -> str:
         """Raises when no question can be asked now. -> "" or the reason why only stored evidence may be used."""
@@ -633,10 +646,12 @@ class Api:
         try:
             if busy:
                 raise ApiError(409, "CHAT_RUNNING" if busy == cid else "CHAT_BUSY", "AI đang trả lời một câu hỏi " + ("về file này." if busy == cid else "về một file khác."))
-            code = self._chat_ready(r, cid)
+            code = self._chat_ready(r, cid) or self._chat(chat.limit, cid)
             can.update(code=code or None, text=chat.stored_text(code))
         except ApiError as exc:
             can = {"allowed": False, "code": exc.body["error"]["code"], "text": exc.body["error"]["message"]}
+        other = next((x for x in self._records()[0] if x.get("case_id") == busy), None) if busy and busy != cid else None      # where the page can stop it
+        out["busy_with"] = {"scan_id": other["scan_id"], "name": ntpath.basename(other["path"])} if other else None
         return {"api_version": API_VERSION, "scan_id": scan_id, "name": ntpath.basename(str(r.get("path") or "")), "can_ask": can, **out}
 
     # ------------------------------------------------------------------ raw readers

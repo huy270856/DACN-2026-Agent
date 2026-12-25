@@ -1,4 +1,4 @@
-"""The check of ONE sentence written by the SLM (`check-v5`), without any model.
+"""The check of ONE sentence written by the SLM (`check-v6`), without any model.
 
 DROP   no valid card; a name, domain, address or number that is neither in the cited cards nor in the question; a promise of
        safety or an accusation; other reassurance; advice; a claim that something already happened on this machine; a claim that the file
@@ -6,7 +6,8 @@ DROP   no valid card; a name, domain, address or number that is neither in the c
        searches without a match); file text said as our own; a destination taken from certificate text; the certificate issuer
        named as something else than the issuer; an origin that only the file itself claims; what the detector or a scan said
        about this file, right or wrong, because code writes that line, and the detector card is no source for a sentence; a behaviour
-       concluded from the file's own name or description, or put next to it although the file does not declare it.
+       concluded from the file's own name or description, or put next to it although the file does not declare it; a sentence that rests on
+       the name, folder or download mark of the chosen file alone, when the question asks for something else (what it admits not to know stays).
 LIMIT  the sentence stays and code adds what is missing: "có vẻ", "xét riêng phần file tự giới thiệu", "tự khai", "nhà phát hành chưa được xác minh", or the marks « » around file text;
        a wrong "theo tự khai" is taken out.
 KEEP   everything else. No word is forbidden by itself.
@@ -18,7 +19,8 @@ import unicodedata
 
 from . import policy_text as POLICY, text as F
 
-VERSION = "check-v5"        # v5: the detector card cannot be cited, a behaviour that the file does not declare gets no "theo tự khai"
+VERSION = "check-v6"        # v6: name, folder and download mark of the file alone answer no other question
+#                             v5: the detector card cannot be cited, a behaviour that the file does not declare gets no "theo tự khai"
 #                             v4: detector result only by code, behaviour from a name, wrong "theo tự khai", facts of a card about "chỉ" and "sẽ không"
 #                             v3: "đã chuẩn bị" is no event (E10), origin by the file's own word (E11), certificate text (E7), issuer (E8), absence that a card states
 # One syllable of written Vietnamese; anything else is a foreign word or a name.
@@ -641,9 +643,12 @@ def check(sentence, cards, question):
     ids = [i for i in named if cards[i]["kind"] != "DETECTOR"]                         # code alone speaks for the detector
     text, removed = source(text, [cards[i] for i in ids], cards)
     reasons = ["SELF_SOURCE"] if text is None else ["EMPTY"] if not text else drops(text, ids, cards, question) if ids or not named else list(dict.fromkeys(["DETECTOR", *drops(text, named, cards, question)]))
+    if not reasons and all(cards[i]["kind"] == "FILE" for i in ids) and not UNSURE.search(text) and not F.about_chosen(question):
+        reasons = ["OFF_TOPIC"]
     if reasons:
         return {"status": "DROP", "reasons": reasons, "text": "", "evidence": ids}
     said, added = limits(text, sentence.get("kind"), [cards[i] for i in ids])
     added = [*(["SELF_SOURCE"] if removed else []), *added]
+    said = re.sub(r"\s*[,;:]+\s*([.!?]?)$", r"\1", said)       # what is left where the numbers of cards stood
     said += "" if said[-1:] in ".!?" else "."
     return {"status": "LIMIT" if added else "KEEP", "reasons": added, "text": said, "evidence": ids}

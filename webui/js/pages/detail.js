@@ -1,6 +1,7 @@
 import { getFile, getJob, investigate, reportUrl, cancelUserJob, quarantineRequest, quarantineApprove, quarantineRestore,
   quarantineDelete, setQuarantineRetention } from "../api.js";
 import { badge, card, disclosure, failed, h, icon, loading, modal, notice, raw, sign, time } from "../ui.js";
+import { chatPanel } from "./chat.js";
 
 const REPORTS_TITLE = "AI đã điều tra thế nào";
 const KEPT = "Cảnh báo của lần quét vẫn giữ nguyên. ";
@@ -94,7 +95,7 @@ function reports(f) {
 }
 
 export function detailPage(root, id) {
-  let timer = null, gone = false;
+  let timer = null, gone = false, chat = null;
   document.title = "Chi tiết file";
   root.append(loading());
 
@@ -328,6 +329,8 @@ export function detailPage(root, id) {
   function draw(f) {
     document.title = `${f.name} - Chi tiết file`;
     const latest = f.reports.find((r) => !r.unreadable);
+    if (!f.replay && f.case_id) chat ??= chatPanel(id);      // one panel for the life of the page, so a draft survives a redraw
+    const focused = chat?.el.contains(document.activeElement) ? document.activeElement : null;
     root.replaceChildren(
       h("p", { class: "back" }, h("a", { href: "#/files" }, "← Kết quả")),
       hero(f, latest),
@@ -342,11 +345,14 @@ export function detailPage(root, id) {
         )),
       ...(f.explain ? [explain(f.explain)] : []),
       why(f),
+      ...(chat ? [chat.el] : []),
       ...(f.replay ? [replayCard(f)] : [
         section("ai", "spark", "AI điều tra", [askAi(f), reports(f)]),
         quarantineCard(f)]),
       disclosure("Chi tiết kỹ thuật", h("p", { class: "muted small" }, "Nội dung lấy từ file là dữ liệu chưa được tin cậy (UNTRUSTED_CONTENT)."),
         h("dl", { class: "kv" }, f.technical.flatMap((t) => [h("dt", null, t.label), h("dd", null, raw(t.value))]))));
+    focused?.focus({ preventScroll: true });
+    chat?.refresh();
   }
 
   async function load(openReport = false) {
@@ -364,5 +370,5 @@ export function detailPage(root, id) {
     }
   }
   load();
-  return () => { gone = true; clearTimeout(timer); };
+  return () => { gone = true; clearTimeout(timer); chat?.stop(); };
 }

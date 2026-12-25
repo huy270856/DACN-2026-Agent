@@ -1,4 +1,4 @@
-"""The case of one scanned file, and the tools that the research AI may ask for (`case-tools-v2`).
+"""The case of one scanned file, and the tools that the research AI may ask for (`case-tools-v3`).
 
 The interface that the agent uses is small, so a test can replace it:
     info()  alerted  tools()  use(tool, value, readable=, timeout_s=) -> dict  restore(tool, value, evidence_id, readable=) -> dict
@@ -6,7 +6,8 @@ The interface that the agent uses is small, so a test can replace it:
 ScanCase opens a case that a scan already made. It never creates one, never decides about the file and never accepts a path
 from the model. Every analyzer runs through Controller -> D4 -> ... -> D9; what a run commits to Node C is what the agent
 reads. Evidence that the case already holds is read again instead of running the same call twice, when the D9 ledger proves it.
-With `stored_only` set nothing runs any more: only what the case already holds can be read.
+With `stored_only` set nothing runs any more: only what the case already holds can be read. A request that waits for the user, or the
+limit of this chat, sets it also in the middle of a question.
 """
 import re
 import time
@@ -21,21 +22,28 @@ from investigation_v4.controller import ToolBinding, V4Controller
 
 from . import evidence as E
 from .evidence import address
-from .ledger import CodeFailures, Ledger, file_sha
+from .ledger import CodeFailures, Ledger, file_sha, waiting
 from .tools import install as PT
 
-VERSION = "case-tools-v2"                                    # v2: proof by the D9 ledger, stored evidence only, remembered failures, one backend
+VERSION = "case-tools-v3"                                    # v3: a look for waiting requests before every run, a limit on the chat's share of the case, failures of the machine
+#                                                              v2: proof by the D9 ledger, stored evidence only, remembered failures, one backend
 LIGHT = {"imports": (IT.TOOL_ID, IT.ARGUMENTS), "structure": (ST.TOOL_ID, ST.ARGUMENTS_RAW), "signature": ("static.signature", ET.arguments("static.signature")),
          "version": ("static.version_info", ET.arguments("static.version_info"))}
 TOOLS = ("imports", "strings", "structure", "signature", "version", "deep_code", "read_function")
 NO_VALUE = ("structure", "signature", "version", "deep_code")
 PAGE_AT = re.compile(r"[\s,;]*(?:trang|page|#)\s*(\d{1,4})\s*$", re.I)
 MIN_CODE_SECONDS = 60                                        # a shorter first run of deep_code is not worth starting
+# The chat shares the case with the product, and Node C keeps every pair of different results of one tool, so the case grows with the square
+# of the searches. Measured on one program (searches: bytes added): 11: 0.1 MB, 31: 0.5 MB, 61: 1.5 MB, 100: 3.7 MB; one reading of the
+# code adds 0.2 MB. The limit of the case is 8 MiB. 60 runs are 15 to 30 questions and leave more than 3/4 of the case to the product.
+MAX_RUNS, MAX_CASE_BYTES = 60, cm.MAX_JSON_BYTES // 4
+OWN = tuple(t.replace(".", "_") for t in (PT.STRINGS, PT.CODE))   # as Node C writes the names of tools
 _ONLY = "Câu trả lời chỉ dựa vào những gì đã đọc từ trước."
 STORED = {"QUARANTINED": "File này đang bị cách ly nên ứng dụng không đọc thêm file. " + _ONLY,
           "BLOCK_REQUEST_PENDING": "File này đang có yêu cầu chờ duyệt nên ứng dụng không đọc thêm file, để yêu cầu đó không mất hiệu lực. " + _ONLY,
           "REQUESTS_UNREADABLE": "Có yêu cầu chặn không đọc được, nên không chắc file này có đang chờ duyệt không. " + _ONLY,
           "CASE_CHANGED": "Hồ sơ của file không còn khớp với lần quét này. " + _ONLY + " Hãy quét lại file.",
+          "CHAT_LIMIT": "Trợ lý AI đã đọc thêm đủ số lần cho phép với lần quét này, để hồ sơ của file không quá lớn. " + _ONLY + " Muốn đọc tiếp, hãy quét lại file rồi hỏi ở kết quả mới.",
           "CASE_CLOSED": "Hồ sơ của file này đã đóng. " + _ONLY,
           "FILE_MISSING": "Không còn đọc được file ở chỗ cũ (đã xóa, đổi chỗ hoặc bị khóa). " + _ONLY,
           "FILE_CHANGED": "File đã thay đổi sau lần quét. " + _ONLY + " Hãy quét lại file."}
@@ -51,13 +59,17 @@ class CaseProblem(Exception):
 
 class ToolProblem(Exception):
     """A tool call that gave nothing. code: fixed word for the log   text: written by code, never text of the analyzer
-    broken: the tool gives nothing for this file or on this machine, so it is not offered again   failed: the run failed, which may be a
-    passing trouble; the agent leaves the tool alone for this question and gives it up after the second failure   ran: the analyzer itself
-    ran and gave nothing, so the same run would most likely end the same way."""
+    broken: the same run would end the same way   failed: the run failed, which may be a passing trouble. After both the agent leaves the
+    tool alone for this question only; the slow code analysis is remembered longer, see ledger.CodeFailures   ran: the analyzer itself ran
+    and gave nothing."""
 
     def __init__(self, code, text, broken=False, failed=False, ran=False):
         super().__init__(text)
         self.code, self.broken, self.failed, self.ran = re.sub(r"[^A-Z0-9_]", "_", str(code).upper())[:60], broken, failed, ran
+
+
+# Trouble of this machine at this moment, no property of the file: never remembered
+MACHINE = re.compile(r"RESOURCE_CONSTRAINT|OUT_OF_MEMORY|(?<!CAPABILITY_)UNAVAILABLE|CASE_REVISION_STALE|CASE_BUSY|INTERNAL_ERROR|CLEANUP_INCOMPLETE|CANCELLED|NOT_INSTALLED")
 
 
 def split_page(value):
@@ -163,6 +175,25 @@ class ScanCase:
         """Whether the slow first run of the code analysis is already in the case"""
         return self._evidence(PT.CODE, self._fits(PT.CODE, PT.code_args())) is not None
 
+    def code_state(self):
+        """Whether the code of the file can be read -> READ (the case has it) | POSSIBLE | TOO_LARGE | FAILED_BEFORE | NOT_INSTALLED"""
+        if self.code_ready():
+            return "READ"
+        if self.size > CV.MAX_TARGET_BYTES:
+            return "TOO_LARGE"
+        if self.failures.read():
+            return "FAILED_BEFORE"
+        try:
+            CV.RT.load()
+        except CV.RT.NotAvailable:
+            return "NOT_INSTALLED"
+        return "POSSIBLE"
+
+    def full(self):
+        """Whether the chat has used up its share of the case"""
+        runs = sum(str(r.get("tool")).replace(".", "_") in OWN for r in self.state().get("tool_runs", []))
+        return runs >= MAX_RUNS or self.path.stat().st_size >= MAX_CASE_BYTES
+
     # ------------------------------------------------------------ running
     @staticmethod
     def _fits(tool, args=None):
@@ -188,7 +219,8 @@ class ScanCase:
         return self._backends[code]
 
     def _refuse_run(self, what):
-        """The last look before anything runs: stored evidence only, or the user has stopped"""
+        """The last look before anything runs: stored evidence only, a request that waits for the user, the limit of the chat, or a stop"""
+        self.stored_only = self.stored_only or waiting(self.config.home, self.case_id) or ("CHAT_LIMIT" if self.full() else "")
         if self.stored_only:
             raise ToolProblem("STORED_ONLY", "không chạy được nữa, chỉ đọc được kết quả đã lưu" + what)
         if self.cancel is not None and self.cancel.is_set():
@@ -202,7 +234,7 @@ class ScanCase:
         except ControllerReject as exc:
             raise ToolProblem(f"REFUSED_{exc.code}", "Ứng dụng từ chối lần gọi công cụ này.", failed=True) from exc
         if rec.outcome != "SUCCESS" or rec.phase != "COMMITTED":
-            code = rec.reason_code or rec.outcome or "FAILED"
+            code = rec.reason_code or (rec.error if rec.phase == "COMMITTED" else None) or rec.outcome or "FAILED"        # after a commit `error` is a code, before it a text
             if self.cancel is not None and self.cancel.is_set():
                 raise ToolProblem("CANCELLED", "Đã dừng theo yêu cầu.")
             late = "TIMEOUT" in f"{rec.outcome} {code}".upper()
@@ -239,15 +271,26 @@ class ScanCase:
             self._run(PT.ArgController(*backend, self.state(), tool, args, timeout_ms=timeout_s and int(timeout_s * 1000), cancel=self.cancel), tool)
             e = self._evidence(tool, fits)
             if e is None:                                    # committed, but the analyzer says that it has no usable result
-                raise ToolProblem("NO_RESULT", "Bộ đọc mã không cho kết quả với file này.", broken=True, ran=True)
+                status, why = self._said(tool, args)
+                raise ToolProblem(why, "Bộ đọc mã không cho kết quả với file này.", broken=status in ("UNSUPPORTED", "TIMEOUT"), failed=status not in ("UNSUPPORTED", "TIMEOUT"), ran=True)
         except ToolProblem as exc:
             limit = PT.LIMITS[tool]["timeout_ms"] / 1000
             if "TIMEOUT" in exc.code and timeout_s and timeout_s < limit:
                 exc.broken = False                           # it was stopped by the time left for this question, not by the file
-            if tool == PT.CODE and not args["address"] and exc.ran and (exc.broken or exc.failed):
+            if tool == PT.CODE and not args["address"] and exc.ran and (exc.broken or exc.failed) and not MACHINE.search(exc.code):
                 self.failures.add(exc.code, exc.broken)      # the first, slow run of the whole file
             raise
+        if tool == PT.CODE:
+            self.failures.clear()
         return e, "RAN"
+
+    def _said(self, tool, args):
+        """-> (status, code) that the analyzer itself gave in the newest answer to this call"""
+        for e in reversed(self.state().get("evidence", [])):
+            v = e.get("value")
+            if e.get("facet") == tool and isinstance(v, dict) and all(v.get(k) == args[k] for k in ("mode", "address") if k in args):
+                return v.get("status"), v.get("error_code") or "NO_RESULT"
+        return None, "NO_RESULT"
 
     def _held(self):
         """The searches that the case holds, for a chat that may not search again"""

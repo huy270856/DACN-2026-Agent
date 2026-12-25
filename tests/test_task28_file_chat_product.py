@@ -386,10 +386,163 @@ def test_the_chat_the_old_ai_and_the_deep_view_never_share_a_case(web, monkeypat
     assert code(web.call("POST", "/api/v2/code-view", {"scan_id": web.sid})) == (409, "CHAT_RUNNING")
     assert code(web.call("POST", f"/api/v1/cases/{web.cid}/investigate", {})) == (409, "CHAT_RUNNING")
     assert code(web.call("POST", "/api/v2/investigations", {"case_id": web.cid, "idempotency_key": "k" * 32})) == (409, "CHAT_RUNNING")
-    assert code(web.call("POST", "/api/v2/quarantine/request", {"case_id": web.cid})) == (409, "BUSY")
-    assert web.call("POST", "/api/v2/scans/delete", {"scan_ids": [web.sid]})[1]["skipped"][0]["reason"] == "JOB_RUNNING" and web.dir.exists()
+    skipped = web.call("POST", "/api/v2/scans/delete", {"scan_ids": [web.sid]})[1]["skipped"][0]
+    assert skipped["reason"] == "JOB_RUNNING" and "dừng câu hỏi" in skipped["reason_text"] and web.dir.exists()
+    assert "Dừng câu hỏi" in web.call("POST", "/api/v2/code-view", {"scan_id": web.sid})[1]["error"]["message"]
     web.post("cancel", scan_id=web.sid)
     web.wait()
+
+
+# ------------------------------------------------------------------ a request of the user goes before a question (F1)
+def revision(web):
+    return cm.read_json(web.config.cases_dir / web.cid / "case_state.json")["revision"]
+
+
+def test_a_quarantine_request_ends_the_question_and_stays_valid(web):
+    web.on().ask("CHẬM quá không?")
+    status, body = web.call("POST", "/api/v2/quarantine/request", {"case_id": web.cid})
+    assert status == 202, body
+    v = web.view()
+    assert (v["job"]["state"], v["job"]["code"], v["job"]["message"]) == ("CANCELLED", "FILE_REQUEST", JC.TEXT["FILE_REQUEST"]) and web.api.file_chat_case() is None
+    bound = cm.read_json(Path(web.config.home) / "mvp" / "requests" / f"{body['quarantine']['request_id']}.json")["quarantine"]["case_revision"]
+    assert v["can_ask"]["code"] == "BLOCK_REQUEST_PENDING" and bound == revision(web)
+    web.answered()                                                                                               # nothing is stored yet, so nothing can be said
+    assert revision(web) == bound and code(web.call("POST", "/api/v2/quarantine/request", {"case_id": web.cid})) == (409, "BUSY")
+
+
+def test_a_request_that_cannot_be_made_does_not_end_a_question(web):
+    web.on().ask("CHẬM quá không?")
+    request(web)
+    assert code(web.call("POST", "/api/v2/quarantine/request", {"case_id": web.cid})) == (409, "BUSY") and web.view()["job"]["state"] == "RUNNING"
+    web.post("cancel", scan_id=web.sid)
+    web.wait()
+
+
+def test_no_question_starts_while_a_request_is_made_and_one_that_does_not_end_refuses_it(tmp_path, scanned_home):
+    w = Web(tmp_path, scanned_home, grace_s=3)
+    try:
+        chat = w.on().api.file_chat()
+        with chat.hold(w.cid):
+            with pytest.raises(JC.ChatRefused) as e:
+                chat.ask(w.cid, Q)
+            assert e.value.code == "FILE_REQUEST" and not w.dir.exists()
+        w.ask("KHÔNG DỪNG được à?")
+        with pytest.raises(JC.ChatRefused) as e, chat.hold(w.cid, 0.2):
+            pytest.fail("the question still runs")
+        assert e.value.code == "STOP_TOO_SLOW" and w.wait()["job"]["code"] == "FILE_REQUEST" and w.answered()["job"]["state"] == "DONE"
+    finally:
+        w.stop()
+
+
+def test_a_request_that_comes_in_the_middle_of_a_question_stops_the_tools(web):
+    case = web.case()
+    case.use("strings", "python")
+    n, before = web.evidence(), revision(web)
+    request(web)                                                                                                 # by another program, for example the command line
+    for value in ("kernel", "python trang 2"):
+        with pytest.raises(CT.ToolProblem) as e:
+            case.use("strings", value)
+        assert e.value.code == "STORED_ONLY"
+    assert case.stored_only == "BLOCK_REQUEST_PENDING" and case.use("strings", "python")["how"] == "COMMITTED" and (web.evidence(), revision(web)) == (n, before)
+
+
+def test_which_requests_count(web):
+    home = web.config.home
+    assert LG.waiting(home, web.cid) == ""
+    for args, want in ((("BLOCK",), "BLOCK_REQUEST_PENDING"), (("QUARANTINE",), "BLOCK_REQUEST_PENDING"), (("QUARANTINE", "APPROVED_USED"), "QUARANTINED"), (("QUARANTINE", "DENIED"), ""), (("QUARANTINE", "APPROVED_USED", "RESTORED_VERIFIED"), ""), (("BLOCK", "APPROVED_USED"), "")):
+        request(web, *args)
+        assert LG.waiting(home, web.cid) == want and LG.waiting(home, "CASE-" + "7" * 32) == "", args
+    p = next((Path(home) / "mvp" / "requests").iterdir())
+    row = json.loads(p.read_text(encoding="utf-8"))
+    p.write_text(json.dumps({**row, "state": "PENDING", "request": {**row["request"], "expires_at": "2020-01-01T00:00:00+00:00"}}), encoding="utf-8")
+    assert LG.waiting(home, web.cid) == ""
+    p.write_text("{", encoding="utf-8")
+    assert LG.waiting(home, web.cid) == "REQUESTS_UNREADABLE"
+
+
+# ------------------------------------------------------------------ the chat's share of the case (F3)
+@pytest.mark.parametrize("limit", ["runs", "bytes"])
+def test_after_its_share_of_the_case_the_chat_reads_stored_evidence_only(web, monkeypatch, limit):
+    case = web.case()
+    case.use("strings", "python")
+    assert not case.full() and 60 * 100 < CT.MAX_CASE_BYTES < cm.MAX_JSON_BYTES / 3
+    monkeypatch.setattr(CT, *(("MAX_RUNS", 1) if limit == "runs" else ("MAX_CASE_BYTES", 1000)))
+    n = web.evidence()
+    with pytest.raises(CT.ToolProblem) as e:
+        case.use("strings", "kernel")
+    assert e.value.code == "STORED_ONLY" and case.stored_only == "CHAT_LIMIT" and case.use("strings", "python") and web.evidence() == n
+    assert web.on().view()["can_ask"] == {"allowed": True, "code": "CHAT_LIMIT", "text": CT.STORED["CHAT_LIMIT"]} and "quét lại" in CT.STORED["CHAT_LIMIT"]
+
+
+def test_the_runs_of_the_product_itself_are_not_counted(web):
+    runs = web.case().state()["tool_runs"]
+    web.case().use("strings", "python")
+    now = web.case().state()["tool_runs"]
+    mine = lambda rows: [r for r in rows if str(r["tool"]).replace(".", "_") in CT.OWN]  # noqa: E731
+    assert runs and not mine(runs) and len(mine(now)) == 1
+
+
+# ------------------------------------------------------------------ what the page needs before a question (F4)
+def test_the_view_tells_whether_the_ai_is_ready_and_whether_the_code_can_be_read(web, monkeypatch):
+    chat = web.on().api.file_chat()
+
+    def known(problem):
+        def model(name, timeout):
+            assert timeout <= 2
+            if problem:
+                raise JC.M.ModelProblem(problem, "x")
+        chat._ready = (0.0, None)
+        monkeypatch.setattr(JC.M, "LocalModel", model)
+        return web.view()["model"]
+    assert known("") == {"name": JC.M.DEFAULT, "ready": True, "code": None, "text": None}
+    for problem, word in (("OLLAMA_NOT_RUNNING", "Hãy chạy Ollama"), ("MODEL_MISSING", "ollama pull"), ("MODEL_CHANGED", "khác phiên bản")):
+        m = known(problem)
+        assert (m["ready"], m["code"]) == (False, problem) and word in m["text"]
+    v = web.view()
+    assert v["detector"]["alerted"] is False and "KHÔNG cảnh báo" in v["detector"]["text"] and v["busy_with"] is None and v["can_deepen"] is False
+    monkeypatch.setattr(CT.CV.RT, "load", lambda: {})
+    assert web.view()["code"] == {"state": "POSSIBLE", "text": "", "can_retry": False}
+
+    def missing():
+        raise CT.CV.RT.NotAvailable("x")
+    monkeypatch.setattr(CT.CV.RT, "load", missing)
+    assert web.view()["code"]["state"] == "NOT_INSTALLED" and "Ghidra" in web.view()["code"]["text"]
+    monkeypatch.setattr(CT.CV, "MAX_TARGET_BYTES", 10)
+    assert web.view()["code"]["state"] == "TOO_LARGE" and "8 MiB" in web.view()["code"]["text"]
+
+
+def test_the_user_can_have_the_code_analysis_tried_again(web):
+    LG.CodeFailures(Path(web.config.home), web.case().sha, CT.PT.VERSIONS[CT.PT.CODE]).add("NO_RESULT", True)
+    assert web.case().lost() == ["deep_code"] and web.on().view()["code"]["can_retry"] is True
+    assert web.post("retry-code", scan_id=web.sid)[1]["code"]["state"] != "FAILED_BEFORE" and not web.case().lost()
+    assert code(web.post("retry-code", scan_id=web.sid)) == (409, "NOTHING_TO_RETRY") and code(web.post("retry-code", scan_id=web.sid, path="x")) == (400, "BAD_COMMAND")
+
+
+def test_a_question_that_ended_without_an_answer_still_shows_the_detector(web):
+    v = web.on().answered("HỎNG rồi à?")
+    assert v["job"]["state"] == "FAILED" and not v["turns"] and v["detector"]["text"]
+
+
+def test_the_page_can_find_the_file_that_keeps_the_ai_busy(web, tmp_path):
+    other = tmp_path / "other.exe"
+    other.write_bytes(web.target.read_bytes() + b"x")
+    row = mvp.scan_file_fast(web.config, str(other))
+    web.on().ask("CHẬM quá không?")
+    v = web.call("GET", f"/api/v2/files/{row['scan_id']}/file-chat")[1]
+    assert v["can_ask"]["code"] == "CHAT_BUSY" and v["busy_with"] == {"scan_id": web.sid, "name": "sample.exe"} and web.view()["busy_with"] is None
+    web.post("cancel", scan_id=web.sid)
+    web.wait()
+
+
+# ------------------------------------------------------------------ a deeper look
+def test_a_deeper_look_asks_the_last_question_again(web):
+    assert code(web.on().post("deeper", scan_id=web.sid)) == (409, "NOTHING_TO_DEEPEN")
+    web.answered()
+    assert web.view()["can_deepen"] is True and code(web.post("deeper", scan_id=web.sid, question="x")) == (400, "BAD_COMMAND")
+    status, body = web.post("deeper", scan_id=web.sid)
+    assert status == 202 and body["job"]["question"] == Q and body["job"]["deeper"] is True
+    v = web.wait()
+    assert [(t["question"], t["deeper"]) for t in v["turns"]] == [(Q, False), (Q, True)] and v["job"]["state"] == "DONE"
 
 
 # ------------------------------------------------------------------ feedback, deletion
@@ -398,6 +551,8 @@ def test_feedback_is_kept_as_an_opinion(web):
     assert t["rating"] is None and web.post("feedback", scan_id=web.sid, turn_id=t["turn_id"], rating="WRONG", comment=f"sai ở {web.target}")[1] == {"feedback": {"turn_id": t["turn_id"], "rating": "WRONG"}}
     row = json.loads((web.dir / "log.jsonl").read_text(encoding="utf-8").splitlines()[-1])
     assert row["kind"] == "feedback" and row["verified"] is False and row["training_label"] is False and str(web.target.parent) not in row["comment"] and web.view()["turns"][0]["rating"] == "WRONG"
+    for good in ("CORRECT", "UNCLEAR"):                                                                          # the other buttons of the page
+        assert web.post("feedback", scan_id=web.sid, turn_id=t["turn_id"], rating=good, comment="")[0] == 202 and web.view()["turns"][0]["rating"] == good
     for bad in ({"rating": "MALWARE"}, {"comment": "a" * 1001}):
         assert code(web.post("feedback", **{"scan_id": web.sid, "turn_id": t["turn_id"], "rating": "USEFUL", "comment": "", **bad})) == (400, "BAD_FEEDBACK")
     assert code(web.post("feedback", scan_id=web.sid, turn_id="TURN-" + "0" * 16, rating="USEFUL", comment="")) == (404, "NO_TURN")
@@ -413,6 +568,18 @@ def test_a_removed_scan_takes_its_chat_with_it(web):
     done = web.call("POST", "/api/v2/scans/delete", {"scan_ids": [web.sid]})[1]
     assert done["deleted"] and not web.dir.exists() and not list(failed.iterdir()) and other.exists() and ST.setting(web.config.home)["enabled"]
     assert code(web.call("GET", f"/api/v2/files/{web.sid}/file-chat")) == (404, "NOT_FOUND")
+
+
+def test_a_scan_deleted_during_its_question_leaves_no_chat(web):
+    web.on().ask("CHẬM quá không?")
+    end = time.monotonic() + 20
+    while not (web.dir / "job.json").exists() and time.monotonic() < end:
+        time.sleep(0.05)
+    shutil.rmtree(web.config.cases_dir / web.cid)
+    web.api.file_chat().cancel(web.cid)
+    while web.api.file_chat_case() and time.monotonic() < end + 30:
+        time.sleep(0.1)
+    assert web.api.file_chat_case() is None and not web.dir.exists()
 
 
 # ------------------------------------------------------------------ a stored chat cannot invent evidence

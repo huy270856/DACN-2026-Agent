@@ -5,12 +5,15 @@ file. A run that the case or the ledger does not know, another hash, or a value 
 """
 import hashlib
 import json
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import case_manager as cm
 from d0.validate import digest
 
 DONE = ("COMMITTED", "RECONCILED_COMMITTED")
-MAX_FAILED = 2                                               # failures of the code analyzer after which it is given up for this file
+MAX_FAILED = 2                                               # failures of the code analyzer in a row after which it is given up for this file
+FORGET = timedelta(hours=24)                                 # the machine may be less busy tomorrow; the user can also ask for another try at once
 
 
 class Ledger:
@@ -51,7 +54,7 @@ class Ledger:
 
 class CodeFailures:
     """Remembers that the slow code analysis failed, by file hash and tool version, so that a new chat does not wait for it again. It only
-    ever keeps a run from starting."""
+    ever keeps a run from starting. A success, one day or the user (`clear`) ends it."""
 
     def __init__(self, home, sha, version):
         self.path, self.version = home / "file_chat" / "code_failed" / f"{sha}.json", version
@@ -64,7 +67,8 @@ class CodeFailures:
     def _row(self):
         try:
             row = cm.read_json(self.path)
-            if row["version"] == self.version and isinstance(row["code"], str) and type(row["count"]) is int and type(row["gone"]) is bool:
+            age = datetime.now(timezone.utc) - datetime.fromisoformat(row["at"])
+            if row["version"] == self.version and isinstance(row["code"], str) and type(row["count"]) is int and type(row["gone"]) is bool and timedelta() <= age < FORGET:
                 return row
         except (OSError, ValueError, KeyError, TypeError):
             pass
@@ -73,7 +77,27 @@ class CodeFailures:
     def add(self, code, gone):
         row = self._row()
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        cm.write_atomic(self.path, {**row, "code": code, "count": row["count"] + 1, "gone": gone or row["count"] + 1 >= MAX_FAILED})
+        cm.write_atomic(self.path, {**row, "at": datetime.now(timezone.utc).isoformat(), "code": code, "count": row["count"] + 1, "gone": gone or row["count"] + 1 >= MAX_FAILED})
+
+    def clear(self):
+        self.path.unlink(missing_ok=True)
+
+
+def waiting(home, case_id):
+    """A request about this file that a new entry in the case would make invalid, because D8 binds a request to the revision of the case.
+    -> "" or a key of case_tools.STORED. Read only; the dashboard, or another program, writes the requests."""
+    try:
+        for p in sorted((Path(home) / "mvp" / "requests").glob("APR-*.json")):
+            r = cm.read_json(p)
+            if (r.get("quarantine") or r["block"])["case_id"] != case_id:
+                continue
+            if r["state"] == "PENDING" and datetime.fromisoformat(r["request"]["expires_at"]) > datetime.now(timezone.utc):
+                return "BLOCK_REQUEST_PENDING"
+            if r.get("kind") == "QUARANTINE" and r["state"] == "APPROVED_USED" and r["results"] and r["results"][-1]["status"] == "QUARANTINED_VERIFIED":
+                return "QUARANTINED"
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return "REQUESTS_UNREADABLE"
+    return ""
 
 
 def file_sha(path):
