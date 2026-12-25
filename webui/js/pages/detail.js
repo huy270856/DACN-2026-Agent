@@ -5,12 +5,32 @@ import { badge, card, disclosure, failed, h, icon, loading, modal, notice, raw, 
 const REPORTS_TITLE = "AI đã điều tra thế nào";
 const KEPT = "Cảnh báo của lần quét vẫn giữ nguyên. ";
 
+// TASK 27: written by code from the committed evidence (dacn/web/explain_file.py); text from the file only through raw().
+const part = (p) => (p.quote ? raw(p.quote) : p.text);
+
+function explain(x) {
+  const line = (l) => (l.items
+    ? h("ul", { class: "stack" }, l.items.map((i) => h("li", null, h("strong", null, i.text), " ", h("span", { class: "muted" }, i.note))))
+    : h("p", null, l.map(part)));
+  return h("section", { class: "card section", id: "sec-explain" },
+    h("h2", { class: "section-head" }, icon("info"), x.title),
+    h("div", { class: "stack" }, h("p", { class: "muted small" }, x.caption),
+      h("dl", { class: "kv" }, x.rows.flatMap((r) => [h("dt", null, r.label), h("dd", { class: "stack" }, r.body.map(line))]))));
+}
+
+// A sign the explanation card already states (the signature) is not repeated, unless it is NOTABLE: the headline counts
+// those ("có dấu hiệu cần để ý"), so an invalid or missing signature keeps its warning here.
+export const signsToShow = (signs, covers) => signs.filter((s) => s.tone === "NOTABLE" || !covers.includes(s.code));
+
 function why(f) {
   const card = (title, ...body) => h("section", { class: "card section", id: "sec-signs" },
     h("h2", { class: "section-head" }, icon("eye"), "Dấu hiệu"), h("div", { class: "stack" }, body));
   if (f.case_error) return card("Những dấu hiệu tìm thấy", notice(f.case_error, "error"));
-  const { items, rest, disclaimer } = f.signs;
-  if (!items.length) return card("Những dấu hiệu tìm thấy", h("p", { class: "muted" }, "Không có dữ liệu để giải thích."));
+  const { disclaimer } = f.signs;
+  const all = [...f.signs.items, ...f.signs.rest];
+  const left = signsToShow(all, f.explain?.covers || []), items = left.slice(0, f.signs.items.length), rest = left.slice(items.length);
+  if (!items.length) return card("Những dấu hiệu tìm thấy", h("p", { class: "muted" },
+    all.length ? "Không có dấu hiệu nào khác ngoài phần giải thích ở trên." : "Không có dữ liệu để giải thích."));
   return card("Những dấu hiệu tìm thấy", h("p", { class: "muted small" }, disclaimer),
     h("ul", { class: "plain" }, items.map(sign)),
     rest.length > 0 && h("details", { class: "inner" }, h("summary", null, `Xem thêm ${rest.length} dấu hiệu ít quan trọng hơn`),
@@ -320,6 +340,7 @@ export function detailPage(root, id) {
               : notice(`AI đã điều tra thêm. Đề xuất: ${latest.action_text}. ${f.status === "ATTENTION" ? KEPT : ""}`,
                   latest.needs_review || f.status === "ATTENTION" ? "warn" : "")
         )),
+      ...(f.explain ? [explain(f.explain)] : []),
       why(f),
       ...(f.replay ? [replayCard(f)] : [
         section("ai", "spark", "AI điều tra", [askAi(f), reports(f)]),

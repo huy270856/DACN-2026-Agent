@@ -70,7 +70,7 @@ def _journal(config, entry: Dict[str, Any]) -> None:   # append-only; readers sk
 
 
 # ----------------------------------------------------------------------------------------------- scan cache
-SCAN_CACHE_VERSION = "scan-cache-v3"   # TASK 16: + detector name/threshold (EMBER2024 default); v2 (TASK 13) entries miss
+SCAN_CACHE_VERSION = "scan-cache-v4"   # TASK 27: + evidence tool rules (signature-v0.2); v3 (TASK 16) entries miss
 
 
 def _ollama_identity(cfg) -> Optional[Dict[str, Any]]:
@@ -141,7 +141,7 @@ def cache_components(path: str) -> Optional[Dict[str, Any]]:
     from dataclasses import asdict
     from agent.planner import DecodingOptions
     from dacn import investigation as inv
-    from investigation_v4 import action_policy, contract, structure_rules, v5_judge, verifier
+    from investigation_v4 import action_policy, contract, evidence_adapter, structure_rules, v5_judge, verifier
     from investigation_v4 import application as v43
     from investigation_v4.config import V4Config
     try:
@@ -165,6 +165,7 @@ def cache_components(path: str) -> Optional[Dict[str, Any]]:
             "v5_config": asdict(v5_judge.V52_CONFIG), "detector_model_sha256": detector,
             "detector": det["name"], "detector_threshold": detector_threshold,
             "rules": structure_rules.RULES_VERSION_14, "absence_rules": verifier.ABSENCE_RULES_VERSION,
+            "evidence_rules": {t: a["rules_version"] for t, a in evidence_adapter.ARGS.items()},
             "policy": f"{action_policy.POLICY_V21}/{action_policy.FLAG_CLASSES_VERSION}",
             "contract": f"{contract.VERSION_52}/{v5_judge.V52_CONFIG.version}"}
 

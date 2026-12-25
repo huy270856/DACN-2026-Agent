@@ -98,8 +98,8 @@ def test_real_components_include_all_parts(tmp_path, local_metadata):
         pytest.skip("detector manifest unavailable on this host")
     assert {"target_sha256", "path", "motw_sha256", "slm_model", "detector_model_sha256", "rules", "policy",
             "contract", "cache_version", "slm_identity", "agent_config", "v4_config", "v5_config", "decoding",
-            "detector", "detector_threshold"} <= set(c)
-    assert c["cache_version"] == "scan-cache-v3"   # TASK 16: + detector name/threshold
+            "detector", "detector_threshold", "evidence_rules"} <= set(c)
+    assert c["cache_version"] == "scan-cache-v4"   # TASK 27: + evidence tool rules
 
 
 def test_real_key_changes_with_the_absence_rules_version(tmp_path, monkeypatch, local_metadata):

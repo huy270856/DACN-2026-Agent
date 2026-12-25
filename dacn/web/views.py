@@ -162,7 +162,7 @@ def technical(r: Dict[str, Any], state: Optional[Dict[str, Any]]) -> List[Dict[s
                  ("Lưu ý về báo nhầm", inv_detector_note(pred)),
                  ("Điểm thô LightGBM (không phải xác suất)", pred.get("raw_score")),
                  ("Ngưỡng đã khóa", pred.get("threshold")),
-                 ("Chữ ký", sig.get("status")), ("Người ký", sig.get("signer")),
+                 ("Chữ ký", sig.get("status")), ("Người ký", X.signer_text(sig)),
                  ("Tên công ty (file tự khai)", ver.get("CompanyName")),
                  ("Tên sản phẩm (file tự khai)", ver.get("ProductName")),
                  ("Tên gốc (file tự khai)", ver.get("OriginalFilename"))]

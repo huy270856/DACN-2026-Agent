@@ -22,7 +22,7 @@ from urllib.parse import urlsplit
 
 import case_manager as cm
 import dacn.investigation_reports as _ir
-from . import explain_vi as X
+from . import explain_file as XF, explain_vi as X
 from .jobs import JobBusy, JobManager
 from .views import (AI_DOWN_TEXT, ATTENTION, ERROR, INV_STATE_VI, NO_ALERT, STATUS_VI, ai_did_not_run, ai_down_conclusion, as_dict as _d, as_list as _l, clean, conclusion, mode_of,
                     report_view, status_of, technical)
@@ -834,6 +834,8 @@ class Api:
             notes.insert(0, LARGE_NOTE_VI)   # TASK 24: detector results on 8-16 MiB files were measured separately
         return {"api_version": API_VERSION, **row, "headline": head, "next_step": step,
                 "notes": notes,
+                "explain": XF.build(state, status=row["status"], verdict=r.get("detector_verdict"),
+                                    investigation=row["investigation_state"]),
                 "case_error": case_error, "signs": {**sg, "disclaimer": X.DISCLAIMER},
                 "prevention": self._prevention_for(r, row, state), "investigation": self._investigation_for(row, state, reports.get(row["case_id"])),
                 "reports": self._reports_for(row["case_id"]), "technical": technical(r, state),'lab_control':self.lab_view(row['case_id'])}

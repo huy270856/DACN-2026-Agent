@@ -175,3 +175,11 @@ Mỗi mục: Task · Vấn đề · Nguyên nhân · Cách xử lý · Bài họ
   - Cách sửa: tạo scratch với nhãn Low ngay trong security descriptor của `CreateDirectoryW` (`S:(ML;OICI;NW;;;LW)`, không kèm DACL nên DACL vẫn kế thừa như cũ). Cách này không cần WRITE_OWNER và không đổi ACL nào. containment-v1 giữ nguyên.
   - Giới hạn của rea (không vá): nếu đường dẫn thư mục tạm có một thành phần bắt đầu bằng dấu chấm (ví dụ `.tmp`), rea bỏ nó và tạo `rea-ghidra-*` ở thư mục cha "an toàn" gần nhất. Tiến trình Low không ghi được ở đó nên báo `execution_failure`. Vì vậy home của DACN không được nằm dưới thư mục có tên bắt đầu bằng dấu chấm.
   - Bằng chứng: `tests/test_task22d_code_view_fixes.py`, E2E dashboard 22D (trong báo cáo gửi coordinator).
+
+## T17. Tên người ký không phải chữ Latin bị mất chữ, và lỗi này lọt tới tận kết quả nghiên cứu
+- **Task:** 27, 2026-12-25.
+- **Vấn đề:** công cụ chữ ký đọc đầu ra của PowerShell theo bảng mã của cửa sổ lệnh, nên tên tiếng Trung thành «????». Không có báo lỗi nào. Ở TASK 26 v2.1, code so «????» với tên công ty rồi viết rằng hai tên khác nhau, trong khi chúng trùng nhau. Đó là 2 trong 4 câu gây hiểu sai của lần đo đó.
+- **Cách sửa:** PowerShell xuất UTF-8, giải mã chặt; không giải mã được thì ghi `NOT_CHECKED`. `static.signature` 0.1.1, rules `signature-v0.2`, `scan-cache-v4`. Hai schema `signature-*-v1` nhận cả v0.1 và v0.2 nên hồ sơ cũ vẫn mở được; tên không đọc được ở hồ sơ cũ được ghi rõ và không đem so.
+- **Bài học:** dữ liệu hỏng phải được đánh dấu là không đọc được ngay tại công cụ. Kết quả TASK 26 giữ nguyên, không tính lại.
+- **Bằng chứng:** `tests/test_task27_explain_card.py`, `tests/test_task09b_evidence_tools.py`.
+- **Trạng thái:** RESOLVED.

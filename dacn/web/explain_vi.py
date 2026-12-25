@@ -112,13 +112,34 @@ def latest(state: Dict[str, Any], facet: str) -> Optional[Dict[str, Any]]:
     return None
 
 
+UNREADABLE_NAME = "tên bị lỗi hiển thị, không đọc được"
+
+
+def old_signature(sig: Dict[str, Any]) -> bool:
+    """Evidence from before TASK 27 (signature-v0.1): letters outside ASCII were lost or changed on the way."""
+    return sig.get("rules_version") in (None, "signature-v0.1")
+
+
+def unreadable_name(sig: Dict[str, Any], name: Any) -> bool:
+    """A signer name whose letters were lost ("????"). It is never shown as a name and never compared."""
+    s = str(name)
+    letters = [c for c in s if c.isalnum() or c == "?"]
+    return ("\ufffd" in s or (bool(letters) and letters.count("?") * 2 >= len(letters))
+            or (old_signature(sig) and ("?" in s or not s.isascii())))
+
+
+def signer_text(sig: Dict[str, Any]) -> Optional[str]:
+    name = sig.get("signer")
+    return UNREADABLE_NAME if name and unreadable_name(sig, name) else name
+
+
 def signs(state: Dict[str, Any]) -> Dict[str, Any]:
     """{"items": first MAX_SIGNS, "rest": remaining, "unexplained": rule ids without text}."""
     found: Dict[str, List[str]] = {}
     unexplained: List[str] = []
     sig = latest(state, "static.signature")
     if sig:
-        found[_SIG.get(sig.get("status"), "SIG_UNKNOWN")] = [str(sig["signer"])] if sig.get("signer") else []
+        found[_SIG.get(sig.get("status"), "SIG_UNKNOWN")] = [str(signer_text(sig))] if sig.get("signer") else []
     loc = latest(state, "context.file_location")
     if loc:
         flags = loc.get("flags") or []
