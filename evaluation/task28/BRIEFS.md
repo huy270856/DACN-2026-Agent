@@ -49,9 +49,17 @@ Done when: one regression test per E1 to E11; tests for orders inside file text,
 Done when: tests for each rule above; detector score and label identical before and after on the same file; scan works with Ollama off; real run from the API on one benign file.
 
 ## Step C: dashboard
+0. First close what review 3 of step B left open, each with a test.
+   - F1: a question must not make a quarantine or block request invalid. The check and the creation of a request share one lock; the child looks for a pending request right before every tool run and then uses stored evidence only. A user who is refused because a question runs is told how to stop it.
+   - F2: a passing failure must not remove a tool for good. A success clears the counter; failures of the machine (busy case, no memory, Ghidra not installed) are not stored with the chat; a remembered Ghidra failure expires or can be tried again by the user.
+   - F3: the chat may not fill the official case. A limit on the chat's own tool runs per case, well below the size limit of the case; after it, stored evidence only, with the reason. How Node C compares observations is not changed.
+   - F5: when a question ends and its case is gone, its chat folder is removed.
+   - F4, missing in the API: whether the model is ready before a question is asked; a separate code for not enough memory; why code cannot be read (Ghidra missing, file over 8 MiB, failed before) and a way to try again; the detector line also when a question ends without an answer.
+   - "Phân tích sâu hơn" sends the last question again with the wish to look further. The SLM still chooses the tools and may say that nothing more can be found.
+   - Off topic: the card about the chosen file (name, folder, downloaded mark) alone never answers what the program does. One general attempt; report the result.
 1. Section "Trợ lý AI (nghiên cứu)" on the file page (`webui/js/pages/detail.js`, new `chat.js`), hidden behind the setting, with a plain warning that the AI can be wrong and is not an official recommendation.
 2. Suggested questions, real tool progress in plain words, cancel, "Phân tích sâu hơn", evidence on demand, follow-up questions, feedback "Đúng", "Sai", "Khó hiểu" with a note.
-3. All file text through `textContent`. No reasoning shown. AI text looks different from the official result.
+3. All file text through `textContent`. No reasoning shown. AI text looks different from the official result and is marked as AI in every case, alerted or not. A step chosen by code (`by_code`) is shown as such.
 4. Clear messages: Ollama off, model missing, not enough memory, timeout, Ghidra missing, file over 8 MiB, file changed or quarantined, pending block request.
 5. Existing page style; keyboard use and visible focus; no unrelated UI change. The old Agent stays.
 
