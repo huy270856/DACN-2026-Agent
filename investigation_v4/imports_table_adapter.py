@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 import sys
 
-MAX_BYTES = 8 * 1024 * 1024
+MAX_BYTES = 16 * 1024 * 1024   # TASK 24 (task24-v1)
 MAX_ENTRIES = 1024
 OUTPUT_BUDGET = 120000          # bytes of compact stdout JSON; spec max_output_bytes is 131072
 SCHEMA = "pe-imports-table-output-v1"
@@ -39,7 +39,7 @@ def load_ordinal_table(path=TABLE_PATH):
 def parse_table(data):
     """Full declaration-order list [(library, delay, symbol, ordinal)], bounded."""
     if len(data) > MAX_BYTES:
-        raise ValueError("PE exceeds 8 MiB analyzer budget")
+        raise ValueError("PE exceeds 16 MiB analyzer budget")
     if len(data) < 64 or data[:2] != b"MZ":
         raise ValueError("Invalid PE")
     import lief

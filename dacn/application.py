@@ -314,7 +314,7 @@ def build_investigation_backend(config: AppConfig):
     return registry, orch
 
 
-LEGACY_MAX_BYTES = 8 * 1024 * 1024   # TASK 13A-1 (1b): same analyzer budget as investigation_v4
+LEGACY_MAX_BYTES = 16 * 1024 * 1024   # TASK 24: ceiling; the active detector's limit applies (ember2018: 8 MiB)
 
 
 def investigate_real(config: AppConfig, *, file: Optional[str] = None,
@@ -356,13 +356,16 @@ def investigate_real(config: AppConfig, *, file: Optional[str] = None,
         raise CaseNotFoundError(f"Case not found: {case_id}")
 
     state = cm.validate_case(cm.read_json(case_file))
-    # TASK 13A-1 (1b): the legacy path had no size gate, so the detector read any file whole. Same 8 MiB budget as
-    # the v4.3/v5 paths; the case and SHA-256 from Node B stay available. Unknown size is refused (fail-closed).
+    # TASK 13A-1 (1b): the legacy path had no size gate, so the detector read any file whole. Same budget as the
+    # v4.3/v5 paths (TASK 24: per detector, 16 MiB for ember2024, 8 MiB for ember2018); the case and SHA-256 from
+    # Node B stay available. Unknown size is refused (fail-closed).
     size = ((state.get("target_ref") or {}).get("snapshot") or {}).get("size_bytes")
-    if not isinstance(size, int) or size > LEGACY_MAX_BYTES:
+    limit = min(LEGACY_MAX_BYTES, inv.analysis_limit_bytes())
+    if not isinstance(size, int) or size > limit:
         return {"supported": True, "overall_status": "NOT_ANALYZED_TOO_LARGE", "case_id": case_id,
-                "size_bytes": size, "limit_bytes": LEGACY_MAX_BYTES,
-                "note": "File larger than the 8 MiB analyzer budget (or size unknown): detector and agent not run."}
+                "size_bytes": size, "limit_bytes": limit,
+                "note": f"File larger than the {limit // (1024 * 1024)} MiB analyzer budget (or size unknown): "
+                        "detector and agent not run."}
     registry, orch = inv.build_detector_backend(config, manifest)
 
     # 3. Deterministic real static prediction through D1-D9 -> Node C.

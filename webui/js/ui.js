@@ -127,6 +127,16 @@ export const emptyState = (iconName, title, text, ...actions) =>
   h("div", { class: "empty" }, h("span", { class: "empty-icon" }, icon(iconName)), h("h2", null, title),
     text && h("p", { class: "muted" }, text), actions.length > 0 && h("div", { class: "row center" }, actions));
 
+// Short result message; polite live region, does not take focus. Stays until replaced or dismissed.
+export function toast(text, kind = "") {
+  document.querySelector(".toast")?.remove();
+  const close = h("button", { type: "button", class: "icon-button", "aria-label": "Đóng thông báo" }, icon("cross"));
+  const box = h("div", { class: `toast ${kind}`, role: "status", "aria-live": "polite" }, h("div", { class: "toast-text" }, text), close);
+  close.addEventListener("click", () => box.remove());
+  document.body.append(box);
+  return box;
+}
+
 // Native <dialog>: Esc and the Hủy button both close it; focus returns to the opener.
 export function modal({ title, body, actions = [], cancelText = "Hủy", onclose, returnFocus }) {
   const opener = document.activeElement;

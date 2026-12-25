@@ -52,9 +52,14 @@ export const submitScan = (selection_id, mode, limit, idempotency_key) =>
 export const cancelUserJob = (job_id) => userCommand("/jobs/cancel", { job_id });
 export const startWatch = (selection_id,mode,idempotency_key) => userCommand("/watches/start",{selection_id,mode,idempotency_key});
 export const stopWatch = (watch_id) => userCommand("/watches/stop",{watch_id});
+export const deleteScans = (scan_ids) => userCommand("/scans/delete", { scan_ids });
+export const deleteAllScans = () => userCommand("/scans/delete", { all: true });
+export const clearFinishedJobs = () => userCommand("/jobs/clear", {});
 export const quarantineRequest = (case_id) => userCommand("/quarantine/request", { case_id });
 export const quarantineApprove = (request_id, confirm) => userCommand("/quarantine/approve", { request_id, confirm });
 export const quarantineRestore = (request_id, confirm) => userCommand("/quarantine/restore", { request_id, confirm });
+export const quarantineDelete = (request_id) => userCommand("/quarantine/delete", { request_id });
+export const setQuarantineRetention = (days) => userCommand("/quarantine/retention", { days });
 export const labRequest = (case_id,action,restores_receipt_id=null) => userCommand("/lab/request",{case_id,action,restores_receipt_id,idempotency_key:crypto.randomUUID()});
 export const labPerform = (action_id) => userCommand("/lab/perform",{action_id});
 export const labRecovery = (action_id) => userCommand("/lab/recovery",{action_id});
@@ -63,3 +68,15 @@ export const labDeliver = (receipt_id) => userCommand("/lab/deliver",{receipt_id
 export async function investigate(caseId) {
   return userCommand("/investigations",{case_id:caseId,idempotency_key:crypto.randomUUID()});
 }
+// TASK 22 "Xem sâu" (static code view; the file is never run)
+export const getCodeView = (file) => call(`/files/${id(file)}/code-view`, {}, "/api/v2");
+export const startCodeView = (scan_id) => userCommand("/code-view", { scan_id });
+// TASK 28 research chat about one scanned file
+export const getChatSetting = () => call("/file-chat/setting", {}, "/api/v2");
+export const setChatSetting = (enabled, accepted_warning) => userCommand("/file-chat/setting", { enabled, accepted_warning });
+export const getChat = (file) => call(`/files/${id(file)}/file-chat`, {}, "/api/v2");
+export const askChat = (scan_id, question) => userCommand("/file-chat/ask", { scan_id, question });
+export const deeperChat = (scan_id) => userCommand("/file-chat/deeper", { scan_id });
+export const cancelChat = (scan_id) => userCommand("/file-chat/cancel", { scan_id });
+export const rateChat = (scan_id, turn_id, rating, comment) => userCommand("/file-chat/feedback", { scan_id, turn_id, rating, comment });
+export const retryChatCode = (scan_id) => userCommand("/file-chat/retry-code", { scan_id });

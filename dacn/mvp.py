@@ -14,6 +14,9 @@ Security invariants kept here:
   the scanned file, move it into <home>/quarantine and deny Execute; restore needs its own confirmation. Only with
   `--mode live` on a QUARANTINE request; every result is audited into Node C as a signed `response-audit-live-v1`
   receipt (never a lifecycle change). An Agent may only REQUEST it; approval is always the authenticated OS user.
+* TASK 20: vault format `prevention-live-v2` (encoded, neutralised - not secret); permanent delete (`purge_quarantine`,
+  state PURGED, no D8 dialog: it removes risk) and auto purge after the retention period (`purge_expired`, default 30
+  days, 1-365, measured from the vault metadata quarantined_at; run at dashboard start and hourly, no service).
 * The target is never executed.
 """
 from __future__ import annotations
@@ -26,7 +29,7 @@ import threading
 import time
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
@@ -67,7 +70,7 @@ def _journal(config, entry: Dict[str, Any]) -> None:   # append-only; readers sk
 
 
 # ----------------------------------------------------------------------------------------------- scan cache
-SCAN_CACHE_VERSION = "scan-cache-v3"   # TASK 16: + detector name/threshold (EMBER2024 default); v2 (TASK 13) entries miss
+SCAN_CACHE_VERSION = "scan-cache-v4"   # TASK 27: + evidence tool rules (signature-v0.2); v3 (TASK 16) entries miss
 
 
 def _ollama_identity(cfg) -> Optional[Dict[str, Any]]:
@@ -138,7 +141,7 @@ def cache_components(path: str) -> Optional[Dict[str, Any]]:
     from dataclasses import asdict
     from agent.planner import DecodingOptions
     from dacn import investigation as inv
-    from investigation_v4 import action_policy, contract, structure_rules, v5_judge, verifier
+    from investigation_v4 import action_policy, contract, evidence_adapter, structure_rules, v5_judge, verifier
     from investigation_v4 import application as v43
     from investigation_v4.config import V4Config
     try:
@@ -162,6 +165,7 @@ def cache_components(path: str) -> Optional[Dict[str, Any]]:
             "v5_config": asdict(v5_judge.V52_CONFIG), "detector_model_sha256": detector,
             "detector": det["name"], "detector_threshold": detector_threshold,
             "rules": structure_rules.RULES_VERSION_14, "absence_rules": verifier.ABSENCE_RULES_VERSION,
+            "evidence_rules": {t: a["rules_version"] for t, a in evidence_adapter.ARGS.items()},
             "policy": f"{action_policy.POLICY_V21}/{action_policy.FLAG_CLASSES_VERSION}",
             "contract": f"{contract.VERSION_52}/{v5_judge.V52_CONFIG.version}"}
 
@@ -719,6 +723,37 @@ def _request_lock(config, request_id):
         os.close(fd)
 
 
+@contextmanager
+def _case_op_lock(config, case_id: str, wait_s: float = 10.0):
+    """TASK 18A review M1: serialises deleting a case with creating / approving a quarantine request for it.
+    OS byte-range lock (released if the process dies). Loser waits up to wait_s, then CASE_BUSY with no effect."""
+    if not isinstance(case_id, str) or not cm.CASE_RE.fullmatch(case_id):
+        raise MvpError("BAD_ID")
+    fd = os.open(_dir(config, "locks") / f"{case_id}.lock", os.O_RDWR | os.O_CREAT)
+    locked, end = False, time.monotonic() + wait_s
+    try:
+        while not locked:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                locked = True
+            except OSError as exc:
+                if time.monotonic() >= end:
+                    raise MvpError("CASE_BUSY: the case is being deleted or changed") from exc
+                time.sleep(0.05)
+        yield
+    finally:
+        if locked and os.name == "nt":
+            import msvcrt
+            os.lseek(fd, 0, 0)
+            msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+        os.close(fd)
+
+
 def _confirm_text(action: str, q, code: str) -> str:
     procs = "\n".join(f"  - {p.get('name')} (PID {p['pid']})" for p in q["processes"]) or "  (none)"
     if action == "QUARANTINE_FILE":
@@ -770,6 +805,13 @@ def _proc_view(procs) -> List[Dict[str, Any]]:
 
 def request_quarantine(config, case_id: str, *, requester: str, reason: Optional[str] = None,
                        requester_subject: Optional[str] = None) -> Dict[str, Any]:
+    with _case_op_lock(config, case_id):   # TASK 18A M1: never races a delete of this case
+        return _request_quarantine(config, case_id, requester=requester, reason=reason,
+                                   requester_subject=requester_subject)
+
+
+def _request_quarantine(config, case_id: str, *, requester: str, reason: Optional[str] = None,
+                        requester_subject: Optional[str] = None) -> Dict[str, Any]:
     """PENDING D8 request to quarantine the scanned file (trusted code only). The effect summary - file path and the
     processes that will be stopped - is part of the approved action digest."""
     from response.prevention.live import LiveError, QuarantineRequest
@@ -792,7 +834,8 @@ def request_quarantine(config, case_id: str, *, requester: str, reason: Optional
     req = svc.create_request(state, action_id=action_id, action_type="QUARANTINE_FILE", target_ref=tr,
                              effect_summary=f"Quarantine {plan['target_path']} (sha256 {sha}): stop processes started "
                                             f"from it [{names}], move it into the DACN quarantine folder and deny "
-                                            "Execute. Reversible with restore; the file is never executed or deleted.",
+                                            "Execute. Reversible with restore until it is deleted for good (by the user, or "
+                                            "automatically after the quarantine retention period); never executed.",
                              risk="HIGH", reason=reason or f"requested by {requester}")
     rec = {"kind": "QUARANTINE", "request": req, "action_digest": digest(svc.canonical_action(req)),
            "requester": requester, "requester_subject": "agent:investigation-v5.2" if requester == "AGENT" else
@@ -868,18 +911,19 @@ def _approve_quarantine(config, rec, *, confirm, authenticator, confirmer=None) 
         raise MvpError("REQUEST_ALREADY_USED (journal): approvals are single-use")
     _native_ok(config, confirmer, "QUARANTINE_FILE", rec)
     event = svc.record_decision(req, "APPROVED", authenticator or LocalOsAuthenticator())
-    state = cm.validate_case(cm.read_json(cm.case_path(config.cases_dir, req["case_id"])))
-    try:   # D8 verification before any effect: decision, binding, digest, expiry, current revision
-        svc.authorize_response(state, {"action": "QUARANTINE_FILE", "request_id": rid}, req, event, InMemoryKeyProvider())
-    except TrustError as exc:
-        rec["state"] = "REJECTED_BY_D8"
-        _save(config, rec)
-        _journal(config, {"op": "approve", "request_id": rid, "outcome": "REJECTED_BY_D8", "reason": str(exc)})
-        raise MvpError(f"D8_REJECTED: {exc}") from exc
-    approver = event["authenticated_subject"]
-    same = approver == rec["requester_subject"]
-    rec.update(state="APPROVED_USED", event=dict(event, same_subject_approval=same), approver=approver, mode="live")
-    _save(config, rec)   # single use is durable BEFORE the effect
+    with _case_op_lock(config, req["case_id"]):   # TASK 18A M1: the case cannot be deleted between check and APPROVED_USED
+        state = cm.validate_case(cm.read_json(cm.case_path(config.cases_dir, req["case_id"])))
+        try:   # D8 verification before any effect: decision, binding, digest, expiry, current revision
+            svc.authorize_response(state, {"action": "QUARANTINE_FILE", "request_id": rid}, req, event, InMemoryKeyProvider())
+        except TrustError as exc:
+            rec["state"] = "REJECTED_BY_D8"
+            _save(config, rec)
+            _journal(config, {"op": "approve", "request_id": rid, "outcome": "REJECTED_BY_D8", "reason": str(exc)})
+            raise MvpError(f"D8_REJECTED: {exc}") from exc
+        approver = event["authenticated_subject"]
+        same = approver == rec["requester_subject"]
+        rec.update(state="APPROVED_USED", event=dict(event, same_subject_approval=same), approver=approver, mode="live")
+        _save(config, rec)   # single use is durable BEFORE the effect
     engine = _live_engine(config)
     qreq = QuarantineRequest(req["action_id"], q["case_id"], q["target_path"], q["target_sha256"], approver)
     receipt = None
@@ -978,3 +1022,433 @@ def _restore_quarantine(config, rec, *, confirm, authenticator, confirmer=None) 
                       "receipt_id": receipt and receipt["receipt_id"], "audit": audit["state"]})
     return {"request_id": rid, "by": event["authenticated_subject"], "result": result,
             "receipt_id": receipt and receipt["receipt_id"], "audit": audit}
+
+
+# ------------------------------------------------------------------------------- permanent delete + retention (TASK 20)
+RETENTION_VERSION = "quarantine-retention-v1"
+RETENTION_DEFAULT_DAYS, RETENTION_MIN_DAYS, RETENTION_MAX_DAYS = 30, 1, 365
+RETENTION_REQUESTER = "retention-policy"
+
+
+def _quarantined(rec) -> bool:
+    """Request whose file is in the vault and was verified there (the only state a delete / auto purge accepts)."""
+    return (rec.get("kind") == "QUARANTINE" and rec.get("state") == "APPROVED_USED" and bool(rec.get("results"))
+            and rec["results"][-1].get("status") == "QUARANTINED_VERIFIED")
+
+
+def purge_quarantine(config, request_id: str, *, requester: str = "USER", by: Optional[str] = None) -> Dict[str, Any]:
+    """TASK 20 "Xóa vĩnh viễn": delete the vault bytes and the key of a quarantined file. No D8 / native dialog:
+    deleting the quarantined copy removes risk. The request record and the vault metadata stay as the receipt.
+    requester: "USER" (dashboard / CLI; `by` = the OS account) or "retention-policy" (automatic purge)."""
+    from response.prevention.live import LiveError
+    if requester not in ("USER", RETENTION_REQUESTER):
+        raise MvpError("REQUESTER_UNSUPPORTED")
+    by = by or (RETENTION_REQUESTER if requester == RETENTION_REQUESTER else LocalOsAuthenticator().authenticate()[0])
+    with _request_lock(config, request_id):   # a restore of this request holds it: REQUEST_BUSY, nothing deleted
+        rec = _load(config, request_id)
+        if rec.get("kind") != "QUARANTINE":
+            raise MvpError("NOT_A_QUARANTINE_REQUEST")
+        with _case_op_lock(config, rec["quarantine"]["case_id"]):
+            rec = _load(config, request_id)   # re-read under both locks
+            if not _quarantined(rec):
+                raise MvpError(f"NOTHING_TO_DELETE ({rec['state']}): only a file verified in quarantine is deleted")
+            _check_quarantine_bound(rec)
+            req, q = rec["request"], rec["quarantine"]
+            try:
+                out = _live_engine(config).purge(req["action_id"], by)
+            except LiveError as exc:
+                _journal(config, {"op": "purge", "kind": "QUARANTINE", "request_id": request_id, "case_id": q["case_id"],
+                                  "requester": requester, "by": by, "status": "REFUSED", "reason": exc.code})
+                raise MvpError(f"{exc.code}: the quarantined file was not deleted") from exc
+            meta = out["meta"]
+            status = out["verification"]["status"]
+            purged = {"sha256": meta["sha256"], "original_path": meta["original_path"],
+                      "original_name": Path(meta["original_path"]).name, "quarantined_at": meta.get("quarantined_at"),
+                      "deleted_at": meta["deleted_at"], "requester": requester, "by": by, "status": status}
+            rec["results"].append({"status": status, "reason_code": "PURGED_BY_RETENTION" if requester ==
+                                   RETENTION_REQUESTER else "PURGED_BY_USER", "deleted_at": meta["deleted_at"]})
+            rec.update(state="PURGED" if status == "PURGED_VERIFIED" else "MANUAL_CHECK_REQUIRED", purged=purged)
+            _save(config, rec)
+            # Node C audit: not written. response-audit-live-v1 needs a D8 approval event, which a purge (manual or
+            # by the retention policy) does not have; a new receipt contract would change Node C. Journal + vault
+            # metadata are the receipt (TASK 20 decision, see evaluation/task20/REPORT.md).
+            _journal(config, dict({"op": "purge", "kind": "QUARANTINE", "request_id": request_id,
+                                   "case_id": q["case_id"]}, **purged))
+            return {"request_id": request_id, "state": rec["state"], **purged}
+
+
+def _retention_path(config) -> Path:
+    return _dir(config) / "quarantine_retention.json"
+
+
+def valid_retention_days(days) -> bool:
+    return type(days) is int and RETENTION_MIN_DAYS <= days <= RETENTION_MAX_DAYS
+
+
+def get_retention(config) -> Dict[str, Any]:
+    """{"days": N, "default": bool}; a present but unreadable / out-of-range file raises (auto purge then skips:
+    a corrupt setting must never shorten the retention the user chose)."""
+    p = _retention_path(config)
+    if not p.exists():
+        return {"days": RETENTION_DEFAULT_DAYS, "default": True}
+    try:
+        obj = cm.read_json(p)
+    except (OSError, ValueError) as exc:
+        raise MvpError("RETENTION_CONFIG_UNREADABLE") from exc
+    if not isinstance(obj, dict) or obj.get("version") != RETENTION_VERSION or not valid_retention_days(obj.get("days")):
+        raise MvpError("RETENTION_CONFIG_UNREADABLE")
+    return {"days": obj["days"], "default": False}
+
+
+def set_retention(config, days, *, by: Optional[str] = None) -> Dict[str, Any]:
+    if not valid_retention_days(days):
+        raise MvpError(f"RETENTION_OUT_OF_RANGE: {RETENTION_MIN_DAYS}-{RETENTION_MAX_DAYS} days")
+    cm.write_atomic(_retention_path(config), {"version": RETENTION_VERSION, "days": days, "updated_at": _now(),
+                                               "updated_by": by or LocalOsAuthenticator().authenticate()[0]})
+    _journal(config, {"op": "retention_set", "days": days})
+    return {"days": days, "default": False}
+
+
+def _quarantined_at(config, action_id) -> Optional[datetime]:
+    """quarantined_at from the vault item metadata (never a file mtime). None when missing / unparsable / naive."""
+    from response.prevention.live import ACTION_ID
+    if not isinstance(action_id, str) or not ACTION_ID.fullmatch(action_id):
+        return None
+    try:
+        meta = cm.read_json(Path(config.home) / "quarantine" / f"{action_id}.json")
+        t = datetime.fromisoformat(meta["quarantined_at"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return t if t.tzinfo is not None else None
+
+
+def purge_due(quarantined_at: Optional[datetime], days: int, now: datetime) -> str:
+    """"DUE" | "KEEP" | "MISSING_TIMESTAMP" | "FUTURE_TIMESTAMP". Due when now - quarantined_at >= days."""
+    if quarantined_at is None:
+        return "MISSING_TIMESTAMP"
+    if quarantined_at > now:
+        return "FUTURE_TIMESTAMP"
+    return "DUE" if now - quarantined_at >= timedelta(days=days) else "KEEP"
+
+
+def purge_expired(config, *, now: Optional[datetime] = None) -> Dict[str, Any]:
+    """TASK 20 auto purge: delete every verified-quarantined file older than the retention period. Runs at dashboard
+    start and hourly while it runs (no background service). Each purge is journalled like a manual delete with
+    requester "retention-policy". Items with a missing / future quarantined_at are skipped and reported."""
+    from response.prevention.live import LiveError
+    now = now or datetime.now(timezone.utc)
+    try:
+        days = get_retention(config)["days"]
+    except MvpError as exc:
+        return {"days": None, "purged": [], "skipped": [], "errors": [{"error": str(exc)}]}
+    purged, skipped, errors = [], [], []
+    for p in sorted(_dir(config, "requests").glob("APR-*.json")):
+        try:
+            rec = cm.read_json(p)
+            if not _quarantined(rec):
+                continue
+            rid, aid = rec["request"]["request_id"], rec["request"]["action_id"]
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            errors.append({"request_id": p.stem, "error": f"{type(exc).__name__}"})
+            continue
+        engine = _live_engine(config)
+        try:   # review M3: a purge a crash left half done (vault meta PURGING / PURGED) is completed whatever its age
+            vstate = cm.read_json(engine.qdir / f"{aid}.json").get("state")
+        except (OSError, ValueError, AttributeError):
+            vstate = None
+        if vstate not in ("PURGING", "PURGED"):
+            due = purge_due(_quarantined_at(config, aid), days, now)
+            if due == "KEEP":
+                continue
+            if due != "DUE":
+                skipped.append({"request_id": rid, "reason": due})
+                continue
+        try:
+            if vstate not in ("PURGING", "PURGED") and engine.verify(aid)["status"] != "QUARANTINED_VERIFIED":
+                skipped.append({"request_id": rid, "reason": "NOT_VERIFIED"})
+                continue
+            purged.append(purge_quarantine(config, rid, requester=RETENTION_REQUESTER))
+        except (MvpError, LiveError, OSError, ValueError) as exc:
+            errors.append({"request_id": rid, "error": str(exc)[:200]})
+    return {"days": days, "purged": purged, "skipped": skipped, "errors": errors}
+
+
+# ----------------------------------------------------------------------------------------------- delete scans (TASK 18A)
+DELETE_MAX_IDS = 500
+_SCAN_RE = re.compile(r"SCAN-[0-9a-f]{16}")
+_RUN_RE = re.compile(r"RUN-[0-9a-f]{32}")
+_COL_RE = re.compile(r"COL-[0-9a-f]{32}")
+_REPORT_RE = re.compile(r"(CASE-[0-9a-f]{32})-v5-[0-9a-f]{8}\.(json|md)")
+_ACTIVE_JOB = ("QUEUED", "RUNNING", "STOPPING")
+REASON_VI = {"QUARANTINE_ACTIVE": "Có yêu cầu cách ly đang chờ hoặc file đang trong kho cách ly. Hãy Khôi phục hoặc Xóa vĩnh viễn trước.",
+             "JOB_RUNNING": "Đang có tác vụ quét hoặc AI chạy. Hãy chờ xong, hoặc dừng câu hỏi ở phần «Trợ lý AI» của file đó.",
+             "CASE_LOCKED": "Hồ sơ đang được ghi.",
+             "REQUESTS_UNREADABLE": "Không đọc được danh sách yêu cầu cách ly nên không xóa.",
+             "LAB_BLOCK_ACTIVE": "File đang bị chặn trong môi trường lab. Hãy gỡ chặn trước.",
+             "NOT_FOUND": "Không còn kết quả này."}
+
+
+def _contained(parent: Path, name: str, pattern) -> Optional[Path]:
+    """parent/name only if the id matches, nothing on the way is a link/junction and it resolves under parent."""
+    if not isinstance(name, str) or not pattern.fullmatch(name):
+        raise MvpError("BAD_ID")
+    p = parent / name
+    if not os.path.lexists(p):
+        return None
+    if p.is_symlink() or os.path.isjunction(p) or parent.is_symlink() or os.path.isjunction(parent):
+        raise MvpError(f"LINK_REFUSED: {parent.name}/{name}")
+    if p.resolve(strict=True).parent != parent.resolve(strict=True):
+        raise MvpError(f"OUTSIDE_PARENT: {parent.name}/{name}")
+    return p
+
+
+def _remove(p: Optional[Path]) -> None:
+    import shutil
+    if p is None:
+        return
+    if p.is_dir():
+        shutil.rmtree(p)   # 3.12: inner links/junctions are unlinked, never followed
+    else:
+        p.unlink()
+
+
+def _home_dir(config, name: str) -> Path:
+    home = Path(config.home).resolve(strict=True)
+    d = home / name
+    if os.path.lexists(d) and (d.is_symlink() or os.path.isjunction(d) or d.resolve().parent != home):
+        raise MvpError(f"LINK_REFUSED: {name}")
+    return d
+
+
+def _case_refs(state) -> tuple:
+    runs, cols = set(), set(c for c in state.get("collection_ids") or [] if isinstance(c, str) and _COL_RE.fullmatch(c))
+    def walk(x):
+        if isinstance(x, dict):
+            for k, v in x.items():
+                if k == "tool_run_id" and isinstance(v, str) and _RUN_RE.fullmatch(v):
+                    runs.add(v)
+                walk(v)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v)
+    walk(state.get("tool_runs")); walk(state.get("evidence")); walk(state.get("action_history"))
+    return runs, cols
+
+
+_QUARANTINE_HOLDS = ("APPROVED_USED", "MANUAL_CHECK_REQUIRED")   # never PURGED / RESTORED / FAILED / EXPIRED
+
+
+def _quarantine_busy_cases(config) -> set:
+    """Cases whose quarantine/prevention request is live, applied (file in the vault) or uncertain. Unreadable -> raise.
+    TASK 20: PURGED (vault bytes and key deleted) and RESTORED no longer hold the case."""
+    busy = set()
+    for p in sorted(_dir(config, "requests").glob("APR-*.json")):
+        r = cm.read_json(p)
+        sub = r.get("quarantine") or r.get("block") or {}
+        state, exp = r["state"], datetime.fromisoformat(r["request"]["expires_at"])
+        if (state == "PENDING" and exp > datetime.now(timezone.utc)) or state in _QUARANTINE_HOLDS:
+            busy.add(sub["case_id"])
+    return busy
+
+
+def _lab_block_active(config, cid) -> bool:
+    """Review M2: a LAB_REAL block needs its case for rollback. Read-only snapshot; unreadable -> treated as active."""
+    if not (Path(config.home) / "lab-control" / "control.sqlite3").is_file():
+        return False
+    try:
+        from dacn.commands import lab_snapshot
+        return any(a.get("active_block") for a in lab_snapshot(config, cid).get("actions", []))
+    except Exception:
+        return True
+
+
+def _job_rows(config):
+    from dacn.work_lock import WorkStore
+    store = WorkStore(config.home)
+    with store.read() as db:
+        try:
+            return [(row["id"], row["state"], json.loads(row["payload"])) for row in
+                    db.execute("SELECT id, state, payload FROM user_jobs").fetchall()]
+        except Exception as exc:
+            if "no such table" in str(exc):
+                return []
+            raise
+
+
+def clear_finished_jobs(config, case_ids: Optional[set] = None) -> int:
+    """Remove finished user jobs (all, or AI jobs of the given cases). Active jobs are never touched."""
+    from dacn.user_jobs import TERMINAL
+    from dacn.work_lock import WorkStore
+    rows = _job_rows(config)
+    ids = [jid for jid, st, pl in rows if st in TERMINAL and
+           (case_ids is None or pl.get("case_id") in case_ids)]
+    if ids:
+        with WorkStore(config.home).tx() as db:
+            for jid in ids:
+                db.execute("DELETE FROM user_jobs WHERE id=? AND state IN (%s)" % ",".join("?" * len(TERMINAL)),
+                           (jid, *sorted(TERMINAL)))
+    return len(ids)
+
+
+def _delete_case_data(config, cid, cases_dir, cols_dir, arts_dir, reports_dir) -> None:
+    case_dir = _contained(cases_dir, cid, cm.CASE_RE)
+    runs, cols = set(), set()
+    if case_dir is not None and (case_dir / "case_state.json").exists():
+        state = cm.read_json(case_dir / "case_state.json")
+        if state.get("case_id") != cid:
+            raise MvpError("CASE_ID_MISMATCH")
+        runs, cols = _case_refs(state)
+        sha = (((state.get("target_ref") or {}).get("verified_digest")) or {}).get("value")
+        if isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{64}", sha):   # TASK 28: what the research chat remembered about this file
+            _remove(_contained(_home_dir(config, "file_chat") / "code_failed", sha + ".json", re.compile(r"[0-9a-f]{64}\.json")))
+    _remove(_contained(_home_dir(config, "file_chat") / "cases", cid, cm.CASE_RE))   # TASK 28: its conversation and log
+    if arts_dir.is_dir():
+        for d in arts_dir.iterdir():
+            if _RUN_RE.fullmatch(d.name) and d.name not in runs and (d / "execution_receipt.json").is_file():
+                try:
+                    if json.loads((d / "execution_receipt.json").read_text(encoding="utf-8")).get("case_id") == cid:
+                        runs.add(d.name)
+                except (OSError, ValueError):
+                    pass
+    for run in sorted(runs):
+        d = _contained(arts_dir, run, _RUN_RE)
+        if d is not None and (d / "execution_receipt.json").is_file():
+            try:
+                owner = json.loads((d / "execution_receipt.json").read_text(encoding="utf-8")).get("case_id")
+            except (OSError, ValueError):
+                owner = cid
+            if owner != cid:
+                continue   # not certainly this case's run
+        _remove(d)
+    for col in sorted(cols):
+        _remove(_contained(cols_dir, col, _COL_RE))
+    if reports_dir.is_dir():
+        for f in reports_dir.iterdir():
+            m = _REPORT_RE.fullmatch(f.name)
+            if m and m.group(1) == cid:
+                _remove(_contained(reports_dir, f.name, _REPORT_RE))
+    _remove(case_dir)
+    _remove(_contained(_home_dir(config, "file_chat") / "cases", cid, cm.CASE_RE))   # once more, for what a question that just ended wrote meanwhile
+
+
+def delete_scans(config, scan_ids: Optional[List[str]] = None, *, all: bool = False, busy_cases=()) -> Dict[str, Any]:
+    """TASK 18A: permanently delete scan results and the runtime data that belongs only to them.
+
+    The research chat of a case (TASK 28) goes with it.
+    Keeps the append-only journal/run ledger, per-case D0 audit ledgers, quarantine vault and requests.
+    Refuses (fail-closed, per item) live/applied quarantine, running jobs and locked cases."""
+    scans_dir = _dir(config, "scans")
+    if all:
+        if scan_ids:
+            raise MvpError("BAD_ID")
+        scan_ids = sorted(p.stem for p in scans_dir.glob("SCAN-*.json") if _SCAN_RE.fullmatch(p.stem))
+    if not isinstance(scan_ids, list) or not scan_ids or (not all and len(scan_ids) > DELETE_MAX_IDS):
+        raise MvpError("BAD_ID")
+    for s in scan_ids:
+        if not isinstance(s, str) or not _SCAN_RE.fullmatch(s):
+            raise MvpError("BAD_ID")
+    scan_ids = list(dict.fromkeys(scan_ids))
+
+    records = {}
+    for p in scans_dir.glob("SCAN-*.json"):
+        try:
+            records[p.stem] = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            records[p.stem] = {}
+    try:
+        quarantined = _quarantine_busy_cases(config)
+    except (OSError, ValueError, KeyError, TypeError):
+        quarantined = None
+    rows = _job_rows(config)
+    scan_running = any(st in _ACTIVE_JOB and pl.get("schema_version") == "user-scan-command-v1" for _, st, pl in rows)
+    ai_cases = {pl.get("case_id") for _, st, pl in rows if st in _ACTIVE_JOB} | set(busy_cases)
+
+    deleted, skipped, errors = [], [], []
+    def refuse(sid, code):
+        skipped.append({"scan_id": sid, "reason": code, "reason_text": REASON_VI[code]})
+    todo = []
+    for sid in scan_ids:
+        if sid not in records:
+            refuse(sid, "NOT_FOUND"); continue
+        cid = records[sid].get("case_id")
+        cid = cid if isinstance(cid, str) and cm.CASE_RE.fullmatch(cid) else None
+        if quarantined is None:
+            refuse(sid, "REQUESTS_UNREADABLE")
+        elif scan_running or (cid and cid in ai_cases):
+            refuse(sid, "JOB_RUNNING")
+        elif cid and cid in quarantined:
+            refuse(sid, "QUARANTINE_ACTIVE")
+        elif cid and os.path.lexists(config.cases_dir / cid / "case_state.json.lock"):
+            refuse(sid, "CASE_LOCKED")
+        else:
+            todo.append((sid, cid))
+
+    removed_cases = []
+    cases_dir, cols_dir, arts_dir, reports_dir = (_home_dir(config, n) for n in ("cases", "collections", "artifacts", "reports"))
+    cache_dir = _dir(config, "scan_cache")
+    gone = {sid for sid, _ in todo}
+    cases = sorted({cid for _, cid in todo if cid})
+    blocked = {}   # case -> reason found on the re-check under the case lock
+    for cid in cases:
+        try:
+            with _case_op_lock(config, cid):
+                # Re-check under the lock (review M1): a request / job / scan may have appeared since the snapshot.
+                try:
+                    if cid in _quarantine_busy_cases(config):
+                        blocked[cid] = "QUARANTINE_ACTIVE"; continue
+                except (OSError, ValueError, KeyError, TypeError):
+                    blocked[cid] = "REQUESTS_UNREADABLE"; continue
+                if _lab_block_active(config, cid):
+                    blocked[cid] = "LAB_BLOCK_ACTIVE"; continue
+                rows = _job_rows(config)
+                if any(st in _ACTIVE_JOB and (pl.get("case_id") == cid or pl.get("schema_version") == "user-scan-command-v1")
+                       for _, st, pl in rows) or cid in set(busy_cases):
+                    blocked[cid] = "JOB_RUNNING"; continue
+                if os.path.lexists(config.cases_dir / cid / "case_state.json.lock"):
+                    blocked[cid] = "CASE_LOCKED"; continue
+                def referenced():
+                    for p in scans_dir.glob("SCAN-*.json"):
+                        if p.stem in gone:
+                            continue
+                        try:
+                            if json.loads(p.read_text(encoding="utf-8")).get("case_id") == cid:
+                                return True
+                        except (OSError, ValueError):
+                            return True   # unreadable record: cannot prove it does not point here
+                    return False
+                if referenced():
+                    continue   # shared case: only the SCAN records go
+                # Drop cache entries, so no new cache hit can point a fresh SCAN here; then look once more.
+                for f in cache_dir.glob("*.json"):
+                    try:
+                        entry = json.loads(f.read_text(encoding="utf-8"))
+                    except (OSError, ValueError):
+                        continue
+                    if (entry.get("record") or {}).get("case_id") == cid:
+                        _remove(_contained(cache_dir, f.name, re.compile(r"[0-9a-f]{64}\.json")))
+                if referenced():
+                    continue
+                _delete_case_data(config, cid, cases_dir, cols_dir, arts_dir, reports_dir)
+                removed_cases.append(cid)
+        except (OSError, MvpError, ValueError) as exc:
+            errors.append({"case_id": cid, "error": f"{type(exc).__name__}: {str(exc)[:200]}"})
+    failed_cases = {e["case_id"] for e in errors if "case_id" in e}
+    # SCAN records last (review L1): a failure above never leaves case data without its record.
+    for sid, cid in todo:
+        if cid in blocked:
+            refuse(sid, blocked[cid]); continue
+        if cid in failed_cases:
+            continue
+        try:
+            _remove(_contained(scans_dir, sid + ".json", re.compile(r"SCAN-[0-9a-f]{16}\.json")))
+            deleted.append(sid)
+        except (OSError, MvpError) as exc:
+            errors.append({"scan_id": sid, "error": f"{type(exc).__name__}: {str(exc)[:200]}"})
+    jobs_removed = clear_finished_jobs(config, set(removed_cases)) if removed_cases else 0
+    if all and not errors:
+        jobs_removed += clear_finished_jobs(config)
+    _journal(config, {"op": "SCANS_DELETED", "count": len(deleted), "scan_ids": deleted, "cases": removed_cases,
+                      "skipped": [{"scan_id": s["scan_id"], "reason": s["reason"]} for s in skipped],
+                      "errors": len(errors)})
+    return {"deleted": deleted, "skipped": skipped, "errors": errors, "cases_removed": removed_cases,
+            "jobs_removed": jobs_removed}

@@ -1,7 +1,8 @@
 """TASK 09B pinned standalone read-only analyzers (one script, tool fixed by the trusted installer).
 
   static.pe_strings    0.1.0  ASCII/UTF-16LE strings + deterministic regex categories (S1..Sn)
-  static.signature     0.1.0  Authenticode embedded+catalog via PowerShell Get-AuthenticodeSignature
+  static.signature     0.1.1  Authenticode embedded+catalog via PowerShell Get-AuthenticodeSignature
+                              (0.1.1, TASK 27: names read as UTF-8; 0.1.0 turned non-Latin names into "????")
   static.version_info  0.1.0  VS_VERSIONINFO string table via LIEF resources
   context.file_location 0.1.0 Node B location bucket, Mark-of-the-Web (Zone.Identifier ADS), NAME_MASQUERADE
 
@@ -25,7 +26,7 @@ if str(_REPO) not in sys.path:
 MAX_PE_BYTES = 64 * 1024 * 1024
 UNTRUSTED = "UNTRUSTED_CONTENT"
 ARGS = {"static.pe_strings": {"rules_version": "pe-strings-rules-v0.1"},
-        "static.signature": {"rules_version": "signature-v0.1"},
+        "static.signature": {"rules_version": "signature-v0.2"},
         "static.version_info": {"rules_version": "version-info-v0.1"},
         "context.file_location": {"rules_version": "file-location-v0.1"}}
 SCHEMA = {"static.pe_strings": "pe-strings-output-v1", "static.signature": "signature-output-v1",
@@ -84,7 +85,9 @@ def pe_strings(data):
 # ---------------- static.signature ----------------
 POWERSHELL = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32/WindowsPowerShell/v1.0/powershell.exe"
 SIG_TIMEOUT_S = 20
-_PS = ("$ErrorActionPreference='Stop'; $s=Get-AuthenticodeSignature -LiteralPath $env:DACN_SIG_TARGET; "
+# TASK 27: without this PowerShell writes in the console code page and a non-Latin signer name is lost. No BOM.
+_PS = ("$ErrorActionPreference='Stop'; [Console]::OutputEncoding=New-Object System.Text.UTF8Encoding $false; "
+       "$s=Get-AuthenticodeSignature -LiteralPath $env:DACN_SIG_TARGET; "
        "$c=$s.SignerCertificate; [pscustomobject]@{status=[string]$s.Status; type=[string]$s.SignatureType; "
        "signer=$(if($c){$c.Subject}else{$null}); issuer=$(if($c){$c.Issuer}else{$null})} | ConvertTo-Json -Compress")
 SIG_MAP = {"Valid": "VALID", "NotSigned": "NOT_SIGNED", "HashMismatch": "INVALID", "NotTrusted": "INVALID",
@@ -105,8 +108,9 @@ def signature(target):
     env = {"SystemRoot": os.environ.get("SystemRoot", r"C:\Windows"), "DACN_SIG_TARGET": str(target)}
     try:
         out = subprocess.run([str(POWERSHELL), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-                              "-Command", _PS], capture_output=True, text=True, timeout=SIG_TIMEOUT_S, env=env)
-        obj = json.loads((out.stdout or "").strip())
+                              "-Command", _PS], capture_output=True, timeout=SIG_TIMEOUT_S, env=env,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))   # own console: ours keeps its code page
+        obj = json.loads((out.stdout or b"").decode("utf-8").strip())   # strict: undecodable output = NOT_CHECKED
     except Exception as exc:
         return dict(base, detail=type(exc).__name__)
     st = obj.get("status") or ""

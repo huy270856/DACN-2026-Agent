@@ -163,3 +163,48 @@ Mỗi mục: Task · Vấn đề · Bằng chứng · Quyết định/hướng x
   - Một model "chính thức" chưa phải một detector dùng được: điểm cắt là quyết định của sản phẩm, phải chọn trên dữ liệu độc lập với dữ liệu dùng để báo kết quả.
   - Tỷ lệ báo nhầm kỳ vọng (khoảng 1%, riêng .NET khoảng 2,5%) phải hiện cho người dùng, không được giấu sau Agent.
 - **Trạng thái:** RESOLVED về engineering. Phần research vẫn là PARTIAL: FPR trên file thực tế của người dùng chưa đo (run_001 DEV có 5/134).
+
+## A20. Công cụ đọc mã phải ghi file, trong khi D4 cấm mọi tool ghi lên host
+- **Task:** 22A, 2026-12-15.
+- **Vấn đề:** Ghidra/rea cần ghi project, config và thư mục tạm. D4 cũ coi `writes_filesystem` là cần VM và từ chối. Nếu khai báo là read-only thì sai sự thật; nếu bật `writes_filesystem` thì mở quá rộng.
+- **Quyết định:**
+  - Thêm lớp hiệu ứng có version `isolated-scratch-v1` (`writes_isolated_scratch`). Mặc định vẫn từ chối: tool phải có trong `scratch_write_tools` và phải khai `cleanup_required`.
+  - D5 xóa scratch và nâng giới hạn RAM riêng cho loại tool này.
+  - Tiến trình chạy ở Low integrity nên Windows chặn ghi ra ngoài scratch. Đây là kiểm soát tiến trình, KHÔNG phải sandbox cấp OS, và mạng không bị chặn.
+  - AI không đọc mã. Chọn hàm và chuỗi hành vi là quy tắc tất định, phù hợp với kết quả TASK 11C.
+- **Trạng thái:** RESOLVED về hợp đồng. Chặn mạng của tiến trình con vẫn OPEN, cần tường lửa hoặc AppContainer.
+
+## A21. SLM không hơn luật ở việc hiểu câu và chọn bước cho trợ lý sự cố
+- **Task:** 25, 2026-12-23.
+- **Vấn đề:** hướng dự kiến là để SLM hiểu tiếng Việt và tự chọn công cụ, code giữ quyền kiểm soát. Trên 60 ca giả lập, SLM hiểu câu kém luật ở nhóm ngôn ngữ (4B −18,9 điểm [−36,7; −1,1]; 9B −14,4 [−33,3; 3,3]), và để SLM tự chọn bước không hơn quy trình cố định ở nhóm cần lập kế hoạch (−13,9 điểm với cả hai model). Đổi sang model lớn hơn không đổi kết quả cổng.
+- **Bằng chứng:** `evaluation/task25/REPORT.md`, hai file phân tích trong `evaluation/task25/runs/`.
+- **Đề xuất, chờ Owner quyết:** không đưa AI vào trợ lý, đi theo hướng luật (B1). B1 cũng chưa đạt ngưỡng sản phẩm (53,3% thành công, 29,2% sai mà chắc).
+- **Bài học:**
+  - Khóa hành động bằng code giữ được an toàn (0 vi phạm) nhưng không làm câu trả lời đúng hơn.
+  - Quy trình cố định cũng có trần: ở 9/60 ca, không bản hiểu câu mở lượt trung thực nào giúp nó đạt. Cần đo trần này trước khi quy lỗi cho model.
+- **Giới hạn:** câu do AI viết, dữ liệu giả lập, chưa có người dùng thật.
+- **Trạng thái:** OPEN (negative result trên DEV).
+
+## A22. Agent tự điều tra được một file, nhưng câu trả lời vẫn hay có ý sai
+- **Task:** 26, 2026-12-24.
+- **Vấn đề:** lần đầu ghép đủ file thật chọn sẵn, câu hỏi tự do, AI tự yêu cầu chạy analyzer và nhiều lượt. Phần điều tra đạt (12/12 câu tự kết thúc, 3/3 lần đổi hướng khi kết quả bị đổi). Phần viết câu trả lời trượt: 7/12 câu có ý trái bằng chứng, và khi có cảnh báo thì AI tự dựng lý do buộc tội một file sạch.
+- **Bằng chứng:** `evaluation/task26/REPORT.md` (12 câu, 3 file sạch, một seed, LLM chấm).
+- **Cách xử lý hiện tại:** code in nguyên văn bằng chứng cạnh từng ý, gắn cờ tên không khớp, câu "không có" và câu buộc tội; kết luận chỉ thuộc về bộ phát hiện. Cờ chỉ cảnh báo người đọc, không làm câu trả lời đúng hơn.
+- **Bài học:** biết chọn công cụ và biết diễn giải kết quả là hai năng lực khác nhau. Câu chữ của công cụ cũng gây sai, nên phải viết cho model đọc.
+- **Bổ sung 2026-12-24, so sánh 4B và 9B trên cùng backend** (`evaluation/task26/compare/REPORT.md`): nâng model không đủ. Hỏi liên tục, 9B còn 3/12 câu có ý sai (4B 4/12), vẫn trượt ngưỡng. Trên file Owner thử, khi công cụ tìm chuỗi không hiện manh mối đúng thì 9B sai 7/7 câu, khi có hiện thì 1/7. Kết quả tìm kiếm phải luôn báo phần bị ẩn, và dữ liệu phải ghi rõ nằm ở vùng nào của file.
+- **Bổ sung 2026-12-24, CLI v1.2 trên 6 file mới** (`evaluation/task26/v12/REPORT.md`): ghi rõ vùng chuỗi, tìm trên mọi chuỗi và cho đọc hàm theo địa chỉ xóa được bốn lỗi đã biết trên file Owner thử, nhưng trên file mới vẫn 8/24 (4B) và 6/24 (9B) câu có ý trái bằng chứng, ngưỡng 2/24, không giảm so với v1.1. 4B còn tự ghép sai chuỗi khi đọc mã. Việc tính toán được (giải mã hằng số, so tên) phải để code làm; bộ lọc lời khuyên theo câu chữ chặn nhầm cả 6 lần nó chặn, và bản sửa đầu tiên lại để lọt lệnh thật, nên mặc định phải là chặn.
+- **Bổ sung 2026-12-24, CLI v2.0 chia vai** (`evaluation/task26/v13/REPORT.md`): AI chỉ điều tra và chọn bằng chứng, code viết mọi câu hiện ra. Ý trái bằng chứng còn 2/24 câu, cả hai do lỗi code, nhưng chỉ 3/17 câu có đáp án được trả lời hữu ích (ngưỡng 12). Bước suy từ bằng chứng ra đáp án là phần SLM 4B/9B làm sai và cũng là phần người dùng cần; bỏ nó thì an toàn mà không đủ dùng. AI chọn trúng bằng chứng hơn rule (14 và 6 trên 20 câu). Bài học thêm: chống câu sai phải đo kèm mức hữu ích, và câu do code viết cũng có thể sai (6 lỗi High được review tìm trước khi đo).
+- **Bổ sung 2026-12-25, CLI v2.1, vòng cuối** (`evaluation/task26/v21/REPORT.md`): thêm một lần quay lại điều tra và câu trả lời hai tầng do code viết. An toàn và số câu gây hiểu sai đạt ngưỡng ở cả hai model (0 và 2/24), nhưng hữu ích chỉ 2/17 (4B) và 4/17 (9B), cần 12. Mỗi model chọn trúng bằng chứng ở 10/17 câu, nên cả khâu tìm lẫn khâu diễn đạt đều thiếu. Quay lại điều tra giúp 3/15 lần. Cho AI diễn đạt lại bị bỏ trước khi đo vì bộ kiểm câu chặn nhầm 92% ý đúng. Quyết định theo quy tắc đã khóa: không đưa hỏi đáp vào sản phẩm, chỉ đề xuất phần giải thích do code viết. Bài học thêm: code cũng phải biết khi nào dữ liệu không đọc được; so tên người ký hiện thành «????» đã tạo ra 2 trong 4 câu lỗi.
+- **Bổ sung 2026-12-25, TASK 27 giai đoạn 1** (`evaluation/task27/stage1/REPORT.md`): cho AI viết từ dữ kiện đã đổi thành câu dễ hiểu, code kiểm từng câu, viết căn cứ và phần chưa biết. Sau một lần sửa, hữu ích tăng lên 8/17 (4B) và 11/17 (9B), so với 2 và 4 của bản code viết, nhưng còn 5/24 và 6/24 câu gây hiểu sai, ngưỡng 2. Giao câu "không có" cho code là thay đổi có tác dụng rõ nhất. Bài học: bộ kiểm theo cách diễn đạt chặn được lời khuyên và lời bảo đảm, không chặn được suy luận sai viết bằng lời bình thường; cho chính model tự kiểm thì chặn nhầm 45–59% câu đúng.
+- **Trạng thái:** PARTIAL (hỏi đáp bằng AI không vào sản phẩm sau hai lần đo ở TASK 26 và TASK 27; thay bằng phần giải thích do code viết).
+
+## A23. AI phải viết câu trả lời trước khi được nói mình còn thiếu gì, nên không bao giờ xin công cụ
+- **Task:** 28, 2026-12-25.
+- **Vấn đề:** ở TASK 27, mẫu JSON bắt AI viết câu trả lời trước, mục "còn thiếu công cụ nào" nằm cuối, và ở giai đoạn 1 không có đoạn code nào dùng mục đó. AI vì vậy dừng sớm và trả lời bằng những gì đang có. Lỗi nằm ở thứ tự của mẫu, nhưng nhìn từ ngoài thì giống như AI không biết điều tra.
+- **Bằng chứng:** `evaluation/task28/PLAN.md` mục 1.2 và E2. Phát lại 24 câu đã lưu, seed 42: viết trước thì 9B xin công cụ 0/24 câu; hỏi còn thiếu gì trước rồi mới viết thì 17/24. 4B vẫn 0/24 dù ghi là còn thiếu ở 21/24 câu. Bản mới đổi ba thứ cùng lúc (thứ tự, lời nói rõ công cụ sẽ được chạy, mô tả công cụ) nên chưa tách được phần đóng góp của từng thứ. Đây là chẩn đoán DEV trên câu hỏi đã xem nhiều lần.
+- **Cách xử lý:** tách bước điều tra khỏi bước viết. Mỗi bước điều tra ghi theo thứ tự: thẻ nào nói về câu hỏi, còn thiếu gì, đủ chưa, rồi mới chọn việc (`step-v4`). AI nói còn thiếu mà vẫn muốn trả lời thì code hỏi lại một lần; chọn công cụ nào vẫn do AI.
+- **Bài học:**
+  - Model nhỏ viết theo thứ tự của mẫu. Điều cần quyết định trước phải nằm trước.
+  - Sửa xong lại sinh lỗi ngược: bị buộc ghi điều còn thiếu, AI nghĩ ra điều thiếu dù thẻ trước mặt đã đủ, rồi chạy công cụ chậm không cần thiết. Vì vậy có thêm mục chỉ ra thẻ đã có, và công cụ chậm không được là lần xem đầu tiên.
+  - Xin nhiều công cụ hơn không phải bằng chứng câu trả lời tốt hơn.
+- **Trạng thái:** PARTIAL. Vòng lặp đã chạy với 9B; chất lượng câu trả lời chưa được đánh giá độc lập.

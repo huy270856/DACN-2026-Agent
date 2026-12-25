@@ -263,7 +263,7 @@ def test_snapshot_growth_between_stat_and_open_is_rejected_with_bounded_read(pro
         return original(path, *args, **kwargs)
     monkeypatch.setattr(Path, "open", growing)
     with pytest.raises(ValueError, match="TARGET_CHANGED"): snapshot(str(target), "FILE")
-    assert reads == [8 * 1024 * 1024 + 1]
+    assert reads == [16 * 1024 * 1024 + 1]   # TASK 24
 
 
 def test_failed_full_job_preserves_full_scan_mode(product):

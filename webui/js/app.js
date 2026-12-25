@@ -5,6 +5,7 @@ import { filesPage } from "./pages/files.js";
 import { detailPage } from "./pages/detail.js";
 import { activityPage } from "./pages/activity.js";
 import { scanPage } from "./pages/scan.js";
+import { codePage } from "./pages/code.js";
 
 const main = document.getElementById("main");
 const crumb = document.getElementById("crumb");
@@ -18,14 +19,15 @@ function route() {
   const root = document.createElement("div");
   root.className = "page";
   main.replaceChildren(root);
-  const current = page === "file" ? "files" : NAV[page] ? page : "overview";
+  const current = page === "file" || page === "code" ? "files" : NAV[page] ? page : "overview";
   for (const a of document.querySelectorAll(".sidebar nav a")) {
     if (a.dataset.page === current) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   }
-  crumb.replaceChildren(NAV[current][0], page === "file" ? " / Chi tiết file" : "");
+  crumb.replaceChildren(NAV[current][0], page === "file" ? " / Chi tiết file" : page === "code" ? " / Xem sâu" : "");
   if (page === "scan") leave = scanPage(root);
   else if (page === "file" && arg) leave = detailPage(root, arg);
+  else if (page === "code" && arg) leave = codePage(root, arg);
   else if (page === "activity") leave = activityPage(root);
   else if (page === "files") leave = filesPage(root);
   else leave = overviewPage(root);

@@ -94,6 +94,6 @@ def test_startup_child_death_never_opens_browser(monkeypatch, tmp_path):
         returncode = 7
         stdin = io.BytesIO()
     monkeypatch.setattr(launcher, "port_available", lambda port: True)
-    monkeypatch.setattr(launcher.subprocess, "Popen", lambda *a, **kw: DeadChild())
+    monkeypatch.setattr(launcher, "spawn_in_job", lambda argv: (DeadChild(), None))   # TASK 18B: spawn moved into a Job Object
     monkeypatch.setattr(launcher.webbrowser, "open", lambda *a: pytest.fail("child died during startup"))
     assert launcher.main(["--home", str(tmp_path)]) == 7

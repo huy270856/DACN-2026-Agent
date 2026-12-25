@@ -120,7 +120,8 @@ def test_quarantine_kills_process_denies_execute_and_restores(env):
         assert out["processes_stopped"][0]["result"] in ("TERMINATED", "KILLED")
         assert out["verification"]["status"] == "QUARANTINED_VERIFIED"
         dest = Path(out["quarantine_path"])
-        assert not fake.exists() and dest.exists() and sha(dest) == r.verified_digest
+        assert not fake.exists() and dest.exists() and sha(dest) != r.verified_digest      # TASK 20: stored encoded
+        assert not dest.read_bytes().startswith(b"MZ") and L.decoded_sha256(dest, L._key_of(out)) == r.verified_digest
         with pytest.raises(OSError):                                   # Execute denied on the quarantined copy
             subprocess.Popen([str(dest), "-n", "1", "127.0.0.1"], creationflags=subprocess.CREATE_NO_WINDOW).wait(5)
         assert code(engine.apply, r) in ("ALREADY_USED", "TARGET_MISSING")   # one time
@@ -274,7 +275,7 @@ def test_cross_volume_copy_verify_delete_and_restore(cross):
     f.write_bytes(b"MZ-cross")
     r = req(f)
     out = engine.apply(r)
-    assert out["move"] == "COPY_VERIFY_DELETE" and out["verification"]["status"] == "QUARANTINED_VERIFIED"
+    assert out["move"] == "ENCODE_VERIFY_DELETE" and out["verification"]["status"] == "QUARANTINED_VERIFIED"   # TASK 20
     assert not f.exists()
     assert engine.restore(r.action_id, "u")["verification"]["status"] == "RESTORED_VERIFIED"
     assert f.read_bytes() == b"MZ-cross"
@@ -284,7 +285,8 @@ def test_cross_volume_copy_failure_is_audited_as_manual_check(cross, monkeypatch
     engine, work = cross
     f = work / "a.exe"
     f.write_bytes(b"MZ-cross")
-    monkeypatch.setattr(L.shutil, "copyfile", lambda *a, **k: (_ for _ in ()).throw(OSError("disk full")))
+    # TASK 20: v2 always encodes into the vault; the cross-volume write failing is simulated in the verify step
+    monkeypatch.setattr(L, "decoded_sha256", lambda *a, **k: (_ for _ in ()).throw(OSError("disk full")))
     r = req(f)
     assert code(engine.apply, r) == "MOVE_FAILED"
     v = engine.verify(r.action_id)

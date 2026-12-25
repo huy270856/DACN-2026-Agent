@@ -149,3 +149,45 @@ Mỗi mục: Task · Vấn đề · Nguyên nhân · Cách xử lý · Bài họ
   - Kết quả của v1 không được dùng.
 - **Bằng chứng:** `evaluation/task16/threshold_v2_results.json` (`duplicate_rows` = 360.006 / 120.007 / 60.047; còn lại 539.940 file).
 - **Trạng thái:** RESOLVED.
+
+## T16. REA/Ghidra chậm và tốn RAM; giới hạn heap làm phân tích quá thời gian; Ghidra tạo đường dẫn dài hơn MAX_PATH
+- **Task:** 22A, 2026-12-15.
+- **Vấn đề:**
+  - CLI của rea (mỗi lệnh một lần chạy) import lại file vào Ghidra mỗi lần, khoảng 3 phút mỗi lệnh. `--snapshot` không lưu chương trình đã phân tích.
+  - Ở chế độ MCP, lần phân tích đầu tốn 168 giây cho notepad (360 KB). Peak RAM của cây Node + Java là 2,6 GiB, gấp bốn lần giới hạn 640 MiB của D6.
+  - Ép heap Java xuống 2,5 GiB khiến Ghidra bị GC chặn: 224 giây, nên notepad TIMEOUT.
+  - Ghidra viết file OSGi dưới scratch với đường dẫn hơn 260 ký tự. `os.unlink` không xóa được nên scratch bị bỏ lại.
+- **Cách xử lý:**
+  - Mỗi file dùng một phiên MCP: phân tích một lần, các truy vấn sau khoảng 0,1 giây mỗi lần.
+  - Heap 4 GiB, giới hạn RAM riêng 6 GiB cho tool ghi scratch (đo trên máy DEV 32 GB).
+  - Hàm xóa dùng đường dẫn `\\?\`. D5 xóa lại scratch sau mỗi lần chạy và ghi `CLEANUP_INCOMPLETE` nếu không xóa được.
+  - Heap 4 GiB vẫn để notepad TIMEOUT: phân tích dao động từ 218 đến 247 giây tùy tải máy. Tắt 6 analyzer (tham số/kiểu, Function ID, PDB, RTTI, embedded media, calling convention) đưa xuống khoảng 152 giây, đánh đổi là kiểu tham số thô hơn và hàm thư viện giữ tên FUN_.
+  - `analyze_function` trả về 4 MB mỗi hàm nên được thay bằng `procedure_pseudo_code`/`procedure_callees`/`procedure_callers` (khoảng 1 giây).
+  - Thêm hạn chót mềm để trả kết quả `partial` thay vì TIMEOUT.
+- **Bằng chứng:** `evaluation/task22/REPORT.md` (E2E, thời gian và RAM theo từng file), `tests/test_task22_code_view.py`.
+- **Trạng thái:** PARTIAL.
+  - Chưa có lần E2E nào chạy trọn notepad với bản sửa cuối, vì lần chạy lại bị Claude Code dừng khi máy thiếu RAM.
+  - Máy ít RAM hơn chưa đo.
+  - File lớn gần 8 MiB có thể chỉ cho kết quả `partial` hoặc TIMEOUT.
+- **Cập nhật 22D (2026-12-17): "Xem sâu" hỏng với mọi file (DLL lẫn EXE), báo `provider_failed` sau chưa tới 1 giây.**
+  - Đã chạy và thấy: stderr của adapter là `OSError: icacls could not label the scratch folder Low`. Chạy tay `icacls /setintegritylevel` trong `dacn_data\artifacts` bị từ chối (rc 5), còn trong `%TEMP%` thì chạy được. Gốc repo đang có ACE Modify tường minh (có nhóm `CodexSandboxUsers`). Token người dùng ở mức Medium nên không dùng được quyền Administrators F. Đổi nhãn bằng icacls cần WRITE_OWNER, mà quyền Modify không có.
+  - Suy luận, chưa chứng minh: ACL đổi sau E2E TASK 22, nhiều khả năng do sandbox của Codex.
+  - Cách sửa: tạo scratch với nhãn Low ngay trong security descriptor của `CreateDirectoryW` (`S:(ML;OICI;NW;;;LW)`, không kèm DACL nên DACL vẫn kế thừa như cũ). Cách này không cần WRITE_OWNER và không đổi ACL nào. containment-v1 giữ nguyên.
+  - Giới hạn của rea (không vá): nếu đường dẫn thư mục tạm có một thành phần bắt đầu bằng dấu chấm (ví dụ `.tmp`), rea bỏ nó và tạo `rea-ghidra-*` ở thư mục cha "an toàn" gần nhất. Tiến trình Low không ghi được ở đó nên báo `execution_failure`. Vì vậy home của DACN không được nằm dưới thư mục có tên bắt đầu bằng dấu chấm.
+  - Bằng chứng: `tests/test_task22d_code_view_fixes.py`, E2E dashboard 22D (trong báo cáo gửi coordinator).
+
+## T17. Tên người ký không phải chữ Latin bị mất chữ, và lỗi này lọt tới tận kết quả nghiên cứu
+- **Task:** 27, 2026-12-25.
+- **Vấn đề:** công cụ chữ ký đọc đầu ra của PowerShell theo bảng mã của cửa sổ lệnh, nên tên tiếng Trung thành «????». Không có báo lỗi nào. Ở TASK 26 v2.1, code so «????» với tên công ty rồi viết rằng hai tên khác nhau, trong khi chúng trùng nhau. Đó là 2 trong 4 câu gây hiểu sai của lần đo đó.
+- **Cách sửa:** PowerShell xuất UTF-8, giải mã chặt; không giải mã được thì ghi `NOT_CHECKED`. `static.signature` 0.1.1, rules `signature-v0.2`, `scan-cache-v4`. Hai schema `signature-*-v1` nhận cả v0.1 và v0.2 nên hồ sơ cũ vẫn mở được; tên không đọc được ở hồ sơ cũ được ghi rõ và không đem so.
+- **Bài học:** dữ liệu hỏng phải được đánh dấu là không đọc được ngay tại công cụ. Kết quả TASK 26 giữ nguyên, không tính lại.
+- **Bằng chứng:** `tests/test_task27_explain_card.py`, `tests/test_task09b_evidence_tools.py`.
+- **Trạng thái:** RESOLVED.
+
+## T18. Phần suy nghĩ của AI bị cắt ở 240 ký tự suốt nhiều vòng đo mà không ai báo
+- **Task:** 28, 2026-12-25 (lỗi có từ TASK 26).
+- **Vấn đề:** mẫu JSON của bước điều tra giới hạn mục `thought` ở 240 ký tự. Gần như mọi bước đều chạm giới hạn và dừng giữa câu, trước khi AI kịp nêu lý do chọn việc tiếp theo. JSON vẫn hợp lệ nên không có báo lỗi nào, và các báo cáo TASK 26, 27 không nhắc tới.
+- **Bằng chứng:** `evaluation/task28/PLAN.md` mục 1.1 và E1. Bị cắt ở 150/155 bước của v2.1 và khoảng 95% bước ở mọi vòng TASK 26. Khi nới lên 1.500 ký tự, quyết định đầu tiên của 9B có gọi công cụ tăng từ 12 lên 14 trên 17 câu; 4B giữ nguyên 17. Chênh 2 câu, một seed, nên tác động đo được là nhỏ và không đủ để giải thích kết quả FAIL trước đó.
+- **Cách sửa:** `step-v4` bỏ mục suy nghĩ tự do, thay bằng một câu ngắn "còn thiếu gì" (tối đa 300 ký tự). Nhật ký ghi `missing_cut` mỗi khi câu đó bị cắt.
+- **Bài học:** giới hạn độ dài trong mẫu JSON cắt chữ mà không báo lỗi. Mọi mục có giới hạn phải được đếm số lần chạm giới hạn và số đó phải có trong báo cáo. Kết quả TASK 26 và 27 giữ nguyên, không tính lại.
+- **Trạng thái:** RESOLVED về lỗi cắt chữ. Tác động lên chất lượng câu trả lời chưa đo riêng.

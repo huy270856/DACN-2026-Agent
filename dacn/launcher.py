@@ -76,6 +76,74 @@ def wait_ready(child, url, home, secret, *, attempts=100):
     return False
 
 
+def spawn_in_job(argv):
+    """Start the dashboard inside a KILL_ON_JOB_CLOSE Job Object (TASK 18B).
+
+    The venv python.exe is a redirector that starts the base interpreter; only a job captures that descendant.
+    Created suspended and resumed after joining, so nothing escapes. If the launcher dies in any way (console X),
+    Windows closes the job handle and kills the whole tree. Reuses the D6 WindowsJob helper (as TASK 12D)."""
+    job = None
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    if os.name == "nt":
+        from orchestrator.execution_control import WindowsJob
+        job = WindowsJob()
+        flags |= 0x00000004   # CREATE_SUSPENDED
+    try:
+        child = subprocess.Popen(argv, stdin=subprocess.PIPE, cwd=Path(__file__).resolve().parents[1],
+                                 creationflags=flags)
+    except Exception:
+        if job: job.close()
+        raise
+    if job:
+        try:
+            job.assign(child)
+            from dacn.investigation_jobs import _resume
+            _resume(child)
+        except Exception:
+            child.kill()
+            job.close()
+            raise
+    return child, job
+
+
+def wait_child(child, step=0.5):
+    """Wait in short slices: a bare wait() was observed to swallow Ctrl+C here (TASK 18B)."""
+    while True:
+        try:
+            return child.wait(timeout=step)
+        except subprocess.TimeoutExpired:
+            pass
+
+
+def stop_tree(child, job=None, wait_s=10.0) -> bool:
+    """Stop the child and every descendant. True only when none is left alive."""
+    try:
+        procs = [psutil.Process(child.pid)] + psutil.Process(child.pid).children(recursive=True)
+    except psutil.Error:
+        procs = []
+    for p in procs:
+        try: p.terminate()
+        except psutil.Error: pass
+    _, alive = psutil.wait_procs(procs, timeout=wait_s / 2)
+    for p in alive:
+        try: p.kill()
+        except psutil.Error: pass
+    _, alive = psutil.wait_procs(alive, timeout=wait_s / 2)
+    if job is not None:
+        try:
+            job.api.TerminateJobObject(job.handle, 1)   # anything psutil missed (re-parented descendants)
+            end = time.monotonic() + wait_s
+            while job.active_count() and time.monotonic() < end:
+                time.sleep(0.05)
+            left = job.active_count()
+        finally:
+            job.close()
+        return not alive and left == 0
+    try: child.wait(timeout=wait_s)
+    except subprocess.TimeoutExpired: return False
+    return not alive
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Mở ứng dụng DACN trên máy này")
     parser.add_argument("--home", default=None)
@@ -90,9 +158,9 @@ def main(argv=None):
         return 7
     url = "http://127.0.0.1:" + str(args.port)
     secret = secrets.token_bytes(32)
-    child = subprocess.Popen([sys.executable, "-m", "dacn", "--home", str(config.home), "dashboard", "--port", str(args.port),
-                              "--launcher-handshake"], stdin=subprocess.PIPE,
-                             cwd=Path(__file__).resolve().parents[1], creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    child, job = spawn_in_job([sys.executable, "-m", "dacn", "--home", str(config.home), "dashboard", "--port",
+                               str(args.port), "--launcher-handshake"])
+    print("Ứng dụng đang chạy tại " + url + ". Nhấn Ctrl+C để tắt.", flush=True)
     try:
         child.stdin.write(secret.hex().encode("ascii") + b"\n")
         child.stdin.close()
@@ -102,15 +170,16 @@ def main(argv=None):
             print("Không mở được ứng dụng. Hãy kiểm tra cổng đang được dùng.", file=sys.stderr)
             return 7
         webbrowser.open(url + "/#/scan")
-        return child.wait()
+        return wait_child(child)
     except KeyboardInterrupt:
         return 0
     finally:
-        # The dashboard owns its analyzer Job Objects; closing it kills child trees.
-        if child.poll() is None:
-            child.terminate()
-            try: child.wait(timeout=10)
-            except subprocess.TimeoutExpired: child.kill()
+        if child.poll() is None or (job is not None and job.active_count()):
+            print("Đang tắt…", flush=True)
+            stopped = stop_tree(child, job)
+            print("Đã tắt." if stopped else "Không tắt hết được tiến trình con.", flush=True)
+        elif job is not None:
+            job.close()
 
 
 if __name__ == "__main__":

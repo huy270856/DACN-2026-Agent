@@ -26,6 +26,43 @@ JOB_MEMORY_LIMIT_BYTES = 640 * 1024 * 1024   # 2 x 303 MiB worst-case peak (revi
 PEAK_MARGIN_BYTES = 8 * 1024 * 1024   # review L1: peak this close to the limit counts as a hit
 NATIVE_THREAD_VARS = {'OPENBLAS_NUM_THREADS': '1', 'OMP_NUM_THREADS': '1', 'MKL_NUM_THREADS': '1'}
 _JOB_OBJECT_MSG_JOB_MEMORY_LIMIT = 10
+# TASK 22 (isolated-scratch-v1): rea + Ghidra (JVM) tree of `static.code_view_rea`. Measured peak 2.6 GiB on notepad
+# (360 KB) with the JVM default heap; the adapter pins the heap to 4 GiB (a 2.5 GiB heap made Ghidra GC-bound and too
+# slow for the 240 s budget). Applied only to tools declaring writes_isolated_scratch. DEV machine (32 GB RAM) value.
+SCRATCH_JOB_MEMORY_LIMIT_BYTES = 6 * 1024 * 1024 * 1024
+SCRATCH_DIR_NAME = 'scratch'
+
+
+def remove_generated_tree(root: Path) -> bool:
+    """Delete one folder this process generated. Links and junctions inside are removed as links, never followed.
+    Returns True when the folder no longer exists. Windows: extended-length paths, because Ghidra creates
+    paths longer than MAX_PATH inside the scratch folder."""
+    root = os.path.abspath(str(root))
+    if os.name == 'nt' and not root.startswith('\\\\?\\'):
+        root = '\\\\?\\' + root
+
+    def gone(p):
+        st = os.lstat(p)
+        if (getattr(st, 'st_file_attributes', 0) & 0x400) or not os.path.isdir(p) or os.path.islink(p):
+            if os.path.isdir(p):      # junction or directory symlink: remove the link itself
+                os.rmdir(p)
+            else:
+                try:
+                    os.chmod(p, 0o666)
+                except OSError:
+                    pass
+                os.unlink(p)
+            return
+        with os.scandir(p) as entries:
+            for entry in entries:
+                gone(entry.path)
+        os.rmdir(p)
+    try:
+        if os.path.lexists(root):
+            gone(root)
+    except OSError:
+        pass
+    return not os.path.lexists(root)
 
 
 def adapter_interpreter() -> Path:
@@ -209,7 +246,7 @@ class ExecutionControl:
 
     def run(self, argv: list[str], workdir: Path, *, timeout_ms: int,
             max_output_bytes: int, max_artifact_bytes: int,
-            cancel: threading.Event | None = None) -> ControlResult:
+            cancel: threading.Event | None = None, memory_limit_bytes: int | None = None) -> ControlResult:
         if any(type(n) is not int or n <= 0 for n in (timeout_ms, max_output_bytes, max_artifact_bytes)):
             raise ValueError('Positive integer limits required')
         if not argv or not Path(argv[0]).is_absolute():
@@ -253,7 +290,7 @@ class ExecutionControl:
         try:
             if cancel.is_set():
                 return ControlResult('CANCELLED', 'CANCELLED', None, 0, 0, 'NOT_REQUIRED', ())
-            job = WindowsJob(JOB_MEMORY_LIMIT_BYTES)
+            job = WindowsJob(memory_limit_bytes or JOB_MEMORY_LIMIT_BYTES)
             # The WORKER stays the base interpreter (stdlib only): a venv launcher would start its child before the
             # worker is assigned to the Job. Adapters (adapter_interpreter) are started later, from inside the Job.
             worker_python = getattr(sys, '_base_executable', sys.executable)

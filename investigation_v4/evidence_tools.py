@@ -1,6 +1,6 @@
 """TASK 09B: D2 installers + tool-specific D7 validators for four read-only evidence tools.
 
-  static.pe_strings 0.1.0, static.signature 0.1.0, static.version_info 0.1.0, context.file_location 0.1.0
+  static.pe_strings 0.1.0, static.signature 0.1.1, static.version_info 0.1.0, context.file_location 0.1.0
 
 All run the pinned `evidence_adapter.py` (tool name fixed on the command line by the trusted
 installer). Each needs an explicit D4 allowlist entry added by the backend (opt-in); unknown tools
@@ -21,6 +21,8 @@ from .imports_table_tool import file_sha
 from orchestrator.execution_control import adapter_interpreter as _adapter_interpreter, interpreter_pins as _interpreter_pins
 
 VERSION = "0.1.0"
+# TASK 27: signature 0.1.1 / signature-v0.2 reads names as UTF-8. Statuses and mapping are unchanged.
+VERSIONS = {"static.signature": "0.1.1"}
 TOOLS = {
     "static.pe_strings": ("pe-strings", "Bounded ASCII/UTF-16 strings with deterministic regex categories (S1..Sn); untrusted data"),
     "static.signature": ("signature", "Authenticode status (embedded and catalog), signer and issuer; read-only"),
@@ -28,6 +30,10 @@ TOOLS = {
     "context.file_location": ("file-location", "Node B source location bucket, Mark-of-the-Web zone, NAME_MASQUERADE heuristic"),
 }
 LIMITS = {"timeout_ms": 30000, "max_output_bytes": 65536, "max_artifact_bytes": 131072, "max_concurrency": 1}
+
+
+def version(tool_id):
+    return VERSIONS.get(tool_id, VERSION)
 
 
 def arguments(tool_id):
@@ -71,17 +77,17 @@ def install(tool_id, registry, installation, *, original_path=None):
         command += ["--original-path", str(original_path)]
         paths.append(Path(original_path))   # executor requires absolute args pinned: also binds its digest
     pid = provider_id(tool_id)
-    adapter = PinnedAdapter(pid, VERSION, pid + "_adapter", tuple(command),
+    adapter = PinnedAdapter(pid, version(tool_id), pid + "_adapter", tuple(command),
                             tuple((str(p), file_sha(p)) for p in paths))
     inp, out = schemas(tool_id)
-    spec = {"schema_version": "d0-v1", "tool_id": tool_id, "tool_version": VERSION, "capability": tool_id,
+    spec = {"schema_version": "d0-v1", "tool_id": tool_id, "tool_version": version(tool_id), "capability": tool_id,
             "description": TOOLS[tool_id][1], "input_schema_id": inp, "output_schema_id": out,
             "provider": adapter.provider(),
             "effects": {"reads_target": True, "executes_foreign_code": False, "writes_filesystem": False,
                         "mutates_target": False, "requires_human_approval": False, "cleanup_required": False},
             "limits": dict(LIMITS), "supported_targets": ["FILE"], "enabled": True}
     registry.register_tool(spec)
-    installation.install(provider_id=pid, version=VERSION, adapter_id=pid + "_adapter",
+    installation.install(provider_id=pid, version=version(tool_id), adapter_id=pid + "_adapter",
                          command=adapter.command, pins=list(adapter.pins))
     return spec
 

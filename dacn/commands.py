@@ -127,7 +127,89 @@ def quarantine_restore(config, request_id, confirm, confirmer=None):
         raise QuarantineRefused(str(exc)) from exc
 
 
+def quarantine_delete(config, request_id):
+    """TASK 20 "Xóa vĩnh viễn": no native dialog (deleting the quarantined copy removes risk); the dashboard asks
+    in its own modal. Restore keeps D8 + the native confirmation."""
+    from . import mvp
+    try:
+        return mvp.purge_quarantine(config, request_id, requester="USER")
+    except mvp.MvpError as exc:
+        raise QuarantineRefused(str(exc)) from exc
+
+
+def quarantine_retention(config):
+    from . import mvp
+    try:
+        return mvp.get_retention(config)
+    except mvp.MvpError as exc:
+        raise QuarantineRefused(str(exc)) from exc
+
+
+def set_quarantine_retention(config, days):
+    from . import mvp
+    try:
+        return mvp.set_retention(config, days)
+    except mvp.MvpError as exc:
+        raise QuarantineRefused(str(exc)) from exc
+
+
+def purge_expired_quarantine(config, now=None):
+    from . import mvp
+    return mvp.purge_expired(config, now=now)
+
+
+def journal_retention_run(config, out):
+    """Report skipped / failed auto purge items in the append-only journal (the web layer never writes files)."""
+    from . import mvp
+    mvp._journal(config, {"op": "retention_run", "requester": mvp.RETENTION_REQUESTER, "days": out["days"],
+                          "purged": len(out["purged"]), "skipped": out["skipped"], "errors": out["errors"]})
+
+
 def detector_note(pred):
     """TASK 16: trusted false-alarm note for an EMBER2024 verdict (read-only text; web reaches it only through here)."""
     from dacn.investigation import detector_note as _note
     return _note(pred)
+
+
+class DeleteRefused(ValueError):
+    """TASK 18A: the whole delete request was refused (bad ids or an unsafe path)."""
+
+
+def delete_scans(config, scan_ids=None, *, all=False, busy_cases=()):
+    from . import mvp
+    try:
+        return mvp.delete_scans(config, scan_ids, all=all, busy_cases=busy_cases)
+    except mvp.MvpError as exc:
+        raise DeleteRefused(str(exc)) from exc
+
+
+def clear_finished_jobs(config):
+    from . import mvp
+    return mvp.clear_finished_jobs(config)
+
+
+def code_view_run(config, case_id):
+    """TASK 22: static code view ("Xem sâu") of one case through D1-D9; returns the final status row."""
+    from investigation_v4 import code_view_tool
+    return code_view_tool.run(config, case_id)
+
+
+def code_view_status(config, case_id):
+    from investigation_v4 import code_view_tool
+    return code_view_tool.read_status(config, case_id)
+
+
+def file_chat(config):
+    """TASK 28: the research chat about one scanned file. Off until the user turns it on; one process per question."""
+    from dacn.file_chat.jobs import FileChat
+    return FileChat(config)
+
+
+def file_chat_refused():
+    from dacn.file_chat.jobs import ChatRefused
+    return ChatRefused
+
+
+def code_view_committed(state):
+    from investigation_v4 import code_view_tool
+    return code_view_tool.committed_view(state)

@@ -25,7 +25,7 @@ from .config import V4Config
 from .controller import ToolBinding
 
 MODE = "v4.3"
-MAX_BYTES = 8 * 1024 * 1024
+MAX_BYTES = 16 * 1024 * 1024   # TASK 24 ceiling; the active detector's limit applies (inv.analysis_limit_bytes)
 QUESTION = ("Does the available static evidence about this file support, conflict with, or say nothing about the "
             "static detector's prediction? State what is observed, what is not, and what remains unknown.")
 TOOLS = (ToolBinding(ST.TOOL_ID, ST.FACET, ST.ARGUMENTS_RAW), ToolBinding(IT.TOOL_ID, IT.FACET, IT.ARGUMENTS))
@@ -61,8 +61,9 @@ def investigate(config, *, file: Optional[str] = None, case_id: Optional[str] = 
                 agent_config_: Optional[AgentConfig] = None, planner=None, seed: int = 42) -> Dict[str, Any]:
     if file is not None:
         try:
-            if Path(file).stat().st_size > MAX_BYTES:
-                raise app.ApplicationError("v4.3 PE exceeds 8 MiB analyzer budget")
+            limit = min(MAX_BYTES, inv.analysis_limit_bytes())   # TASK 24: per detector
+            if Path(file).stat().st_size > limit:
+                raise app.ApplicationError(f"v4.3 PE exceeds {limit // (1024 * 1024)} MiB analyzer budget")
         except OSError as exc:
             raise app.ApplicationError("Target metadata unavailable") from exc
         intake = app.intake_file(file, config)

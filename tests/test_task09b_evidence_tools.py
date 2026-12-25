@@ -110,7 +110,7 @@ def test_file_location_masquerade_motw_and_hash_binding(tmp_path):
 def _call(path, tool):
     s = cm.read_json(path)
     return {"schema_version": "d0-v1", "call_id": "CALL-t09b-" + uuid.uuid4().hex[:12], "case_id": s["case_id"],
-            "expected_revision": s["revision"], "tool_id": tool, "tool_version": ET.VERSION,
+            "expected_revision": s["revision"], "tool_id": tool, "tool_version": ET.version(tool),
             "provider_id": ET.provider_id(tool), "target_ref": copy.deepcopy(s["target_ref"]),
             "arguments": ET.arguments(tool), "reason": "test", "requested_by": "workflow",
             "requested_at": datetime.now(timezone.utc).isoformat(),

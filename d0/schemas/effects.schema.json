@@ -30,6 +30,10 @@
     },
     "cleanup_required": {
       "type": "boolean"
+    },
+    "writes_isolated_scratch": {
+      "type": "boolean"
     }
-  }
+  },
+  "description": "d0-v1 + isolated-scratch-v1 (TASK 22, additive, optional): writes_isolated_scratch=true means the tool writes ONLY into its own per-run scratch folder that D5 deletes afterwards. D4 denies it unless the tool identity is also in PolicyConfig.scratch_write_tools. writes_filesystem (any other write) stays host-forbidden."
 }

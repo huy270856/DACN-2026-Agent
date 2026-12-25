@@ -22,6 +22,7 @@ Bảng màu lấy từ `ui-ux-pro-max --design-system "security operations dashb
 | `emptyState` | Trạng thái trống có icon minh họa |
 | `card`, `disclosure` | Khối nội dung; mục thu gọn |
 | `sign` | Một dấu hiệu: thấy gì, nghĩa là gì, phần mềm bình thường có hay gặp không |
+| `chatPanel`, `turnView` (`js/pages/chat.js`) | Trợ lý AI của một file: câu trả lời hiện trước và luôn có nhãn "AI viết", căn cứ và chi tiết kỹ thuật thu gọn |
 | `raw` | Chữ lấy từ file hoặc từ AI, tách khỏi chữ do hệ thống viết |
 | `notice`, `loading`, `empty`, `failed`, `command` | Thông báo, trạng thái tải/trống/lỗi, lệnh CLI kèm nút chép |
 

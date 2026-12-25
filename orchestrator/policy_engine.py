@@ -60,6 +60,9 @@ class PolicyConfig:
         "max_artifact_bytes": 1 << 22, "max_concurrency": 1})
     require_verified_digest_for_file: bool = True
     policy_version: str = "policy-v1"
+    # TASK 22 (isolated-scratch-v1): identities allowed to declare effects.writes_isolated_scratch. Empty by default,
+    # so a tool that writes even to its own scratch folder is denied unless the trusted backend lists it here too.
+    scratch_write_tools: FrozenSet[Tuple[str, str, str]] = frozenset()
 
 
 class PolicyEngine:
@@ -114,6 +117,16 @@ class PolicyEngine:
             return self._decision(call, "DENY", "vm_required_unavailable",
                                   [f"Effect(s) {host_forbidden} require an isolated VM "
                                    "which is unavailable; host execution refused"], effective)
+
+        # 3b. TASK 22: writes confined to the tool's own per-run scratch folder (deleted by D5) need a second,
+        #     explicit opt-in and a declared cleanup. Any other filesystem write stays forbidden above.
+        if effects.get("writes_isolated_scratch"):
+            if identity not in cfg.scratch_write_tools:
+                return self._decision(call, "DENY", "scratch_write_not_allowlisted",
+                                      [f"Tool/provider {identity} may not write to a scratch folder"], effective)
+            if not effects.get("cleanup_required"):
+                return self._decision(call, "DENY", "scratch_cleanup_undeclared",
+                                      ["A scratch-writing tool must declare cleanup_required"], effective)
 
         # 4. Tools explicitly flagged for human approval, or whose capability is in
         #    the approval-required set, gate on an authenticated analyst (D8).
