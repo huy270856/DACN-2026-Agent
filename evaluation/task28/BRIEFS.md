@@ -28,6 +28,15 @@ Reuse a cleaned copy of `evaluation/task26/{chat,facts,api_table,policy_text}.py
 Done when: one regression test per E1 to E11; tests for orders inside file text, invalid tool or address, repeat, budget end, stop without a useful tool, cancel, and no reasoning in the log; suite green; one real 9B replay on files N and V of the v2.1 questions (DEV only) with the transcript and an honest list of what is still wrong.
 
 ## Step B: product backend
+0. First fix what review 2 of step A left open; no user interface before this is done. General rules only, each with a test in both directions.
+   - N1: on an alerted case the detector line, written by code, always comes first, whatever the question. Next to it a fixed line: what follows is written by AI from the file content, is no scan result and does not change the alert. `DET` can no longer be cited by the SLM. More forbidden words are not the solution: a word list let 13 of 20 new false sentences pass.
+   - For a question why the file was alerted, code says plainly that the detector gives a score from many file features and no single reason, unless the product already holds a verified reason. The SLM does not guess one.
+   - N2: `strings` with a value such as `DOMAIN:name` searched the prefix too, and code then wrote "không thấy" about a name that is in the file. Separate the group from the word.
+   - N3: advice to delete or remove without "hãy" passed 4 of 15 times. A sensitive action on this file whose subject is not the program is dropped.
+   - N4: code added "(theo thông tin file tự khai)" to a behaviour that the file does not declare. Such a sentence is dropped, not given a source.
+   - N5, N6: limit the length of one statement in `read_function` (a hostile function took 66 s); remember a failed Ghidra run by file hash and tool version so that a new chat does not repeat it.
+   - N7: "Có vẻ aI", "theo thẻ và ." after card ids are removed, `pushed` logged for a `by_code` step, version in the docstring.
+   - Tests for the four guards without one: size limit when a case is opened, a citation of a card that was not shown, cancel just before a tool, SHA-256 comparison when a D9 result is received.
 1. Use the case of an existing scan. Never create a second case for the same scan. Case changed, file changed, quarantined or with a pending block request: answer from stored evidence only.
 2. Register the string search and read-by-address tools in `dacn/investigation.py::build_detector_backend`, with their own allowlist entries.
 3. Reuse of Ghidra results checks the D9 receipt and the tool version, and uses evidence ids of the right case.
