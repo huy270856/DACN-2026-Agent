@@ -2,7 +2,21 @@
 
 Mỗi mục tóm tắt trong 1–2 dòng. Chi tiết nằm trong REPORT của từng task và trong [`HISTORY.md`](HISTORY.md) (README cũ). Mọi kết quả Agent là DEV, trừ chỗ ghi khác.
 
-## Tuần 2026-12-07 → 2026-12-13 (TASK 15)
+## Tuần 2026-12-14 → 2026-12-26 (TASK 18 → 28)
+- **18, 20:** xóa kết quả quét; kho cách ly mã hóa, xóa hẳn, tự xóa sau 30 ngày.
+- **19:** bằng chứng capa/YARA cho Qwen 4B, STOP: bắt 38/60, báo nhầm 15/60 (nhánh `feat/task19-ai-evidence`).
+- **22:** "Xem sâu", đọc mã tĩnh bằng REA/Ghidra qua D1–D9.
+- **23:** fine-tune Qwen 4B, STOP: 312/339 và 38/457, LightGBM 311/339 và 5/457 (nhánh `feat/task23-finetune`).
+- **24:** giới hạn phân tích 8 → 16 MiB với EMBER2024; Xem sâu, cách ly và EMBER2018 giữ 8 MiB.
+- **25:** trợ lý hiểu câu lệnh tiếng Việt, SLM không hơn luật (45% so với 53%, máy giả lập).
+- **26, 27:** hỏi đáp về một file, `FAIL` theo ngưỡng đã khóa; giữ lại thẻ giải thích do code viết và sửa tên người ký đọc sai bảng mã.
+- **28:** trợ lý AI nghiên cứu trên dashboard, tắt mặc định. Kỹ thuật `PASS`, nghiên cứu `PARTIAL`.
+
+## Tuần 2026-12-07 → 2026-12-13 (TASK 14 → 17)
+- **TASK 14 – đo lại detector trên malware thật.** Thử model cũ (EMBER2018) trên 478 mẫu malware mới từ MalwareBazaar (xuất hiện từ 2025) và 135 file sạch. Ở ngưỡng đang dùng, model cũ chỉ bắt được 111/478 = 23,2%, dù không báo nhầm file sạch nào (0/135). Trên cùng tập, model EMBER2024 có AUC 0,987 so với 0,966 của model cũ; khi cùng cho phép báo nhầm ≤ 1%, EMBER2024 bắt được 83,7% so với 41,5%. Lý do: model 2018 được train trên dữ liệu cũ nên không nhận ra malware mới.
+- **TASK 15 – cách ly file thật.** Dừng tiến trình đang chạy từ file, chuyển file vào thư mục cách ly và chặn chạy; khôi phục được. Luôn cần người gõ mã và bấm xác nhận của Windows. Đã thử cách ly và khôi phục trên VM.
+- **TASK 16 – đổi detector sang EMBER2024.** Ngưỡng 0,6343 chọn tại mức báo nhầm 1% trên tập test chính thức của EMBER2024 (539.940 file), ở đó bắt được 96,7% malware. Trên 467 mẫu của TASK 14 (DEV), detector mới bắt 425/467 = 91,0%, báo nhầm 5/134 file sạch. Thử trên VM offline: 10/10 mẫu malware 2025 chọn ngẫu nhiên đều bị phát hiện.
+- **TASK 17 – làm lại giao diện dashboard.** Thêm trang Tổng quan, gọn chữ, trang chi tiết có nút Cách ly; bỏ các khung chặn mô phỏng (MOCK/LAB_REAL) khỏi giao diện.
 - **15B:** `pe-structure-rules-v1.4` bỏ fact `STR_EMBEDDED_MZ`: "MZ" xuất hiện ngẫu nhiên khoảng 1 lần mỗi 64 KiB, notepad.exe có 7 lần nhưng chỉ 1 là PE header thật. Dashboard từ chối nhận job quét/theo dõi có AI khi Ollama chưa sẵn sàng (503), để file lành không bị gắn "Cần chú ý" chỉ vì AI tắt; quét nhanh không đổi.
 
 ## Tuần 2026-11-30 → 2026-12-06 (TASK 10)
